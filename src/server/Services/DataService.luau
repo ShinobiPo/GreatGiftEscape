@@ -9,9 +9,23 @@ local Remotes = require(Shared.Remotes)
 local Log = require(Shared.Util.Log)
 local PlayerSessions = require(script.Parent.PlayerSessions)
 
-local DataService = {}
-local sessions =
-	PlayerSessions.new(GameConfig.Carry.BASE_CAPACITY, GameConfig.PlayerState.REQUESTS_PER_SECOND, os.clock)
+local catalogue = GameConfig.Presents.TYPES
+local sessions = PlayerSessions.new(
+	GameConfig.Carry.BASE_CAPACITY,
+	GameConfig.PlayerState.REQUESTS_PER_SECOND,
+	os.clock,
+	function(typeId)
+		local definition = catalogue[typeId]
+		return if definition then definition.coinValue else nil
+	end
+)
+
+local DataService = {
+	AddPresent = sessions.AddPresent,
+	GetCarriedCount = sessions.GetCarriedCount,
+	GetCarriedValue = sessions.GetCarriedValue,
+	ClearCarried = sessions.ClearCarried,
+}
 
 export type PlayerState = PlayerSessions.PlayerState
 

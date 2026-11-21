@@ -5,9 +5,26 @@ local PlayerSessions = {}
 export type PlayerState = { coins: number, carried: number, capacity: number, upgradeLevel: number }
 export type StateSnapshot = { coins: number, carried: number, capacity: number }
 
-type Session = { state: PlayerState, requestTimes: { number } }
+export type CarriedPresent = { typeId: string, coinValue: number }
+type State = { coins: number, capacity: number, upgradeLevel: number }
+type Session = { state: State, requestTimes: { number }, presents: { CarriedPresent } }
 
-function PlayerSessions.new(baseCapacity: number, requestsPerSecond: number, now: () -> number)
+local function snapshot(session: Session): PlayerState
+	local state = session.state
+	return {
+		coins = state.coins,
+		carried = #session.presents,
+		capacity = state.capacity,
+		upgradeLevel = state.upgradeLevel,
+	}
+end
+
+function PlayerSessions.new(
+	baseCapacity: number,
+	requestsPerSecond: number,
+	now: () -> number,
+	getCoinValue: (string) -> number?
+)
 	local sessions: { [Player]: Session } = {}
 	local store = {}
 
@@ -15,9 +32,13 @@ function PlayerSessions.new(baseCapacity: number, requestsPerSecond: number, now
 		if sessions[player] then
 			return nil
 		end
-		local state = { coins = 0, carried = 0, capacity = baseCapacity, upgradeLevel = 0 }
-		sessions[player] = { state = state, requestTimes = {} }
-		return table.clone(state)
+		local session: Session = {
+			state = { coins = 0, capacity = baseCapacity, upgradeLevel = 0 },
+			requestTimes = {},
+			presents = {},
+		}
+		sessions[player] = session
+		return snapshot(session)
 	end
 
 	function store.Leave(player: Player): boolean
@@ -28,7 +49,43 @@ function PlayerSessions.new(baseCapacity: number, requestsPerSecond: number, now
 
 	function store.Get(player: Player): PlayerState?
 		local session = sessions[player]
-		return if session then table.clone(session.state) else nil
+		return if session then snapshot(session) else nil
+	end
+
+	function store.AddPresent(player: Player, typeId: string): boolean
+		local session = sessions[player]
+		local coinValue = getCoinValue(typeId)
+		if not session or coinValue == nil or #session.presents >= session.state.capacity then
+			return false
+		end
+		table.insert(session.presents, { typeId = typeId, coinValue = coinValue })
+		return true
+	end
+
+	function store.GetCarriedCount(player: Player): number
+		local session = sessions[player]
+		return if session then #session.presents else 0
+	end
+
+	function store.GetCarriedValue(player: Player): number
+		local value = 0
+		local session = sessions[player]
+		if session then
+			for _, present in session.presents do
+				value += present.coinValue
+			end
+		end
+		return value
+	end
+
+	function store.ClearCarried(player: Player): { CarriedPresent }
+		local session = sessions[player]
+		if not session then
+			return {}
+		end
+		local presents = session.presents
+		session.presents = {}
+		return presents
 	end
 
 	function store.Request(player: Player, ...: unknown): StateSnapshot?
@@ -52,7 +109,7 @@ function PlayerSessions.new(baseCapacity: number, requestsPerSecond: number, now
 			return nil
 		end
 		local state = session.state
-		return { coins = state.coins, carried = state.carried, capacity = state.capacity }
+		return { coins = state.coins, carried = #session.presents, capacity = state.capacity }
 	end
 
 	return store

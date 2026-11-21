@@ -23,8 +23,23 @@ GameConfig.Presents = {
 	MAX_ACTIVE = 40, -- presents in the world at once
 	RESPAWN_SECONDS = 6,
 	PICKUP_RANGE = 10, -- studs, checked on the server
+	PICKUP_TOLERANCE = 2,
+	PICKUP_ATTEMPTS_PER_SECOND = 4,
+	REJECTION_LOG_INTERVAL = 1,
 	COINS_PER_PRESENT = 5,
 }
+
+type PresentDefinition = { coinValue: number, spawnWeight: number, color: { number }, size: { number } }
+local presentTypes: { [string]: PresentDefinition } = {
+	Standard = {
+		coinValue = GameConfig.Presents.COINS_PER_PRESENT,
+		spawnWeight = 1,
+		color = { 184, 45, 62 },
+		size = { 2, 2, 2 },
+	},
+}
+
+GameConfig.Presents.TYPES = presentTypes
 
 GameConfig.PlayerState = {
 	REQUESTS_PER_SECOND = 2,
