@@ -28,7 +28,7 @@ cosmetics.
 - Cosmetics (M3): sack colours, trails and hats made from parts and particles, earned with coins. No paid
   items until the owner approves monetization.
 
-## Villain (original character; working name, owner to approve)
+## Villain (original character)
 **The Wrapscallion**: a lanky goblin made of mismatched leftover wrapping paper and tape, with a bow for a
 hat and a rustling sack. It hoards presents because nobody ever gave it one. Placeholder: a block-part rig
 with a paper-coloured body and a red bow part. It is not based on any existing film, book or game character.

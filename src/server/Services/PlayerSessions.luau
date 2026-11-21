@@ -98,6 +98,21 @@ function PlayerSessions.new(
 		return count, value, state.coins, state.capacity
 	end
 
+	function store.StealCarried(player: Player, fraction: number): (number, number, number)
+		local session = sessions[player]
+		if not session then
+			return 0, 0, 0
+		end
+		local carried = #session.presents
+		local count = if fraction > 0
+			then math.min(carried, math.max(1, math.floor(carried * fraction)))
+			else 0
+		for _ = 1, count do
+			table.remove(session.presents)
+		end
+		return count, #session.presents, session.state.capacity
+	end
+
 	function store.ClearCarried(player: Player): { CarriedPresent }
 		local session = sessions[player]
 		if not session then

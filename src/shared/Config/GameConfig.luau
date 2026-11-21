@@ -19,6 +19,8 @@ GameConfig.Round = {
 	STUDIO_MIN_SCALE = 0.05,
 }
 
+GameConfig.Hud = { NOTICE_SECONDS = 3 }
+
 GameConfig.Presents = {
 	MAX_ACTIVE = 40, -- presents in the world at once
 	RESPAWN_SECONDS = 6,
@@ -56,12 +58,33 @@ GameConfig.Carry = {
 }
 
 GameConfig.Villain = {
-	-- Working name, original character (owner to approve): see docs/Game_Design.md.
+	-- Original character; see docs/Game_Design.md.
 	DISPLAY_NAME = "The Wrapscallion",
 	WALK_SPEED = 14, -- players default to 16
 	CATCH_RANGE = 4,
 	STEAL_FRACTION = 1.0, -- share of carried (unbanked) presents taken on catch
 	CATCH_COOLDOWN = 3,
+	CHASE_RADIUS = 240,
+	DIRECT_RANGE = 18,
+	PATH_RECOMPUTE_PER_SECOND = 4,
+	RECOVER_SECONDS = 1,
+	TICK_SECONDS = 0.1,
+	STUCK_SECONDS = 2,
+	STUCK_DISTANCE = 1,
+	STUCK_RETRIES = 2,
+	PATH_TARGET_MOVE = 6,
+	WAYPOINT_RADIUS = 1.75,
+	LOG_INTERVAL = 1,
+	AGENT_RADIUS = 2,
+	AGENT_HEIGHT = 6,
+	BOUNDS = { minX = -86, maxX = 86, minZ = -70, maxZ = 72 },
+	PATROL = {
+		{ x = 0, z = 48 },
+		{ x = -20, z = 48 },
+		{ x = -20, z = -52 },
+		{ x = 20, z = -52 },
+		{ x = 20, z = 48 },
+	},
 }
 
 GameConfig.Sleigh = {
