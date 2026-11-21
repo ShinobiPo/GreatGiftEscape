@@ -28,8 +28,9 @@ builder script rather than tracked as files.
 3. In Edit mode, paste all of `tools/build-village.luau` into the Studio Command Bar and run it.
    Output should show `[GGE:VillageBuilder] Built village with 40 present markers.`.
 4. Rerun in Edit mode to regenerate the same layout. The builder replaces its marked objects and
-   refuses to run if a required root name is occupied by an unrelated object or a generated root
-   contains unmarked content. Keep hand-authored props outside the generated roots.
+   reuses the marked `LobbySpawn`, preserving its children. It refuses to run if a required root
+   name is occupied by an unrelated object or a root it would replace contains unmarked content.
+   Keep hand-authored props outside the roots that the builder replaces.
 
 ## Phase B — Rojo (needs approval: free download from GitHub)
 - Install Rokit, then `rokit install` (pins in `rokit.toml`: rojo, selene, stylua).
