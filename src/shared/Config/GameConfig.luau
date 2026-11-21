@@ -16,6 +16,7 @@ GameConfig.Round = {
 	ROUND_SECONDS = 180,
 	RESULTS_SECONDS = 8,
 	MIN_PLAYERS = 1,
+	STUDIO_MIN_SCALE = 0.05,
 }
 
 GameConfig.Presents = {
