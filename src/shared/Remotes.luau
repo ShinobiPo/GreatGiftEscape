@@ -9,13 +9,14 @@ Remotes.ROUND_STATE_CHANGED = "RoundStateChanged"
 Remotes.GET_PLAYER_STATE = "GetPlayerState"
 Remotes.CARRY_CHANGED = "CarryChanged"
 Remotes.COINS_CHANGED = "CoinsChanged"
+Remotes.REQUEST_BANK = "RequestBank"
 
 Remotes.Events = {
 	Remotes.ROUND_STATE_CHANGED, -- server -> client: (state: string, secondsLeft: number)
 	Remotes.CARRY_CHANGED, -- server -> client: (carried: number, capacity: number)
 	Remotes.COINS_CHANGED, -- server -> client: (coins: number)
 	"Notice", -- server -> client: (kind: string, text: string)
-	"RequestBank", -- client -> server: () intent to bank at the sleigh
+	Remotes.REQUEST_BANK, -- client -> server: () intent to bank at the sleigh
 }
 
 Remotes.Functions = {

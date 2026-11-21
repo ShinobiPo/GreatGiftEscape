@@ -10,7 +10,7 @@ source: local scaffold (src/ IMPLEMENTED as stubs only) + design intent
 ## Architecture
 Server-authoritative services, started by `src/server/Bootstrap.server.luau`. It creates
 `ReplicatedStorage.GGERemotes` from `Shared/Remotes.luau`, then calls `Init(services)` and `Start()` on each
-service in order: DataService → PresentService → VillainService → RoundService.
+service in order: DataService → PresentService → BankService → VillainService → RoundService.
 
 | Module | Side | Responsibility | Status |
 |---|---|---|---|
@@ -19,6 +19,7 @@ service in order: DataService → PresentService → VillainService → RoundSer
 | `Shared/Util/Log` | shared | Tagged Output logging (`[GGE:Tag]`) | IMPLEMENTED |
 | `DataService` | server | Session state (coins, carried, capacity); DataStore from M2 | implemented (in memory) |
 | `PresentService` | server | Spawn at `Workspace.PresentSpawns`, validated pickup, respawn | implemented |
+| `BankService` | server | Sleigh prompt, validated bank intent and coin rewards | implemented |
 | `VillainService` | server | NPC chase, catch, steal | stub |
 | `RoundService` | server | Intermission/Round/Results loop and timer | implemented |
 | `Client/Bootstrap` + `HudController` | client | HUD: timer, carry, coins | implemented |
@@ -43,7 +44,7 @@ reproducible):
 ## Remotes and validation
 | Remote | Direction | Validation |
 |---|---|---|
-| `RequestBank` | client → server | round active; player alive; distance to `BankZone` ≤ `Sleigh.BANK_RANGE`; at most 4 per second |
+| `RequestBank` | client → server | zero client arguments; active round; living player; nearest distance to the `BankZone` box within configured range and tolerance; nonempty sack; at most 4 attempts per rolling second |
 | `GetPlayerState` | client → server | takes zero arguments; at most 2 per rolling second per caller; returns only the caller's own state, or nil if rejected |
 | `RoundStateChanged`, `CarryChanged`, `CoinsChanged`, `Notice` | server → client | server-only |
 
@@ -59,6 +60,10 @@ remain part of M1-7.
 DataService stores carried presents as individual type and coin-value records. Client snapshots
 and CarryChanged derive the count from those records. Server services can add, count, value,
 or clear the carried presents through DataService. The weighted catalogue ships with Standard only.
+
+The sleigh prompt and RequestBank remote share server validation and a per-player rate limit.
+DataService atomically credits the sum of the stored pickup values and consumes the carried
+records. The bank sends CoinsChanged and CarryChanged only to the player who banked.
 
 ## Security
 No number from the client is trusted. Coins change only on the server. Exploit cases to test: banking from

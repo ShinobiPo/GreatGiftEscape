@@ -9,6 +9,14 @@ export type CarriedPresent = { typeId: string, coinValue: number }
 type State = { coins: number, capacity: number, upgradeLevel: number }
 type Session = { state: State, requestTimes: { number }, presents: { CarriedPresent } }
 
+local function carriedValue(presents: { CarriedPresent }): number
+	local value = 0
+	for _, present in presents do
+		value += present.coinValue
+	end
+	return value
+end
+
 local function snapshot(session: Session): PlayerState
 	local state = session.state
 	return {
@@ -68,14 +76,26 @@ function PlayerSessions.new(
 	end
 
 	function store.GetCarriedValue(player: Player): number
-		local value = 0
 		local session = sessions[player]
-		if session then
-			for _, present in session.presents do
-				value += present.coinValue
-			end
+		return if session then carriedValue(session.presents) else 0
+	end
+
+	function store.BankCarried(player: Player): (number, number, number, number)
+		local session = sessions[player]
+		if not session then
+			return 0, 0, 0, 0
 		end
-		return value
+		local count = #session.presents
+		local state = session.state
+		if count == 0 then
+			return 0, 0, state.coins, state.capacity
+		end
+
+		-- Credit and consume the same server-owned records without yielding.
+		local value = carriedValue(session.presents)
+		state.coins += value
+		session.presents = {}
+		return count, value, state.coins, state.capacity
 	end
 
 	function store.ClearCarried(player: Player): { CarriedPresent }
