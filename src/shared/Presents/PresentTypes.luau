@@ -27,7 +27,7 @@ function PresentTypes.Pick(catalogue: Catalogue, roll: number): string
 	end
 
 	-- Protect the upper boundary from floating-point rounding.
-	return assert(lastType)
+	return assert(lastType, "Present catalogue needs a selectable type")
 end
 
 return PresentTypes
