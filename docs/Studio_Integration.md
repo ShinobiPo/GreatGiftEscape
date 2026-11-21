@@ -19,6 +19,18 @@ source: local tools + Roblox docs; no GGE Studio place exists yet
 Limits: no DataStores in an unpublished local file (M1 does not need them); the world is built by a
 builder script rather than tracked as files.
 
+### Generate the gray-box village
+
+1. Confirm the active Studio window is the local `GGE_Dev.rbxl` with `Workspace.GGE_DevPlace = true`,
+   then stop any running playtest.
+2. If starting from the Baseplate template, remove the template Baseplate and default SpawnLocation
+   from this local copy so the generated floor and lobby spawn are used.
+3. In Edit mode, paste all of `tools/build-village.luau` into the Studio Command Bar and run it.
+   Output should show `[GGE:VillageBuilder] Built village with 40 present markers.`.
+4. Rerun in Edit mode to regenerate the same layout. The builder replaces its marked objects and
+   refuses to run if a required root name is occupied by an unrelated object or a generated root
+   contains unmarked content. Keep hand-authored props outside the generated roots.
+
 ## Phase B — Rojo (needs approval: free download from GitHub)
 - Install Rokit, then `rokit install` (pins in `rokit.toml`: rojo, selene, stylua).
 - Install the Rojo Studio plugin (`rojo plugin install`).
