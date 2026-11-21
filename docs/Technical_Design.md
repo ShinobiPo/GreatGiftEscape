@@ -20,8 +20,16 @@ service in order: DataService → PresentService → VillainService → RoundSer
 | `DataService` | server | Session state (coins, carried, capacity); DataStore from M2 | implemented (in memory) |
 | `PresentService` | server | Spawn at `Workspace.PresentSpawns`, validated pickup, respawn | stub |
 | `VillainService` | server | NPC chase, catch, steal | stub |
-| `RoundService` | server | Intermission/Round/Results loop, timer, banking, reset | stub |
-| `Client/Bootstrap` + `HudController` | client | HUD: timer, carry, coins, notices | stub |
+| `RoundService` | server | Intermission/Round/Results loop and timer | implemented |
+| `Client/Bootstrap` + `HudController` | client | HUD: timer, carry, coins | implemented |
+
+RoundService uses an injected-clock phase cycle with absolute deadlines. It broadcasts the current
+phase and whole seconds remaining, and sends a snapshot to clients on join. Other server services
+can use `GetState()`, `IsRoundActive()`, or subscribe to `PhaseChanged` (new phase name). If too few
+players are connected at the Intermission deadline, Intermission restarts on schedule.
+
+For local Studio tests, set the number attribute `GGE_StudioRoundScale` on ServerStorage before
+starting Play. The server clamps it to 0.05–1 in Studio and uses full durations outside Studio.
 
 ## World contract
 Built from parts in the dev place by a builder script (M1 task 1, kept in `tools/` so the map is
