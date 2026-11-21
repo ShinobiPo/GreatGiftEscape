@@ -25,6 +25,10 @@ GameConfig.Presents = {
 	COINS_PER_PRESENT = 5,
 }
 
+GameConfig.PlayerState = {
+	REQUESTS_PER_SECOND = 2,
+}
+
 GameConfig.Carry = {
 	BASE_CAPACITY = 5,
 	-- Capacity upgrades bought with coins (M2). Index = upgrade level.

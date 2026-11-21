@@ -5,6 +5,7 @@
 local Remotes = {}
 
 Remotes.FOLDER_NAME = "GGERemotes"
+Remotes.GET_PLAYER_STATE = "GetPlayerState"
 
 Remotes.Events = {
 	"RoundStateChanged", -- server -> client: (state: string, secondsLeft: number)
@@ -15,7 +16,7 @@ Remotes.Events = {
 }
 
 Remotes.Functions = {
-	"GetPlayerState", -- client -> server: () -> { coins, carried, capacity }
+	Remotes.GET_PLAYER_STATE, -- client -> server: () -> { coins, carried, capacity }
 }
 
 return Remotes

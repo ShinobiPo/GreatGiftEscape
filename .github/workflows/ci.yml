@@ -20,6 +20,7 @@ jobs:
       ROJO_TAG: v7.4.4
       SELENE_TAG: "0.27.1"
       STYLUA_TAG: v0.20.0
+      LUAU_TAG: "0.748"
     steps:
       - uses: actions/checkout@v4
 
@@ -34,11 +35,20 @@ jobs:
           chmod +x "$HOME/bin/"*
           echo "$HOME/bin" >> "$GITHUB_PATH"
 
+      - name: Install pinned Luau CLI for tests
+        run: |
+          gh release download "$LUAU_TAG" -R luau-lang/luau -p luau-ubuntu.zip -O "$RUNNER_TEMP/luau-ubuntu.zip"
+          unzip -q "$RUNNER_TEMP/luau-ubuntu.zip" luau -d "$HOME/bin"
+          chmod +x "$HOME/bin/luau"
+
+      - name: Player session unit tests
+        run: luau tests/player-sessions.luau
+
       - name: Versions
         run: rojo --version && selene --version && stylua --version
 
       - name: Format check (StyLua)
-        run: stylua --check src tools/build-village.luau
+        run: stylua --check src tools/build-village.luau tests/player-sessions.luau
 
       - name: Lint (selene)
         run: selene src tools/build-village.luau
