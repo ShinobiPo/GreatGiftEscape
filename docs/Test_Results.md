@@ -258,3 +258,47 @@ touch controls; restart play and position the character via CFrame for mobile sc
 `a48513fd5d702d95…`), containing PR #10's unmerged scripts.
 
 **Outcome:** PASS. Merged (owner-approved) as `c52dc39`, 2026-11-21 16:35 UTC; issue #8 closed. Half-buried present fix tracked in issue #11 (M1-5).
+
+## M1-5 — Sleigh banking + present height fix, PR #13 @ b2df569 (CLAUDE-RUN, 2026-11-21)
+
+Scope: PR #13 (`codex/11-banking`, issue #11, head `b2df569`, `Closes #11`): `PlayerSessions.BankCarried`
+(atomic credit + clear of server-owned records), `BankService` (BankZone `BankPrompt` + `RequestBank`
+sharing one validated `bank` function: rate → args → round → alive → distance-to-box ≤ 12 + 2 → empty),
+present spawn raised by half its height. Preconditions: CI on `b2df569` green (run 44925868991:
+player-session, round-cycle, presents and `Banking tests passed`). Backup
+`places/backups/GGE_Dev_2026-11-21_pre-PR13.rbxl`. 7 changed scripts synced (small text patches for 5,
+full source for `BankService` and `PlayerSessions`); all 14 scripts byte-exact (14/14, no extras).
+Studio scale ×0.5. Test data: none.
+
+| # | Test | Method | Result |
+|---|---|---|---|
+| 1 | Collect 5 (real **E**) and bank at the sleigh prompt (real **E**) | UI + Output | PASS: `bank by … -> 5 gifts, +25 coins (total 25)`; HUD `Coins 25` + `Gifts 0/5` at the same server timestamp; `GetPlayerState` 25/0/5 |
+| 2 | Bank via `RequestBank` | Remote | PASS: 3 gifts → `+15 (total 40)`; coins accumulate; `GetPlayerState` 40/0/5 |
+| 3 | Empty sack | UI + Output | PASS: `reject empty` (prompt path) |
+| 4 | Out of range (`FireServer` 22.1 studs from the zone box) | Remote exploit | PASS: `reject distance`; state unchanged |
+| 5 | Invalid arguments (`999`, `{coins = 999}`, a Player, `nil`) in range | Remote exploit | PASS: `reject args` (log throttled); state unchanged |
+| 6 | Outside a round (Results) | Remote + Output | PASS: `reject round` |
+| 7 | Bank prompt range hack (client sets range 80, triggers from 22 studs) | UI exploit sim | PASS (blocked by Roblox server-side prompt validation); no log, no state change |
+| 8 | 10 `RequestBank` fires in one frame (3 gifts) | Remote exploit | PASS: exactly one payout (+15), others `empty` then `rate` |
+| 9 | Two players bank independently (2 and 3 gifts) | Remote (2-player local server) | PASS: Player1 +10 (total 45), Player2 +15 (total 15) |
+| 10 | Two players bank simultaneously (fired 1 ms apart) | Remote (2-player) | PASS: Player2 +5 (total 20), Player1 +5 (total 50); no cross-credit, no duplicates |
+| 11 | Owner hands-on round in Player1's window (USER-REPORTED by the project owner) | Manual + server Output | PASS: real pickups, `reject capacity`, banks +25 and +10 → 35 matching the HUD |
+| 12 | Phone (Device Simulator 750×401, touch, local server client) | UI + layout | PASS: bank prompt ≈ (246,203)–(414,275), no overlap with HUD/JumpButton/thumbstick; touch-path bank `+5 (total 5)`; HUD `Coins 5 | Gifts 0/5` |
+| 13 | Presents sit on the snow | Server | PASS: 40/40 bottoms at y = 0.000 (snow top 0.000); X/Z still at markers |
+| 14 | Regression: round timing (×0.5) | UI capture | PASS: 90.00 / 3.99 / 7.50 s, steps −1, 0 duplicates |
+| 15 | Regression: gift collection | UI + Output | PASS: 40 spawns, real-input pickups, capacity rejection, HUD carry updates |
+| 16 | Regression: player state + multiplayer | Remote | PASS: `GetPlayerState` matches after every bank; per-player sessions independent |
+| 17 | No new remotes / DataStore / DATA_VERSION | Code review | PASS: only the `REQUEST_BANK` name constant; remote set unchanged |
+| 18 | Output | Server + clients | PASS: 0 errors/warnings from game code. Player1 client again showed Roblox CoreGui `CreatorType` messages (unpublished local file) — platform noise, recorded separately |
+| 19 | Village intact | Server (Edit) | PASS: 77-row snapshot identical to `257f00a`; no runtime `BankPrompt`/`Presents` saved |
+
+**Bugs / findings**
+- none blocking. Server distance checks (pickup and bank) remain defence-in-depth behind Roblox's own
+  server-side prompt validation; the `RequestBank` remote path is the one they actively guard.
+
+**NOT VERIFIED:** physical mobile device; > 2 players; real network latency; coin persistence (M2).
+
+**Reproduction notes:** screenshots `places/screenshots/PR13_*`. Saved `places/Place1.rbxl` →
+`places/GGE_Dev.rbxl` (SHA-256 `1a61bba38a9ed573…`), containing PR #13's unmerged scripts.
+
+**Outcome:** PASS. Merged (owner-approved) as `0dcd2fb`, 2026-11-21 16:56 UTC; issue #11 closed. Next: M1-6 issue #14.

@@ -24,10 +24,15 @@ source: session state + local checks
   Studio by Claude (solo, exploit simulation, 2-player simultaneous pickup, phone): PASS
   ([[Test_Results]] § M1-4). MERGED into `main` (owner-approved) as merge commit `c52dc39`,
   2026-11-21 16:35 UTC; issue #8 closed. Non-blocking finding: presents half-buried (fix in M1-5).
-- **M1-5 Sleigh banking + rewards:** PLANNED. Issue #11 filed for Codex (owner-approved): atomic
-  `BankCarried` from server-owned records, RequestBank + BankZone prompt, present height fix; not started.
+- **M1-5 Sleigh banking + rewards:** issue #11; PR #13 (Codex, head `b2df569`) IMPLEMENTED and TESTED in
+  Studio by Claude (solo real input, RequestBank + prompt, exploits, 2-player independent and simultaneous
+  banking, phone, present height): PASS ([[Test_Results]] § M1-5). MERGED into `main` (owner-approved)
+  as merge commit `0dcd2fb`, 2026-11-21 16:56 UTC; issue #11 closed.
+- **M1-6 Gift Snatcher AI:** PLANNED. Issue #14 filed for Codex (owner-approved): original placeholder rig
+  (The Wrapscallion, working name), patrol, chase nearest carrier, server-authoritative catch, 3 s
+  per-player cooldown, lobby safe zone, path budget ≤ 4/s, HUD notice toast; not started.
 
-## Session handoff (2026-11-21, M1-4 merged, M1-5 issue filed)
+## Session handoff (2026-11-21, M1-5 merged, M1-6 issue filed)
 
 > Authoritative handoff — the only one. Replace it each session using the session handoff template in
 > `docs/Templates/`; do not copy it into [[Development_Log]].
@@ -52,9 +57,15 @@ Phase done: PR #2 tested twice in the local GGE dev place: 5bd7d5d (superseded),
             exploit blocked, 6.00–6.02 s respawn, post-round respawn deferral, simultaneous 2-player
             pickup (one winner), phone prompt layout, round/state regressions, Output clean. PASS.
             Merged (owner-approved) as c52dc39 (parents 7110dcc + 5344ee3; tree identical to 5344ee3).
-Exact next action: Codex implements M1-5 (issue #11: banking + present height fix); Claude tests its PR
-                   in the dev place with the test kit. Owner merges the M1-4 docs PR.
-Approval needed: merge M1-4 docs PR; any M1-5 merge; tool installs; villain name
+            M1-5: issue #11 filed by Claude (owner-approved); PR #13 @ b2df569 synced byte-exact and
+            tested: 5-gift bank +25 with instant HUD, RequestBank path, empty/distance/args/round
+            rejections, prompt range hack blocked, 10-fire burst = one payout, 2-player independent and
+            1 ms-simultaneous banking, phone prompt, presents at y = 0.000, regressions, Output clean. PASS.
+            Merged (owner-approved) as 0dcd2fb (parents a1ba2e1 + b2df569; tree identical to b2df569).
+Exact next action: Codex implements M1-6 (issue #14: Gift Snatcher AI); Claude tests its PR in the dev
+                   place (needs owner for 2-player sessions and Device Simulator). Owner merges the
+                   M1-5 docs PR.
+Approval needed: merge M1-5 docs PR; any M1-6 merge; villain display name; tool installs
 
 Test kit: places/test-kit/ (git-ignored): PROCEDURE-M1-3.md, make-checks.mjs, capture.client.luau,
           analyze-round-log.client.luau, hud-layout.client.luau, make-partial-sync.mjs. Multiplayer: owner starts
@@ -65,21 +76,22 @@ In-progress operations: none (sessions stopped; capture script and scale attribu
 Unresolved work: Studio instance's own file is places/Place1.rbxl; owner can File → Save As
                  places/GGE_Dev.rbxl so future saves go there directly. Old .rbxl files kept on request.
 
-Studio: places/GGE_Dev.rbxl (authoritative, = Place1.rbxl, SHA-256 a48513fd…; PlaceId 0,
-        GGE_DevPlace = true, village @ 257f00a) · 13 scripts = main @ c52dc39 (synced from 5344ee3) ·
+Studio: places/GGE_Dev.rbxl (authoritative, = Place1.rbxl, SHA-256 1a61bba3…; PlaceId 0,
+        GGE_DevPlace = true, village @ 257f00a) · 14 scripts = main @ 0dcd2fb (synced from b2df569) ·
         6 remotes created at runtime · cloud save none ·
         published no · ASCENSION untouched
 Data: none (no DataStore in a local file; no production data accessed) · test items present no
-Git: main = origin/main = c52dc39 (merge of PR #10) · M1-4 evidence on branch claude/m1-4-test-results (docs PR)
+Git: main = origin/main = 0dcd2fb (merge of PR #13) · M1-5 evidence on branch claude/m1-5-test-results (docs PR)
 Snapshot: places/backups/GGE_Dev_2026-11-21_pre-PR2.rbxl (empty baseplate),
           places/backups/GGE_Dev_2026-11-21_PR2-5bd7d5d.rbxl (first village build),
           places/backups/GGE_Dev_2026-11-21_pre-PR5.rbxl (village @ 257f00a, no scripts),
           places/backups/GGE_Dev_2026-11-21_pre-PR7.rbxl (M1-2 scripts = main @ dfe096a),
-          places/backups/GGE_Dev_2026-11-21_pre-PR10.rbxl (M1-3 scripts = main @ 13705ca)
+          places/backups/GGE_Dev_2026-11-21_pre-PR10.rbxl (M1-3 scripts = main @ 13705ca),
+          places/backups/GGE_Dev_2026-11-21_pre-PR13.rbxl (M1-4 scripts = main @ c52dc39)
 
-Evidence: [[Test_Results]] § M1-1 … § M1-4 PR #10 @ 5344ee3
-Load next: CLAUDE.md, AGENTS.md, this note, Milestones, Technical_Design, Test_Results § M1-4
-Open items: M1-4 docs PR merge; M1-5 PR from Codex (incl. present spawn height fix)
+Evidence: [[Test_Results]] § M1-1 … § M1-5 PR #13 @ b2df569
+Load next: CLAUDE.md, AGENTS.md, this note, Milestones, Technical_Design, Test_Results § M1-5
+Open items: M1-5 docs PR merge; M1-6 PR from Codex (issue #14)
 NOT VERIFIED: literal Command Bar paste; jump over 4-stud rails; >4 players; real network latency;
               physical mobile device
 ```
