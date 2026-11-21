@@ -18,7 +18,7 @@ service in order: DataService → PresentService → VillainService → RoundSer
 | `Shared/Remotes` | shared | Single list of remote names | IMPLEMENTED |
 | `Shared/Util/Log` | shared | Tagged Output logging (`[GGE:Tag]`) | IMPLEMENTED |
 | `DataService` | server | Session state (coins, carried, capacity); DataStore from M2 | implemented (in memory) |
-| `PresentService` | server | Spawn at `Workspace.PresentSpawns`, validated pickup, respawn | stub |
+| `PresentService` | server | Spawn at `Workspace.PresentSpawns`, validated pickup, respawn | implemented |
 | `VillainService` | server | NPC chase, catch, steal | stub |
 | `RoundService` | server | Intermission/Round/Results loop and timer | implemented |
 | `Client/Bootstrap` + `HudController` | client | HUD: timer, carry, coins | implemented |
@@ -50,8 +50,15 @@ reproducible):
 When a session is created, DataService sends the initial `CoinsChanged` and `CarryChanged` values once
 to that player. DataService logs creation and removal with the player's UserId.
 
-Pickup uses a server-side `ProximityPrompt.Triggered` handler (no custom remote) that re-checks distance,
-capacity and round state.
+PresentService fills empty markers during Round and publishes the number of live presents as
+`Workspace.Presents.ActiveCount`. Pickup uses server-side `ProximityPrompt.Triggered` with round,
+life, distance, availability, rate, and capacity checks. A taken marker has a six-second deadline.
+If it is still empty at the next Round start, it is filled then. World and inventory clearing
+remain part of M1-7.
+
+DataService stores carried presents as individual type and coin-value records. Client snapshots
+and CarryChanged derive the count from those records. Server services can add, count, value,
+or clear the carried presents through DataService. The weighted catalogue ships with Standard only.
 
 ## Security
 No number from the client is trusted. Coins change only on the server. Exploit cases to test: banking from

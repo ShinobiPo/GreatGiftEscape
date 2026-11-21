@@ -1,11 +1,211 @@
 --!strict
--- PresentService: spawns placeholder present parts at Workspace.PresentSpawns markers, handles
--- server-validated pickup (distance, capacity, round active) and respawn.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local config = require(Shared.Config.GameConfig).Presents
+local Log = require(Shared.Util.Log)
+local Remotes = require(Shared.Remotes)
+local PresentTypes = require(Shared.Presents.PresentTypes)
+
+type DataService = typeof(require(script.Parent.DataService))
+type RoundService = typeof(require(script.Parent.RoundService))
+local data: DataService
+local round: RoundService
 local PresentService = {}
 
-function PresentService.Init(_services: { [string]: any }) end
+function PresentService.Init(services: { [string]: any })
+	data = services.DataService
+	round = services.RoundService
+end
 
--- TODO(M1): spawn up to GameConfig.Presents.MAX_ACTIVE; pickup via ProximityPrompt (server-side handler).
-function PresentService.Start() end
+function PresentService.Start()
+	local markerFolder = Workspace:WaitForChild("PresentSpawns")
+	local remoteFolder = ReplicatedStorage:WaitForChild(Remotes.FOLDER_NAME)
+	local carryChanged = remoteFolder:WaitForChild(Remotes.CARRY_CHANGED) :: RemoteEvent
+	local markers: { BasePart } = {}
+	for _, marker in markerFolder:GetChildren() do
+		if marker:IsA("BasePart") and marker.Anchored then
+			table.insert(markers, marker)
+		end
+	end
+	table.sort(markers, function(a, b)
+		return a.Name < b.Name
+	end)
+
+	local folder = Instance.new("Folder")
+	folder.Name = "Presents"
+	folder:SetAttribute("ActiveCount", 0)
+	folder.Parent = Workspace
+
+	local catalogue = config.TYPES :: {
+		[string]: { coinValue: number, spawnWeight: number, color: { number }, size: { number } },
+	}
+	local random = Random.new()
+	local active: { [BasePart]: Part } = {}
+	local pending: { [BasePart]: number } = {}
+	local activeCount = 0
+	local attempts: { [Player]: { number } } = {}
+	local rejectionTimes: { [Player]: { [string]: number } } = {}
+
+	Players.PlayerRemoving:Connect(function(player)
+		attempts[player] = nil
+		rejectionTimes[player] = nil
+	end)
+
+	local function reject(player: Player, marker: BasePart, reason: string)
+		local now = os.clock()
+		local times = rejectionTimes[player]
+		if not times then
+			times = {}
+			rejectionTimes[player] = times
+		end
+		local last = times[reason]
+		if not last or now - last >= config.REJECTION_LOG_INTERVAL then
+			times[reason] = now
+			Log.info(
+				"PresentService",
+				string.format("reject %s %s by %d", reason, marker.Name, player.UserId)
+			)
+		end
+	end
+
+	local function admit(player: Player): boolean
+		local now = os.clock()
+		local times = attempts[player]
+		if not times then
+			times = {}
+			attempts[player] = times
+		end
+		while times[1] and now - times[1] >= 1 do
+			table.remove(times, 1)
+		end
+		if #times >= config.PICKUP_ATTEMPTS_PER_SECOND then
+			return false
+		end
+		table.insert(times, now)
+		return true
+	end
+
+	local function spawnPresent(marker: BasePart)
+		if active[marker] or activeCount >= config.MAX_ACTIVE or marker.Parent ~= markerFolder then
+			return
+		end
+		pending[marker] = nil
+
+		local typeId = PresentTypes.Pick(catalogue, random:NextNumber())
+		local definition = catalogue[typeId]
+		local present = Instance.new("Part")
+		present.Name = "Present_" .. marker.Name
+		present.Anchored = true
+		present.CanCollide = false
+		present.Size = Vector3.new(table.unpack(definition.size))
+		present.Position = marker.Position
+		present.Color = Color3.fromRGB(table.unpack(definition.color))
+		present:SetAttribute("PresentType", typeId)
+		present:SetAttribute("SpawnMarker", marker.Name)
+
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.ActionText = "Pick up"
+		prompt.ObjectText = "Present"
+		prompt.HoldDuration = 0
+		prompt.MaxActivationDistance = config.PICKUP_RANGE
+		prompt.Parent = present
+
+		prompt.Triggered:Connect(function(player)
+			if player.Parent ~= Players then
+				return
+			end
+			if not admit(player) then
+				reject(player, marker, "rate")
+				return
+			end
+			if not round.IsRoundActive() then
+				reject(player, marker, "round")
+				return
+			end
+			if active[marker] ~= present then
+				reject(player, marker, "taken")
+				return
+			end
+			local character = player.Character
+			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			if not humanoid or humanoid.Health <= 0 or not root or not root:IsA("BasePart") then
+				reject(player, marker, "alive")
+				return
+			end
+			if
+				not (
+					(root.Position - present.Position).Magnitude
+					<= config.PICKUP_RANGE + config.PICKUP_TOLERANCE
+				)
+			then
+				reject(player, marker, "distance")
+				return
+			end
+
+			local state = data.Get(player)
+			if not state then
+				reject(player, marker, "session")
+				return
+			end
+			-- Inventory insertion and removing this marker's claim run without yielding.
+			if not data.AddPresent(player, typeId) then
+				reject(player, marker, "capacity")
+				return
+			end
+			active[marker] = nil
+			activeCount -= 1
+			local deadline = os.clock() + config.RESPAWN_SECONDS
+			pending[marker] = deadline
+			present:Destroy()
+			folder:SetAttribute("ActiveCount", activeCount)
+
+			local carried = data.GetCarriedCount(player)
+			carryChanged:FireClient(player, carried, state.capacity)
+			Log.info(
+				"PresentService",
+				string.format(
+					"pickup %s by %d -> carried %d/%d",
+					marker.Name,
+					player.UserId,
+					carried,
+					state.capacity
+				)
+			)
+
+			task.delay(math.max(0, deadline - os.clock()), function()
+				if pending[marker] == deadline then
+					pending[marker] = nil
+					if round.IsRoundActive() then
+						spawnPresent(marker)
+					end
+				end
+			end)
+		end)
+
+		active[marker] = present
+		activeCount += 1
+		present.Parent = folder
+		folder:SetAttribute("ActiveCount", activeCount)
+	end
+
+	local function fillEmptyMarkers()
+		for _, marker in markers do
+			spawnPresent(marker)
+		end
+	end
+
+	round.PhaseChanged:Connect(function(phase: string)
+		if phase == "Round" and round.IsRoundActive() then
+			fillEmptyMarkers()
+		end
+	end)
+	if round.IsRoundActive() then
+		fillEmptyMarkers()
+	end
+end
 
 return PresentService

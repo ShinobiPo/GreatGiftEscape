@@ -9,6 +9,10 @@ local store = PlayerSessions.new(
 	GameConfig.PlayerState.REQUESTS_PER_SECOND,
 	function()
 		return time
+	end,
+	function(typeId)
+		local definition = GameConfig.Presents.TYPES[typeId]
+		return if definition then definition.coinValue else nil
 	end
 )
 
