@@ -207,3 +207,54 @@ not the synced ones — verify the server's script checksums before testing. Per
 PR #7's unmerged scripts.
 
 **Outcome:** PASS. Merged (owner-approved) as `13705ca`, 2026-11-21 16:00 UTC; issue #6 closed.
+
+## M1-4 — Present spawning + pickup, PR #10 @ 5344ee3 (CLAUDE-RUN, 2026-11-21)
+
+Scope: PR #10 (`codex/8-presents`, issue #8, head `5344ee3`): `PresentTypes` weighted catalogue
+(`Standard` only, 5 coins), typed inventory in `PlayerSessions` (`carried` derived; `AddPresent`,
+`GetCarriedCount`, `GetCarriedValue`, `ClearCarried`), `PresentService` (40 markers, ProximityPrompt
+server handler, checks rate → round → taken → alive → distance → capacity, 6 s deadline respawn).
+Preconditions: CI on `5344ee3` green (run 44922932636: player-session, round-cycle and
+`Present inventory and rarity-readiness tests passed`). Backup `places/backups/GGE_Dev_2026-11-21_pre-PR10.rbxl`.
+5 changed scripts synced (partial-sync payload); all 13 scripts byte-exact (13/13, no extras).
+Studio scale ×0.5 for solo/2-player runs (respawn is not scaled). Test data: none.
+
+| # | Test | Method | Result |
+|---|---|---|---|
+| 1 | 40 presents at Round start | Server | PASS: 40 presents, 40 distinct markers, 0 duplicates, 40/40 at exact marker positions, all `Standard` (coinValue 5), `ActiveCount = 40`, prompts 10 studs / hold 0 |
+| 2 | Real pickup (walk + **E** keypress) | UI | PASS: `pickup PresentSpawn_36 … carried 1/5`; present removed; `ActiveCount` 39 |
+| 3 | HUD updates immediately | UI capture | PASS: `Gifts 1/5` at the same server timestamp as the present's removal (086.05) |
+| 4 | Capacity 5 | UI + Output | PASS: 5 pickups → `Gifts 5/5`; 6th → `reject capacity PresentSpawn_21`, present stays |
+| 5 | Rate limit (8 presses in ~0.7 s) | UI + Output | PASS: 4 attempts processed (`capacity`), then `reject rate` |
+| 6 | Outside a round | UI + Output | PASS: press during Results → `reject round PresentSpawn_21` |
+| 7 | Distance exploit (client raises a far prompt's range to 80, disables others, triggers from 28.2 studs) | UI exploit sim | PASS (blocked): client-side Triggered fired, server received nothing (Roblox validates prompt distance server-side); no pickup, no state change |
+| 8 | Respawn timing | UI capture (server time) | PASS: 6.00 / 6.01 / 6.02 / 6.02 / 6.01 s for 5 pickups |
+| 9 | Respawn due after round end | Server log | PASS: picked at `ROUND 0:03` (481.57); not respawned in Results/Intermission; re-added at next Round start (496.03) |
+| 10 | Simultaneous pickup (2-player local server; both clients scheduled to the same server time, fired 0.8 ms apart) | Remote/UI + Output | PASS: exactly one success (`pickup PresentSpawn_28 by -2`), other `reject taken … by -1` |
+| 11 | Independent sacks (2 players) | UI | PASS: each player's count/HUD changed only on own pickups |
+| 12 | Phone (Device Simulator 750×401, touch) | UI + layout | PASS: prompt billboard ≈ (311,148)–(458,220), no overlap with HUD, JumpButton or thumbstick; touch-path trigger → `Gifts 1/5` |
+| 13 | Regression: round timing (×0.5) | UI capture | PASS: 90.00 / 4.00 / 7.50 s, countdown steps −1, 0 duplicates |
+| 14 | Regression: player state | Remote | PASS: `GetPlayerState` 0/5/5 with a full sack (carried derived) |
+| 15 | No new remotes / DataStore / DATA_VERSION | Code review | PASS |
+| 16 | Output | Server + clients | PASS: 0 errors/warnings from game code |
+| 17 | Village intact | Server (Edit) | PASS: 77-row snapshot identical to `257f00a`; no `Presents` folder saved in Edit |
+
+**Bugs / findings (non-blocking)**
+- **Presents half-buried (cosmetic):** 2-stud presents centred on markers at y = 0.5 span y −0.5…1.5;
+  snow top is y = 0. Fix: spawn at `marker.Position + Vector3.yAxis * (size.Y / 2 - marker.Size.Y / 2)`.
+- **Server distance check is defence-in-depth only:** Roblox already enforces the server-side prompt
+  distance (10 studs), so PresentService's 10 + 2 check cannot be reached by a normal client. Keep it.
+- **Expected, not a bug:** carried presents persist across rounds until M1-7 adds round-end clearing.
+
+**Tooling notes:** two MCP calls to different Studio windows run sequentially, so simultaneous actions
+must be scheduled in the background to a shared server time. The MCP `character_navigation` tool hides
+touch controls; restart play and position the character via CFrame for mobile screenshots. Waiting on
+`PlayerModule` without a timeout froze a call and dropped the connection.
+
+**NOT VERIFIED:** physical mobile device; > 2 players; real network latency.
+
+**Reproduction notes:** test kit in `places/test-kit/` (new `make-partial-sync.mjs`). Screenshots
+`places/screenshots/PR10_*`. Saved `places/Place1.rbxl` → `places/GGE_Dev.rbxl` (SHA-256
+`a48513fd5d702d95…`), containing PR #10's unmerged scripts.
+
+**Outcome:** PASS. Merged (owner-approved) as `c52dc39`, 2026-11-21 16:35 UTC; issue #8 closed. Half-buried present fix tracked in issue #11 (M1-5).
