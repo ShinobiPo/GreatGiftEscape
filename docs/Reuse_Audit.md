@@ -2,7 +2,7 @@
 title: Reuse Audit (from ASCENSION and existing tools)
 status: mixed
 last_verified: 2026-11-21
-source: read-only audit of C:\Users\juani\Projects\ASCENSION, GitHub (gh, read-only) and installed tools, 2026-11-21
+source: read-only audit of %USERPROFILE%\Projects\ASCENSION, GitHub (gh, read-only) and installed tools, 2026-11-21
 ---
 
 # Reuse Audit

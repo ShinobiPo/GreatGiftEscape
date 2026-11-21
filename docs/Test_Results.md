@@ -20,5 +20,6 @@ reproduction steps; record the git commit tested. Method key: **UI** (real input
 | 3 | Payload guards present: refuses placeId 70715757226964 and any place without `GGE_DevPlace = true` | Local (read) | PASS (present in the first 3 lines); runtime behaviour NOT VERIFIED |
 | 4 | `node tools/docs-check.mjs` | Local | PASS after all notes were written (final count in [[Development_Log]]) |
 
-**NOT VERIFIED:** Luau compiles in Studio; `selene`/`stylua`/`rojo build` (tools not installed); CI on GitHub;
-the sync payload's guard inside a real GGE place.
+| 5 | First GitHub Actions run (run 44914745656, commit `20f7edc`) | CI | Tool install PASS; **StyLua format check PASS; selene lint PASS** on all `src/`; Rojo parsed the project but **build FAIL**: output folder `build/` missing on a fresh checkout (git-ignored). Fixed by `mkdir -p build`; re-run result in [[Development_Log]] |
+
+**NOT VERIFIED:** Luau running in Studio; the sync payload's guard inside a real GGE place.

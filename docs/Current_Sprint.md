@@ -26,7 +26,8 @@ Approval needed: Phase A place; tool installs; posting issues/PR comments; villa
 
 In-progress operations: none
 Unresolved work: Studio compile of stubs NOT VERIFIED; first CI run result: see the GitHub Actions tab;
-                 Codex not yet connected; branch protection not set (may need a paid plan for private repos)
+                 Codex not yet connected; branch protection unavailable on GitHub Free private repos
+                 (main protected by convention, see Workflow_Codex_Claude)
 
 Studio: no GGE place yet · ASCENSION untouched
 Data: none (M1 is in-memory; DataStore GGE_Profiles_DEV_v1 planned for M2 in a new universe)
@@ -40,6 +41,5 @@ NOT VERIFIED: Luau compile in Studio, selene/stylua/rojo build, CI on GitHub, sy
 ```
 
 ## Waiting for approval (do not start)
-- Branch protection / rulesets on `main`.
 - Tool installs (Rokit, Rojo, selene, StyLua, Rojo plugin).
 - Creating a Roblox experience (Save to Roblox), publishing, any spending.

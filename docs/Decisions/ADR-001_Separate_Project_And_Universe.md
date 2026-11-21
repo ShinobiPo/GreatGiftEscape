@@ -7,7 +7,7 @@ source: owner kickoff brief 2026-11-21
 
 # ADR-001 — Separate project, repository and Roblox universe
 
-**Decision.** The Great Gift Escape lives in its own folder (`C:\Users\juani\Projects\GreatGiftEscape`),
+**Decision.** The Great Gift Escape lives in its own folder (`%USERPROFILE%\Projects\GreatGiftEscape`),
 its own Git repository (recommended GitHub: private `ShinobiPo/GreatGiftEscape`), and its own Roblox
 experience/universe when one is created. It never uses ASCENSION's place, universe or DataStores.
 

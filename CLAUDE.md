@@ -1,6 +1,6 @@
 # The Great Gift Escape — Instructions for Claude
 
-Standalone Roblox game by ASCENSION LABS. **Separate from ASCENSION** (`C:\Users\juani\Projects\ASCENSION`,
+Standalone Roblox game by ASCENSION LABS. **Separate from ASCENSION** (`%USERPROFILE%\Projects\ASCENSION`,
 placeId 70715757226964). Never open, edit, save or publish the ASCENSION place from this project, and never
 use any ASCENSION DataStore.
 

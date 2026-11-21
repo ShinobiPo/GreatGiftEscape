@@ -44,7 +44,7 @@ jobs:
         run: selene src
 
       - name: Rojo build
-        run: rojo build default.project.json -o build/GreatGiftEscape.rbxl
+        run: mkdir -p build && rojo build default.project.json -o build/GreatGiftEscape.rbxl
 
       - name: Sync payload builds
         run: node tools/studio-sync.mjs

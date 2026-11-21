@@ -26,7 +26,7 @@ Owner ──issue──▶ GitHub ──▶ Codex (cloud, connected to the repo)
 | CI (GitHub Actions) | Format, lint, `rojo build`, docs check | Deploy anything |
 
 ## Per-PR steps for Claude
-1. `gh pr checkout <n>` in `C:\Users\juani\Projects\GreatGiftEscape` (read-only fetch; allowed).
+1. `gh pr checkout <n>` in `%USERPROFILE%\Projects\GreatGiftEscape` (read-only fetch; allowed).
 2. Sync: `rojo serve` + plugin (after Rojo approval), or `node tools/studio-sync.mjs`, then apply
    `build/sync.luau` via the Studio MCP to the instance with `GGE_DevPlace = true`.
 3. Confirm sync: script count and SHA-256 in Studio == `studio-sync.mjs --check`.
@@ -35,8 +35,14 @@ Owner ──issue──▶ GitHub ──▶ Codex (cloud, connected to the repo)
 6. Report on the PR as a review comment (needs owner approval to post the first time; after that, per
    standing approval if given).
 
-## Branch protection (recommended once the repo exists)
-`main`: require a PR, require CI `ci / check` to pass, and no force-push.
+## Branches and protection
+- Feature branches: `codex/<issue>-<slug>` (Codex), `claude/<topic>` (Claude docs/test evidence). PR into `main`.
+- Repository setting: **delete branch on merge = on** (set 2026-11-21).
+- Branch protection and rulesets are **not available** on a private repository on GitHub Free (API answers
+  "Upgrade to GitHub Pro"). Under the $0 rule, `main` is protected by convention: Codex and Claude never push
+  to it directly; the owner merges only PRs whose CI `ci / check` passed and Claude reported PASS.
+- Recommended merge method: squash (one commit per PR). Not enforced; owner's choice.
+- Local clone config: `push.autoSetupRemote`, `fetch.prune`, `pull.ff=only`.
 
 ## Costs
 GitHub private repository and Actions within the free allowance: $0. Codex usage runs on the owner's

@@ -9,7 +9,7 @@ source: local tools + Roblox docs; no GGE Studio place exists yet
 
 ## Phase A — no installs (available now)
 1. **Owner:** in Studio choose File → New → Baseplate, then **File → Save As** a local file
-   `C:\Users\juani\Projects\GreatGiftEscape\places\GGE_Dev.rbxl` (git-ignored, nothing uploaded).
+   `%USERPROFILE%\Projects\GreatGiftEscape\places\GGE_Dev.rbxl` (git-ignored, nothing uploaded).
 2. **Claude:** confirms the new instance through `list_roblox_studios` (name `GGE_Dev.rbxl`,
    `persistedToCloud: false`) and sets the Workspace attribute `GGE_DevPlace = true` there.
 3. **Claude:** runs `node tools/studio-sync.mjs` and applies `build/sync.luau` with `execute_luau`
