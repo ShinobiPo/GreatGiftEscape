@@ -1,17 +1,51 @@
 --!strict
--- DataService: per-player session state (coins, carried, capacity) and, from M2, DataStore persistence.
--- M1 contract: in-memory only. Nothing is saved. Never touches any ASCENSION DataStore.
-local DataService = {}
+-- DataService owns per-player state for the lifetime of this server session.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-export type PlayerState = { coins: number, carried: number, capacity: number, upgradeLevel: number }
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local GameConfig = require(Shared.Config.GameConfig)
+local Remotes = require(Shared.Remotes)
+local Log = require(Shared.Util.Log)
+local PlayerSessions = require(script.Parent.PlayerSessions)
+
+local DataService = {}
+local sessions =
+	PlayerSessions.new(GameConfig.Carry.BASE_CAPACITY, GameConfig.PlayerState.REQUESTS_PER_SECOND, os.clock)
+
+export type PlayerState = PlayerSessions.PlayerState
 
 function DataService.Init(_services: { [string]: any }) end
 
-function DataService.Start() end
+function DataService.Start()
+	local folder = ReplicatedStorage:WaitForChild(Remotes.FOLDER_NAME)
+	local remote = folder:WaitForChild(Remotes.GET_PLAYER_STATE) :: RemoteFunction
+	local coinsChanged = folder:WaitForChild(Remotes.COINS_CHANGED) :: RemoteEvent
+	local carryChanged = folder:WaitForChild(Remotes.CARRY_CHANGED) :: RemoteEvent
 
--- TODO(M1): create state on PlayerAdded, clear on PlayerRemoving.
-function DataService.Get(_player: Player): PlayerState?
-	return nil
+	local function onPlayerAdded(player: Player)
+		local state = sessions.Join(player)
+		if state then
+			Log.info("DataService", "created state for", player.UserId)
+			coinsChanged:FireClient(player, state.coins)
+			carryChanged:FireClient(player, state.carried, state.capacity)
+		end
+	end
+
+	Players.PlayerAdded:Connect(onPlayerAdded)
+	Players.PlayerRemoving:Connect(function(player)
+		if sessions.Leave(player) then
+			Log.info("DataService", "cleared state for", player.UserId)
+		end
+	end)
+	for _, player in Players:GetPlayers() do
+		onPlayerAdded(player)
+	end
+	remote.OnServerInvoke = sessions.Request
+end
+
+function DataService.Get(player: Player): PlayerState?
+	return sessions.Get(player)
 end
 
 return DataService
