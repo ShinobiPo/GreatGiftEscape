@@ -159,3 +159,51 @@ contains PR #5's unmerged scripts.
   or Studio MCP returns a separate module copy that never ran `Start()`, so live-state getters such as
   `DataService.Get` return nil there. Verify live state through remotes, Output log lines or replicated
   attributes instead, and write PR test steps that way.
+
+## M1-3 — Round timer + HUD, PR #7 @ 7ef5aca (CLAUDE-RUN, 2026-11-21)
+
+Scope: PR #7 (`codex/6-round-hud`, issue #6, head `7ef5aca`): pure `Shared/Round/RoundCycle` (phase list +
+injected clock, fixed deadlines), `RoundService` adapter (broadcast, late-join sync, `GetState`,
+`IsRoundActive`, `PhaseChanged`, Studio-only `GGE_StudioRoundScale`), code-built `GiftEscapeHud`.
+Preconditions: CI on `7ef5aca` green (run 44919649774: `Player session tests passed` + round-cycle tests).
+Backup `places/backups/GGE_Dev_2026-11-21_pre-PR7.rbxl`. The 5 changed scripts synced; all 12 scripts
+verified byte-exact (length + checksum, 12/12, no extras). Temporary client capture connected only after
+the HUD existed (RemoteEvent queues go to the first listener). Test data: none.
+
+| # | Test | Method | Result |
+|---|---|---|---|
+| 1 | Scaled cycles ×0.1 (solo) | UI capture + Output | PASS: 3 full cycles, Intermission 1.50 s / Round 18.00 s / Results 0.80 s; countdown steps all −1, 0 duplicates; zero sent before each transition |
+| 2 | Full-length cycle (no scale) | UI capture + Output | PASS: 15.00 / 180.00 / 8.00 s; Round→Round 203.00 s; 251 events, all −1 steps; no scale notice |
+| 3 | Transition logging + scale notice | Server Output | PASS: one `STUDIO test durations x0.1`, one `-> <Phase> (<s>s)` per transition |
+| 4 | Scale clamp | Server Output | PASS: 0.01 → x0.05 (0.75/9/0.4 s); 2 → x1 |
+| 5 | Minimum players | Server Output | PASS: with 0 players Intermission repeated (4×), advanced once players joined; solo works with MIN_PLAYERS 1 |
+| 6 | HUD initial values (solo + 4 clients) | UI | PASS: `Coins 0`, `Gifts 0/5`, timer shown ≤ 0.06 s after capture start |
+| 7 | Two-player sync (local server ×0.1) | UI capture | PASS: both clients' phase-start times identical in server time (< 0.01 s); screenshots show `RESULTS 0:01` on both |
+| 8 | Late join (Test → Add Clients, 2 clients, both mid-Round) | UI capture vs Player1 log | PASS: Player3 first HUD `ROUND 0:12` = Player1 `Round 12`; Player4 `ROUND 0:17` = Player1 `Round 17`; delay ≈ 0.05 s; Player1 log 296 events, 0 resets/non-unit steps |
+| 9 | Leave mid-round (kick Player2 at Round 3) | Server + UI capture | PASS: one `cleared state for -2`; loop and other HUDs continued Round→Results→Intermission→Round |
+| 10 | HUD desktop layout | UI + layout script | PASS: 1686×975 (top inset 58): panel 384×96 top-centre, all text fits (32/20 px). Client windows 1096×675 also fine |
+| 11 | HUD phone landscape (Device Simulator, 750×401, touch) | UI + layout script | PASS: panel 384×82 at top; 0 overlaps with JumpButton / DynamicThumbstick (starts y=114); text fits; 0 issues |
+| 12 | HUD survives respawn | UI | PASS: same `GiftEscapeHud` instance after respawn, timer keeps updating |
+| 13 | M1-2 regression | Remote | PASS: 0/0/5; argument call rejected; 3 concurrent → 2 answered |
+| 14 | No new remotes / DataStore / DATA_VERSION | Code review + Server | PASS: only a name constant added to `Remotes.luau`; remote set unchanged |
+| 15 | Output | Server + 3 clients | PASS: 0 errors/warnings from game code (no CoreGui noise in this session) |
+| 16 | Village intact | Server (Edit) | PASS: 77-row snapshot identical to `257f00a` |
+
+**Failures found and fixed during testing**
+- none
+
+**Security findings**
+- none (scale override only when `RunService:IsStudio()`, read from ServerStorage, clamped 0.05–1)
+
+**Tooling notes:** a single MCP call waiting ≥ 60 s times out and drops the Studio connection (use ≤ 25 s
+waits). Starting a Local Server from a second window that opened the saved file runs the saved scripts,
+not the synced ones — verify the server's script checksums before testing. Per-tick arrival jitter up to
+0.69 s during the full-length run (during an MCP stall); phase deadlines unaffected.
+
+**NOT VERIFIED:** real network latency; > 4 players; physical mobile device.
+
+**Reproduction notes:** test kit in `places/test-kit/` (git-ignored). Screenshots in `places/screenshots/`
+(`PR7_*`). Saved `places/Place1.rbxl` → `places/GGE_Dev.rbxl` (SHA-256 `2765f64def9455d2…`), containing
+PR #7's unmerged scripts.
+
+**Outcome:** PASS. Merged (owner-approved) as `13705ca`, 2026-11-21 16:00 UTC; issue #6 closed.

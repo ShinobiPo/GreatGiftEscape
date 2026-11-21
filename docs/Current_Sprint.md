@@ -16,9 +16,14 @@ source: session state + local checks
 - **M1-2 DataService session state:** issue #3; PR #5 (Codex, head `6fdfd4b`) IMPLEMENTED and TESTED in
   Studio by Claude (solo + 2-player local server): PASS ([[Test_Results]] § M1-2). MERGED into `main`
   (owner-approved) as merge commit `dfe096a`, 2026-11-21 15:19 UTC; issue #3 closed.
-- **M1-3 RoundService loop + HUD timer:** PLANNED. Not started; no issue filed yet (prep notes in the handoff).
+- **M1-3 RoundService loop + HUD timer:** issue #6; PR #7 (Codex, head `7ef5aca`) IMPLEMENTED and TESTED in
+  Studio by Claude (solo scaled + full-length, 2-player, late join, leave, desktop + phone layout): PASS
+  ([[Test_Results]] § M1-3). MERGED into `main` (owner-approved) as merge commit `13705ca`,
+  2026-11-21 16:00 UTC; issue #6 closed.
+- **M1-4 Present spawning + pickup:** PLANNED. Issue #8 filed for Codex (owner-approved): typed,
+  rarity-ready inventory (`carried` derived; `GetCarriedValue` for banking); not started.
 
-## Session handoff (2026-11-21, M1-2 merged, M1-3 prepared)
+## Session handoff (2026-11-21, M1-3 merged, M1-4 issue filed)
 
 > Authoritative handoff — the only one. Replace it each session using the session handoff template in
 > `docs/Templates/`; do not copy it into [[Development_Log]].
@@ -33,41 +38,40 @@ Phase done: PR #2 tested twice in the local GGE dev place: 5bd7d5d (superseded),
             and tested: initial state/events, caller-only, 2/s rolling limit, 2-player isolation, leave
             cleanup, no new remotes/DataStore, Output clean for game code, village intact. PASS.
             Merged (owner-approved) as dfe096a (parents e0b3fd8 + 6fdfd4b; tree identical to 6fdfd4b).
-Exact next action: Owner merges docs PR #4, then approves filing the M1-3 issue (RoundService loop +
-                   HUD timer) for Codex. No M1-3 implementation before that.
-Approval needed: merge docs PR #4; file M1-3 issue; tool installs; villain name
+            M1-3: issue #6 filed by Claude (owner-approved); PR #7 @ 7ef5aca synced byte-exact and tested:
+            exact 1.5/18/0.8 s scaled and 15/180/8 s full cycles (203.00 s), clamp, min players, HUD
+            values, 2-player sync, 2 late joins, leave, desktop + phone (750×401) layout, M1-2
+            regression, Output clean, village intact. PASS. Merged (owner-approved) as 13705ca
+            (parents b9f1756 + 7ef5aca; tree identical to 7ef5aca).
+Exact next action: Codex implements M1-4 (present spawning + pickup); Claude tests its PR in the dev
+                   place with the test kit. Owner merges the M1-3 docs PR.
+Approval needed: merge M1-3 docs PR; any M1-4 merge; tool installs; villain name
 
-M1-3 prep (for the issue; Milestones row 3: Intermission 15 → Round 180 → Results 8 → repeat, HUD shows
-state and seconds):
-  - Keep the loop logic in a pure module with an injected clock (like PlayerSessions) plus luau unit tests;
-    deadline-based timing (no drift from accumulated task.wait(1)).
-  - Fire RoundStateChanged(state, secondsLeft) to all once per second, and to a joining player at once
-    (late joiners must not wait for the next tick). No new remotes; durations from GameConfig.Round.
-  - HUD (HudController): built in code; shows state + seconds, coins, carried/capacity from the existing
-    events; connect listeners early so the DataService initial events are shown.
-  - Testability: Studio tests cannot wait 3+ minutes per cycle repeatedly; allow shortened durations only
-    when RunService:IsStudio() (server-side, not reachable by players) or verify by unit tests + one
-    full-length cycle. Do not rely on Command Bar require() for live state (see Test_Results § M1-2).
-  - Log each transition: [GGE:RoundService] state -> <State> (<seconds>s).
+Test kit: places/test-kit/ (git-ignored): PROCEDURE-M1-3.md, make-checks.mjs, capture.client.luau,
+          analyze-round-log.client.luau, hud-layout.client.luau. Multiplayer: owner starts
+          Test → Start Test Session → Server and Clients (F7) from the GGE window; late join via
+          Test → Add Clients; phone layout via Test → Device Simulator.
 
-In-progress operations: none (2-player test stopped; temporary capture LocalScript removed)
+In-progress operations: none (sessions stopped; capture script and scale attribute removed before save)
 Unresolved work: Studio instance's own file is places/Place1.rbxl; owner can File → Save As
                  places/GGE_Dev.rbxl so future saves go there directly. Old .rbxl files kept on request.
 
-Studio: places/GGE_Dev.rbxl (authoritative, = Place1.rbxl, SHA-256 c34b0e7f…; PlaceId 0,
-        GGE_DevPlace = true, village @ 257f00a) · 11 scripts = main @ dfe096a (synced from 6fdfd4b) ·
+Studio: places/GGE_Dev.rbxl (authoritative, = Place1.rbxl, SHA-256 2765f64d…; PlaceId 0,
+        GGE_DevPlace = true, village @ 257f00a) · 12 scripts = main @ 13705ca (synced from 7ef5aca) ·
         6 remotes created at runtime · cloud save none ·
         published no · ASCENSION untouched
 Data: none (no DataStore in a local file; no production data accessed) · test items present no
-Git: main = origin/main = dfe096a (merge of PR #5) · test docs on branch claude/m1-1-test-results (PR #4)
+Git: main = origin/main = 13705ca (merge of PR #7) · M1-3 evidence on branch claude/m1-3-test-results (docs PR)
 Snapshot: places/backups/GGE_Dev_2026-11-21_pre-PR2.rbxl (empty baseplate),
           places/backups/GGE_Dev_2026-11-21_PR2-5bd7d5d.rbxl (first village build),
-          places/backups/GGE_Dev_2026-11-21_pre-PR5.rbxl (village @ 257f00a, no scripts)
+          places/backups/GGE_Dev_2026-11-21_pre-PR5.rbxl (village @ 257f00a, no scripts),
+          places/backups/GGE_Dev_2026-11-21_pre-PR7.rbxl (M1-2 scripts = main @ dfe096a)
 
-Evidence: [[Test_Results]] § M1-1 retest of PR #2 @ 257f00a; § M1-2 PR #5 @ 6fdfd4b
-Load next: CLAUDE.md, AGENTS.md, this note, Milestones, Technical_Design, Test_Results § M1-2
-Open items: PR #4 merge; M1-3 issue filing
-NOT VERIFIED: literal Command Bar paste; jump over 4-stud rails; >2 players; real network latency
+Evidence: [[Test_Results]] § M1-1, § M1-2, § M1-3 PR #7 @ 7ef5aca
+Load next: CLAUDE.md, AGENTS.md, this note, Milestones, Technical_Design, Test_Results § M1-3
+Open items: M1-3 docs PR merge; M1-4 PR from Codex
+NOT VERIFIED: literal Command Bar paste; jump over 4-stud rails; >4 players; real network latency;
+              physical mobile device
 ```
 
 ## Waiting for approval (do not start)
