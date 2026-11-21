@@ -107,3 +107,55 @@ multiplayer; real devices.
 **Reproduction notes:** builder wrapped in temporary `ServerStorage.GGE_TestHarness_Builder` (removed).
 Studio saved to `places/Place1.rbxl` (the instance's own file); copied to `places/GGE_Dev.rbxl`
 (SHA-256 `51d06a46218295df…`, identical to `Place1.rbxl`). `GGE_Dev.rbxl.rbxl` and both backups kept.
+
+## M1-2 — Player session state, PR #5 @ 6fdfd4b (CLAUDE-RUN, 2026-11-21)
+
+Scope: PR #5 (`codex/3-player-state`, head `6fdfd4b`): `PlayerSessions` + `DataService` in-memory sessions,
+`GetPlayerState` validation and per-player rolling rate limit, initial `CoinsChanged`/`CarryChanged`.
+Preconditions: GitHub CI on `6fdfd4b` green (run 44917497129; log shows `Player session tests passed`).
+Backup `places/backups/GGE_Dev_2026-11-21_pre-PR5.rbxl`. `src/` synced with `tools/studio-sync.mjs`
+(first runtime use; the GGE_DevPlace/ASCENSION guard passed): 11 scripts, 11 updated, 0 removed;
+each Source verified byte-exact against the PR files (length + checksum, 11/11).
+Test data: none (in memory only; no DataStore).
+
+| # | Test | Method | Result |
+|---|---|---|---|
+| 1 | Initial state 0 coins / 0 carried / capacity 5 | Remote (solo + both 2-player clients) | PASS: `GetPlayerState()` → `{coins=0, carried=0, capacity=5}`, exactly 3 keys (no `upgradeLevel`) |
+| 2 | Initial `CoinsChanged` / `CarryChanged` | UI (temporary client capture script) | PASS: each fired exactly once per player, values 0 and 0/5 (solo, Player1, Player2) |
+| 3 | Only the caller's own state | Remote | PASS: calls carrying the other player's Player or UserId, explicit nil, a table or own Player → nil; no call can name a target |
+| 4 | Rate limit 2 per rolling second | Remote | PASS: 2 bad-argument calls consumed budget (next valid → nil); 3 concurrent → 2 answered; 10 more immediately → 0; valid again after 1.1 s; Player1 saturated for 6 s (55 calls) → 12 answered (= 2/s) |
+| 5 | Independent state and budgets, 2-player local server | Remote | PASS: both clients 0/0/5; Player2 got its valid answer and 2 of a 5-call burst while Player1 was saturated |
+| 6 | Leave clears only that player | Server (kick Player2) + Remote | PASS: exactly one `[GGE:DataService] cleared state for -2`, none for -1; Player1 still 0/0/5 afterwards. Solo stop also logged one `cleared` line |
+| 7 | No DataStore / no new remotes / DATA_VERSION | Server (read) + code review | PASS: remotes unchanged (5 RemoteEvents + `GetPlayerState`); `DATA_VERSION = 1`; no DataStoreService use in `src/` |
+| 8 | Output | Server/Client Output | PASS for game code: 0 errors, 0 warnings. Server lines: Bootstrap started, one `created state` per player, one `cleared state` on leave |
+| 9 | Village intact | Server (Edit) | PASS: 77-row builder snapshot byte-identical to the verified `257f00a` build |
+
+**Failures found and fixed during testing**
+- none
+
+**Security findings**
+- none. Note: `DataService.Get` called from a plugin/Command Bar `require` returns nil because that
+  context gets a fresh module copy whose `Start()` never ran; the PR's step 5 cannot verify cleanup that
+  way. Cleanup was verified through the leave log and the remaining player's remote instead.
+
+**Output (tooling / platform, not game code):** Player1's client showed Roblox CoreGui errors starting at
+`PlayerPermissionsModule: Invalid value for enum CreatorType` (PlayerList/TopBar CoreScripts), expected for
+an unpublished local file with no creator. Not present on Player2 or the server.
+
+**NOT VERIFIED:** real network latency; more than 2 players; `DataService.Get` directly on the live module.
+
+**Reproduction notes:** temporary `StarterPlayerScripts.GGE_TestCapture` LocalScript (removed before save).
+Saved `places/Place1.rbxl` → copied to `places/GGE_Dev.rbxl` (SHA-256 `c34b0e7fab641684…`); the place now
+contains PR #5's unmerged scripts.
+
+**Outcome:** PASS. Merged (owner-approved) as `dfe096a`, 2026-11-21 15:19 UTC; issue #3 closed.
+
+**Studio testing notes for future PRs (multiplayer):**
+- Studio Test → Local Server with 2 players shows up in Studio MCP as 3 extra instances (one Server, two
+  Client); identify each with `get_studio_state` and confirm `GGE_DevPlace` / PlaceId before running code.
+- Client-side attributes set by a test LocalScript do not replicate, so read them from that client's own
+  instance. Removing a player can be tested with `Player:Kick()` from the server instance.
+- **Command Bar / plugin `require()` limitation:** requiring a server ModuleScript from the Command Bar
+  or Studio MCP returns a separate module copy that never ran `Start()`, so live-state getters such as
+  `DataService.Get` return nil there. Verify live state through remotes, Output log lines or replicated
+  attributes instead, and write PR test steps that way.
