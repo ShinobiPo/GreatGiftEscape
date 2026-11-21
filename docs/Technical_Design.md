@@ -1,0 +1,52 @@
+---
+title: Technical Design
+status: planned
+last_verified: 2026-11-21
+source: local scaffold (src/ IMPLEMENTED as stubs only) + design intent
+---
+
+# Technical Design
+
+## Architecture
+Server-authoritative services, started by `src/server/Bootstrap.server.luau`. It creates
+`ReplicatedStorage.GGERemotes` from `Shared/Remotes.luau`, then calls `Init(services)` and `Start()` on each
+service in order: DataService → PresentService → VillainService → RoundService.
+
+| Module | Side | Responsibility | Status |
+|---|---|---|---|
+| `Shared/Config/GameConfig` | shared | All tunables, DataStore name and version | IMPLEMENTED (values) |
+| `Shared/Remotes` | shared | Single list of remote names | IMPLEMENTED |
+| `Shared/Util/Log` | shared | Tagged Output logging (`[GGE:Tag]`) | IMPLEMENTED |
+| `DataService` | server | Session state (coins, carried, capacity); DataStore from M2 | stub |
+| `PresentService` | server | Spawn at `Workspace.PresentSpawns`, validated pickup, respawn | stub |
+| `VillainService` | server | NPC chase, catch, steal | stub |
+| `RoundService` | server | Intermission/Round/Results loop, timer, banking, reset | stub |
+| `Client/Bootstrap` + `HudController` | client | HUD: timer, carry, coins, notices | stub |
+
+## World contract
+Built from parts in the dev place by a builder script (M1 task 1, kept in `tools/` so the map is
+reproducible):
+- `Workspace.Village`: gray-box parts
+- `Workspace.PresentSpawns`: at least 40 anchored, invisible marker parts
+- `Workspace.Sleigh`: a model with a `BankZone` part
+- `Workspace.VillainSpawn`: a part
+- `Workspace.LobbySpawn`: a SpawnLocation
+
+## Remotes and validation
+| Remote | Direction | Validation |
+|---|---|---|
+| `RequestBank` | client → server | round active; player alive; distance to `BankZone` ≤ `Sleigh.BANK_RANGE`; at most 4 per second |
+| `GetPlayerState` | client → server | at most 2 per second; returns only the caller's own state |
+| `RoundStateChanged`, `CarryChanged`, `CoinsChanged`, `Notice` | server → client | server-only |
+
+Pickup uses a server-side `ProximityPrompt.Triggered` handler (no custom remote) that re-checks distance,
+capacity and round state.
+
+## Security
+No number from the client is trusted. Coins change only on the server. Exploit cases to test: banking from
+far away, spamming bank, picking up beyond capacity, picking up during intermission, and picking up a
+present another player already took.
+
+## Performance budget (M1)
+At most 40 presents and 1 villain; villain path updates at most 4 per second; no per-frame server loops over
+all parts.

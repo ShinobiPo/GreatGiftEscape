@@ -1,0 +1,7 @@
+# Toolchain pins (free, open-source). Install with Rokit after owner approval:
+#   rokit install          (reads this file)
+# Versions must be confirmed against each project's GitHub releases at install time.
+[tools]
+rojo = "rojo-rbx/rojo@7.4.4"
+selene = "Kampfkarren/selene@0.27.1"
+stylua = "JohnnyMorganz/StyLua@0.20.0"

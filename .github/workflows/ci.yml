@@ -1,0 +1,53 @@
+# CI: lint, format check, Rojo build and docs check on every PR and push to main.
+# Read-only: it builds a place file as an artifact check only. It never publishes to Roblox.
+# Tool versions mirror rokit.toml. NOT VERIFIED until the first run on GitHub (asset names may need a tweak).
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ROJO_TAG: v7.4.4
+      SELENE_TAG: "0.27.1"
+      STYLUA_TAG: v0.20.0
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pinned tools (rojo, selene, stylua)
+        run: |
+          mkdir -p "$HOME/bin"
+          cd "$(mktemp -d)"
+          gh release download "$ROJO_TAG" -R rojo-rbx/rojo -p "rojo-*-linux-x86_64.zip"
+          gh release download "$SELENE_TAG" -R Kampfkarren/selene -p "selene-${SELENE_TAG}-linux.zip"
+          gh release download "$STYLUA_TAG" -R JohnnyMorganz/StyLua -p "stylua-linux-x86_64.zip"
+          for z in *.zip; do unzip -o -q "$z" -d "$HOME/bin"; done
+          chmod +x "$HOME/bin/"*
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+
+      - name: Versions
+        run: rojo --version && selene --version && stylua --version
+
+      - name: Format check (StyLua)
+        run: stylua --check src
+
+      - name: Lint (selene)
+        run: selene src
+
+      - name: Rojo build
+        run: rojo build default.project.json -o build/GreatGiftEscape.rbxl
+
+      - name: Sync payload builds
+        run: node tools/studio-sync.mjs
+
+      - name: Docs check
+        run: node tools/docs-check.mjs

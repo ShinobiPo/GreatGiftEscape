@@ -1,0 +1,14 @@
+--!strict
+-- Client entry point: waits for remotes and starts UI controllers. Display only, sends intents only.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Remotes = require(Shared:WaitForChild("Remotes"))
+local Log = require(Shared.Util.Log)
+
+ReplicatedStorage:WaitForChild(Remotes.FOLDER_NAME)
+
+local HudController = require(script.Parent:WaitForChild("Controllers"):WaitForChild("HudController"))
+HudController.Start()
+
+Log.info("Client", "started")

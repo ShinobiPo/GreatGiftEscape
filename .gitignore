@@ -1,0 +1,32 @@
+# Roblox place/model files: local only, never committed (may embed data or unreviewed assets)
+*.rbxl
+*.rbxlx
+*.rbxm
+*.rbxmx
+*.rbxl.lock
+*.rbxlx.lock
+places/
+
+# Build output
+build/
+sourcemap.json
+
+# Tool caches / OS / editors
+node_modules/
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Obsidian per-user state
+docs/.obsidian/workspace*.json
+docs/.obsidian/bookmarks.json
+docs/.trash/
+
+# Secrets — never commit
+.env
+.env.*
+*.key
+*.pem
+*.secret
+.claude/settings.local.json
