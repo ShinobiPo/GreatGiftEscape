@@ -101,7 +101,7 @@ function PresentService.Start()
 		present.Anchored = true
 		present.CanCollide = false
 		present.Size = Vector3.new(table.unpack(definition.size))
-		present.Position = marker.Position
+		present.Position = marker.Position + Vector3.new(0, (present.Size.Y - marker.Size.Y) / 2, 0)
 		present.Color = Color3.fromRGB(table.unpack(definition.color))
 		present:SetAttribute("PresentType", typeId)
 		present:SetAttribute("SpawnMarker", marker.Name)

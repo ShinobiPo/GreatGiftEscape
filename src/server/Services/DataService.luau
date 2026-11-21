@@ -25,6 +25,7 @@ local DataService = {
 	GetCarriedCount = sessions.GetCarriedCount,
 	GetCarriedValue = sessions.GetCarriedValue,
 	ClearCarried = sessions.ClearCarried,
+	BankCarried = sessions.BankCarried,
 }
 
 export type PlayerState = PlayerSessions.PlayerState
