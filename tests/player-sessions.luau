@@ -13,7 +13,9 @@ local store = PlayerSessions.new(
 )
 
 assert(store.Get(alice) == nil and store.Request(alice) == nil, "Unknown players have no session")
-store.Join(alice)
+local initial = assert(store.Join(alice))
+assert(initial.coins == 0 and initial.carried == 0 and initial.capacity == 5)
+initial.carried = 5
 local state = assert(store.Get(alice))
 assert(state.coins == 0 and state.carried == 0 and state.capacity == 5 and state.upgradeLevel == 0)
 state.coins = 100
@@ -34,7 +36,7 @@ time = 1
 assert(store.Request(alice), "A request exactly one second old expires")
 time = 1.75
 assert(store.Request(alice))
-store.Join(alice)
+assert(store.Join(alice) == nil, "Duplicate join cannot trigger another initial sync")
 for _ = 1, 20 do
 	assert(store.Request(alice) == nil, "Duplicate join cannot reset budget")
 end
@@ -46,7 +48,8 @@ assert(store.Request(alice) == nil, "A fixed-window reset would allow a burst he
 time = 2.75
 assert(store.Request(alice))
 
-store.Leave(alice)
+assert(store.Leave(alice), "First leave clears an active session")
+assert(not store.Leave(alice), "Repeated leave does not clear a second session")
 assert(store.Get(alice) == nil and store.Request(alice) == nil, "Leaving clears the session")
 assert(store.Get(bob), "Leaving does not clear another player's session")
 store.Join(alice)

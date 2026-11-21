@@ -11,17 +11,19 @@ function PlayerSessions.new(baseCapacity: number, requestsPerSecond: number, now
 	local sessions: { [Player]: Session } = {}
 	local store = {}
 
-	function store.Join(player: Player)
-		if not sessions[player] then
-			sessions[player] = {
-				state = { coins = 0, carried = 0, capacity = baseCapacity, upgradeLevel = 0 },
-				requestTimes = {},
-			}
+	function store.Join(player: Player): PlayerState?
+		if sessions[player] then
+			return nil
 		end
+		local state = { coins = 0, carried = 0, capacity = baseCapacity, upgradeLevel = 0 }
+		sessions[player] = { state = state, requestTimes = {} }
+		return table.clone(state)
 	end
 
-	function store.Leave(player: Player)
+	function store.Leave(player: Player): boolean
+		local hadSession = sessions[player] ~= nil
 		sessions[player] = nil
+		return hadSession
 	end
 
 	function store.Get(player: Player): PlayerState?

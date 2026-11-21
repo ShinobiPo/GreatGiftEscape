@@ -39,6 +39,9 @@ reproducible):
 | `GetPlayerState` | client → server | takes zero arguments; at most 2 per rolling second per caller; returns only the caller's own state, or nil if rejected |
 | `RoundStateChanged`, `CarryChanged`, `CoinsChanged`, `Notice` | server → client | server-only |
 
+When a session is created, DataService sends the initial `CoinsChanged` and `CarryChanged` values once
+to that player. DataService logs creation and removal with the player's UserId.
+
 Pickup uses a server-side `ProximityPrompt.Triggered` handler (no custom remote) that re-checks distance,
 capacity and round state.
 
