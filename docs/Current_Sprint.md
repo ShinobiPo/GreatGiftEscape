@@ -37,9 +37,13 @@ source: session state + local checks
   Claude: radius 55, 7 s disengage + 4 s ignore, speed 12/14 switching, per-player cooldown, phone toast all
   PASS ([[Test_Results]] § M1-6b). MERGED (owner-approved) as `d5163e1`, 2026-11-22 01:26 UTC; issue #19 closed. Remaining balance issue: patrol
   route passes 2–8 studs from the BankZone (villain guards the bank).
-- **M1-7 Round reset + results:** PLANNED. Issue #20 filed for Codex (owner-approved): clear carried and
-  presents at round end, cancel pending respawns, per-round banking stats, top-5 results leaderboard +
-  HUD panel; not started.
+- **M1-6c Patrol clearance:** PLANNED. Issue #26 filed for Codex (owner-approved): keep the patrol ≥ 15 studs
+  from the BankZone (patrol data only); not started.
+- **M1-7 Round reset + results:** issue #20; PR #27 (Codex, head `32e2b2e`) IMPLEMENTED and TESTED solo in Studio
+  by Claude: reset, coins kept, respawns cancelled, 40 fresh presents, boundary rejection, results panel,
+  phone layout PASS ([[Test_Results]] § M1-7). Multiplayer ranking/tie/leaver/late-join NOT VERIFIED in Studio
+  (owner skipped; unit-tested). MERGED (owner-approved, multiplayer gap accepted) as `7bcd4fc`,
+  2026-11-22 01:43 UTC; issue #20 closed.
 
 ## Session handoff (2026-11-21, M1-5 merged, M1-6 issue filed)
 
@@ -82,9 +86,13 @@ Phase done: PR #2 tested twice in the local GGE dev place: 5bd7d5d (superseded),
             M1-6b: PR #22 @ 7a11203 tested (radius, disengage/ignore, speed switching, cooldown,
             multiplayer, phone): PASS; bot run banked a 4-gift trip but most catches were at the sleigh.
             Merged (owner-approved) as d5163e1 (parents 34126b9 + 7a11203; tree identical to 7a11203).
-Exact next action: Owner decides on a patrol-route/bank keep-out follow-up and the M1-6b docs PR;
-                   Codex implements #20 (round reset + results); Claude tests it.
-Approval needed: commit M1-6b evidence + docs PR; patrol follow-up; any #20 merge
+            M1-6b docs merged (PR #25, 9b1f084); patrol follow-up filed as #26.
+            M1-7: PR #27 @ 32e2b2e synced byte-exact; solo tests PASS; multiplayer skipped by owner.
+            Merged (owner-approved) as 7bcd4fc (parents 9b1f084 + 32e2b2e; tree identical to 32e2b2e).
+Exact next action: Owner approves
+                   committing the M1-7 evidence (local branch claude/m1-7-test-results) via a docs PR;
+                   Codex works on #26; a 2-player results check can be done with the next PR session.
+Approval needed: commit M1-7 evidence + docs PR; any #26 merge; M1-8 issue
 
 Test kit: places/test-kit/ (git-ignored): PROCEDURE-M1-3.md, make-checks.mjs, capture.client.luau,
           analyze-round-log.client.luau, hud-layout.client.luau, make-partial-sync.mjs. Multiplayer: owner starts
@@ -95,13 +103,13 @@ In-progress operations: none (sessions stopped; capture script and scale attribu
 Unresolved work: Studio instance's own file is places/Place1.rbxl; owner can File → Save As
                  places/GGE_Dev.rbxl so future saves go there directly. Old .rbxl files kept on request.
 
-Studio: places/GGE_Dev.rbxl (authoritative, = Place1.rbxl, SHA-256 457d46d1…; PlaceId 0,
-        GGE_DevPlace = true, village @ 257f00a) · 17 scripts = main @ d5163e1 (synced from 7a11203) ·
+Studio: places/GGE_Dev.rbxl (authoritative, = Place1.rbxl, SHA-256 2e7c9be3…; PlaceId 0,
+        GGE_DevPlace = true, village @ 257f00a) · 20 scripts = main @ 7bcd4fc (synced from 32e2b2e) ·
         6 remotes created at runtime · cloud save none ·
         published no · ASCENSION untouched
 Data: none (no DataStore in a local file; no production data accessed) · test items present no
-Git: main = origin/main = 73d02da (merge of PR #16) · M1-6 evidence on branch claude/m1-6-test-results (docs PR) ·
-     open: Codex docs PR #18 (collector roadmap, docs/Milestones.md only)
+Git: main = origin/main = 7bcd4fc (merge of PR #27) · M1-7 evidence uncommitted on local branch claude/m1-7-test-results ·
+     open: Codex docs drafts #18 and #24 (roadmap proposals, docs/Milestones.md only)
 Snapshot: places/backups/GGE_Dev_2026-11-21_pre-PR2.rbxl (empty baseplate),
           places/backups/GGE_Dev_2026-11-21_PR2-5bd7d5d.rbxl (first village build),
           places/backups/GGE_Dev_2026-11-21_pre-PR5.rbxl (village @ 257f00a, no scripts),
@@ -109,11 +117,12 @@ Snapshot: places/backups/GGE_Dev_2026-11-21_pre-PR2.rbxl (empty baseplate),
           places/backups/GGE_Dev_2026-11-21_pre-PR10.rbxl (M1-3 scripts = main @ 13705ca),
           places/backups/GGE_Dev_2026-11-21_pre-PR13.rbxl (M1-4 scripts = main @ c52dc39),
           places/backups/GGE_Dev_2026-11-21_pre-PR16.rbxl (M1-5 scripts = main @ 0dcd2fb),
-          places/backups/GGE_Dev_2026-11-22_pre-PR22.rbxl (M1-6 scripts = main @ 73d02da)
+          places/backups/GGE_Dev_2026-11-22_pre-PR22.rbxl (M1-6 scripts = main @ 73d02da),
+          places/backups/GGE_Dev_2026-11-22_pre-PR27.rbxl (M1-6b scripts = main @ d5163e1)
 
-Evidence: [[Test_Results]] § M1-1 … § M1-6 PR #16 @ 44a888c
-Load next: CLAUDE.md, AGENTS.md, this note, Milestones, Game_Design, Test_Results § M1-6
-Open items: M1-6 docs PR merge; #19 villain balancing PR; #20 M1-7 PR; #17/#18 roadmap proposal (owner)
+Evidence: [[Test_Results]] § M1-1 … § M1-7 PR #27 @ 32e2b2e
+Load next: CLAUDE.md, AGENTS.md, this note, Milestones, Game_Design, Test_Results § M1-7
+Open items: M1-7 docs PR; M1-7 multiplayer results unverified in Studio; #26 patrol PR; #17/#23 roadmap proposals (owner)
 NOT VERIFIED: literal Command Bar paste; jump over 4-stud rails; >4 players; real network latency;
               physical mobile device
 ```
