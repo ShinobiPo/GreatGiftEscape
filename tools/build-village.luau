@@ -82,35 +82,43 @@ local village = Instance.new("Folder")
 identify(village, "Village")
 
 local halfWidth, halfDepth = 88, 72
--- A player can jump 7.2 studs from the 4-stud villain torso.
-local minimumPerchHeight = 14
-local wallHeight, gateWidth = minimumPerchHeight, 20
+local gateWidth = 20
+local wallHeight, wallOverhang = 18, 2
+local cabinEaveHeight = 17
+local railSetback = 2
+
+local function addWall(name: string, width: number, depth: number, x: number, z: number): Part
+	local wall =
+		part(village, name, Vector3.new(width, wallHeight, depth), Vector3.new(x, wallHeight / 2, z), ice)
+	local cap = part(
+		village,
+		name .. "_IceCap",
+		Vector3.new(width + 2 * wallOverhang, 1, depth + 2 * wallOverhang),
+		Vector3.new(x, wallHeight + 0.5, z),
+		ice
+	)
+	assert(
+		cap.CanCollide
+			and cap.Position.X == wall.Position.X
+			and cap.Position.Z == wall.Position.Z
+			and cap.Position.Y - cap.Size.Y / 2 == wall.Position.Y + wall.Size.Y / 2
+			and cap.Size.X >= wall.Size.X + 2 * wallOverhang
+			and cap.Size.Z >= wall.Size.Z + 2 * wallOverhang,
+		"[GGE:VillageBuilder] Missing wall overhang on " .. name
+	)
+	return wall
+end
+
 part(village, "Snowfield", Vector3.new(2 * halfWidth, 2, 2 * halfDepth), Vector3.new(0, -1, 0), snow)
-part(
-	village,
-	"NorthWall",
-	Vector3.new(2 * halfWidth, wallHeight, 2),
-	Vector3.new(0, wallHeight / 2, -halfDepth + 1),
-	ice
-)
+local northWall = addWall("NorthWall", 2 * halfWidth, 2, 0, -halfDepth + 1)
+local southWalls: { [string]: Part } = {}
 for _, side in { -1, 1 } do
 	local label = if side == -1 then "West" else "East"
-	part(
-		village,
-		label .. "Wall",
-		Vector3.new(2, wallHeight, 2 * halfDepth),
-		Vector3.new(side * (halfWidth - 1), wallHeight / 2, 0),
-		ice
-	)
+	addWall(label .. "Wall", 2, 2 * halfDepth, side * (halfWidth - 1), 0)
 
 	local southWidth = halfWidth - gateWidth / 2
-	part(
-		village,
-		"South" .. label .. "Wall",
-		Vector3.new(southWidth, wallHeight, 2),
-		Vector3.new(side * (halfWidth - southWidth / 2), wallHeight / 2, halfDepth - 1),
-		ice
-	)
+	southWalls[label] =
+		addWall("South" .. label .. "Wall", southWidth, 2, side * (halfWidth - southWidth / 2), halfDepth - 1)
 end
 
 part(village, "LobbyWalkway", Vector3.new(gateWidth, 2, 24), Vector3.new(0, -1, 84), ice)
@@ -119,12 +127,19 @@ part(village, "LobbyPlatform", Vector3.new(36, 2, 24), Vector3.new(0, -1, 108), 
 -- The floor is continuous from the spawn to the gate. Rails protect its exposed edges.
 for _, side in { -1, 1 } do
 	local label = if side == -1 then "West" else "East"
-	part(
+	-- Set the gate end back while keeping the rail joined to the lobby shoulder.
+	local walkwayRail = part(
 		village,
 		"LobbyWalkway" .. label .. "Rail",
-		Vector3.new(1, 4, 24),
-		Vector3.new(side * 9.5, 2, 84),
+		Vector3.new(1, 4, 24 - railSetback),
+		Vector3.new(side * 9.5, 2, 84 + railSetback / 2),
 		ice
+	)
+	local southWall = southWalls[label]
+	assert(
+		walkwayRail.Position.Z - walkwayRail.Size.Z / 2
+			>= southWall.Position.Z + southWall.Size.Z / 2 + railSetback,
+		"[GGE:VillageBuilder] Walkway rail is too close to " .. southWall.Name
 	)
 	part(
 		village,
@@ -151,15 +166,15 @@ for _, x in { -36, 36 } do
 		part(
 			village,
 			name,
-			Vector3.new(12, minimumPerchHeight, 12),
-			Vector3.new(x, minimumPerchHeight / 2, z),
+			Vector3.new(12, cabinEaveHeight, 12),
+			Vector3.new(x, cabinEaveHeight / 2, z),
 			color
 		)
 		part(
 			village,
 			name .. "_SnowCap",
 			Vector3.new(13, 1, 13),
-			Vector3.new(x, minimumPerchHeight + 0.5, z),
+			Vector3.new(x, cabinEaveHeight + 0.5, z),
 			snow
 		)
 	end
@@ -186,7 +201,31 @@ end
 
 local sleigh = Instance.new("Model")
 identify(sleigh, "Sleigh")
-sleigh.PrimaryPart = part(sleigh, "Body", Vector3.new(16, 3, 6), Vector3.new(0, 2, -65), red)
+local sleighBody = part(sleigh, "Body", Vector3.new(16, 3, 6), Vector3.new(0, 2, -65), red)
+sleigh.PrimaryPart = sleighBody
+
+-- Fill the wall-facing pocket up to the body deck without changing the bank approach.
+local wallFace = northWall.Position.Z + northWall.Size.Z / 2
+local bodyRear = sleighBody.Position.Z - sleighBody.Size.Z / 2
+local bodyTop = sleighBody.Position.Y + sleighBody.Size.Y / 2
+assert(bodyRear > wallFace, "[GGE:VillageBuilder] Sleigh body must sit inside the north wall.")
+local infill = part(
+	sleigh,
+	"RearInfill",
+	Vector3.new(sleighBody.Size.X, bodyTop, bodyRear - wallFace),
+	Vector3.new(sleighBody.Position.X, bodyTop / 2, (wallFace + bodyRear) / 2),
+	red
+)
+assert(
+	infill.CanCollide
+		and infill.Position.Z - infill.Size.Z / 2 == wallFace
+		and infill.Position.Z + infill.Size.Z / 2 == bodyRear
+		and infill.Position.Y - infill.Size.Y / 2 == 0
+		and infill.Position.Y + infill.Size.Y / 2 == bodyTop
+		and infill.Position.X == sleighBody.Position.X
+		and infill.Size.X == sleighBody.Size.X,
+	"[GGE:VillageBuilder] Sleigh rear infill must seal the north-wall pocket."
+)
 local backrest = part(sleigh, "Backrest", Vector3.new(16, 3, 1), Vector3.new(0, 5, -67.5), red)
 backrest.CanCollide = false
 for _, x in { -6, 6 } do
@@ -198,13 +237,18 @@ bankZone.Material = Enum.Material.Neon
 bankZone.CanCollide = false
 
 -- Validate the detached, axis-aligned geometry before replacing the current map.
--- Any collidable top above the maximum step could bridge a jump to a perch.
+-- Include Studio's measured ledge climb allowance on top of a default R15 jump.
+local maxLowSurface = 4
+local maxFoothold = 5.6
+local jumpHeight = 7.2
+local ledgeClimbAllowance = 3
+local maxReachableTop = maxFoothold + jumpHeight + ledgeClimbAllowance
 for _, root in { village, sleigh } do
 	for _, descendant in root:GetDescendants() do
 		if descendant:IsA("BasePart") and descendant.CanCollide then
 			local top = descendant.Position.Y + descendant.Size.Y / 2
 			assert(
-				top <= 4 or top >= minimumPerchHeight,
+				top <= maxLowSurface or top > maxReachableTop,
 				"[GGE:VillageBuilder] Intermediate-height foothold on " .. descendant:GetFullName()
 			)
 		end
