@@ -65,6 +65,10 @@ GameConfig.Carry = {
 	},
 }
 
+GameConfig.CharacterCollision = {
+	DISABLE_PLAYER_COLLISION = true,
+}
+
 GameConfig.Villain = {
 	-- Original character; see docs/Game_Design.md.
 	DISPLAY_NAME = "The Wrapscallion",
@@ -78,6 +82,11 @@ GameConfig.Villain = {
 	LOSE_INTEREST_SECONDS = 7,
 	LOSE_INTEREST_IGNORE_SECONDS = 4,
 	DIRECT_RANGE = 18,
+	UNREACHABLE_WAIT_SECONDS = 5,
+	GOAL_SAMPLE_RADII = { 3, 6 },
+	GOAL_VERTICAL_TOLERANCE = 2,
+	GOAL_PROJECTION_DEPTH = 64,
+	SEARCH_RECHECK_SECONDS = 0.5,
 	PATH_RECOMPUTE_PER_SECOND = 4,
 	RECOVER_SECONDS = 1,
 	TICK_SECONDS = 0.1,

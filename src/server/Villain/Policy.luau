@@ -76,12 +76,18 @@ function Policy.Nearest(
 	candidates: { Candidate },
 	bounds: Bounds,
 	now: number,
-	radius: number
+	radius: number,
+	onlyId: number?,
+	excluded: { [number]: boolean }?
 ): Candidate?
 	local nearest: Candidate? = nil
 	local best = radius ^ 2
 	for _, candidate in candidates do
-		if eligible(candidate, bounds, now) then
+		if
+			(not onlyId or candidate.userId == onlyId)
+			and (not excluded or not excluded[candidate.userId])
+			and eligible(candidate, bounds, now)
+		then
 			local distance = distanceSquared(origin, candidate.position)
 			if
 				distance < best or (distance == best and (not nearest or candidate.userId < nearest.userId))
@@ -116,27 +122,116 @@ function Policy.WalkSpeed(
 	return if playerCount >= multiplayerMinimum then multiplayerSpeed else soloSpeed
 end
 
+function Policy.AtFloorGoal(
+	position: Position,
+	goal: Position,
+	rootHeight: number,
+	horizontalTolerance: number,
+	verticalTolerance: number
+): boolean
+	return math.abs(position.y - rootHeight - goal.y) <= verticalTolerance
+		and (position.x - goal.x) ^ 2 + (position.z - goal.z) ^ 2 <= horizontalTolerance ^ 2
+end
+
+-- A floor hit below an airborne player is a fallback, not evidence that the player is reachable.
+function Policy.GoalOrigin(grounded: boolean, current: Position, lastGrounded: Position?): Position
+	return if not grounded and lastGrounded then lastGrounded else current
+end
+
+function Policy.GoalSamples(center: Position, radii: { number }): { Position }
+	local samples = { center }
+	for _, radius in radii do
+		for step = 0, 7 do
+			local angle = step * math.pi / 4
+			table.insert(samples, {
+				x = center.x + radius * math.cos(angle),
+				y = center.y,
+				z = center.z + radius * math.sin(angle),
+			})
+		end
+	end
+	return samples
+end
+
+function Policy.SortGoals(goals: { Position }, target: Position)
+	table.sort(goals, function(a, b)
+		local aDistance, bDistance = distanceSquared(a, target), distanceSquared(b, target)
+		if aDistance ~= bDistance then
+			return aDistance < bDistance
+		elseif a.x ~= b.x then
+			return a.x < b.x
+		elseif a.z ~= b.z then
+			return a.z < b.z
+		end
+		return a.y < b.y
+	end)
+end
+
+function Policy.NewSearch(waitSeconds: number)
+	local deadline: number? = nil
+	local search = {}
+
+	function search.Reset()
+		deadline = nil
+	end
+
+	function search.Wait(now: number): boolean
+		if deadline then
+			return false
+		end
+		deadline = now + waitSeconds
+		return true
+	end
+
+	function search.Expired(now: number): boolean
+		local untilTime = deadline
+		return untilTime ~= nil and now >= untilTime
+	end
+
+	return search
+end
+
 function Policy.NewInterest(now: () -> number, chaseSeconds: number, ignoreSeconds: number)
 	local target: number? = nil
 	local deadline = 0
+	local pausedAt: number? = nil
 	local ignoreUntil: { [number]: number } = {}
 	local interest = {}
 
 	function interest.Track(userId: number?)
 		if target ~= userId then
 			target = userId
+			pausedAt = nil
 			deadline = if userId then now() + chaseSeconds else 0
+		end
+	end
+
+	function interest.Pause()
+		pausedAt = pausedAt or now()
+	end
+
+	function interest.Resume()
+		local since = pausedAt
+		if since then
+			deadline += now() - since
+			pausedAt = nil
+		end
+	end
+
+	function interest.Ignore(userId: number)
+		ignoreUntil[userId] = now() + ignoreSeconds
+		if target == userId then
+			interest.Track(nil)
 		end
 	end
 
 	function interest.Expire(): number?
 		local userId = target
 		local timestamp = now()
-		if not userId or timestamp < deadline then
+		if not userId or pausedAt or timestamp < deadline then
 			return nil
 		end
-		ignoreUntil[userId] = timestamp + ignoreSeconds
-		interest.Track(nil)
+		interest.Ignore(userId)
 		return userId
 	end
 

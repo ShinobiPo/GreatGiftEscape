@@ -1,10 +1,48 @@
 --!strict
 local PathfindingService = game:GetService("PathfindingService")
+local Workspace = game:GetService("Workspace")
+local Policy = require(script.Parent.Policy)
 
 local Navigator = {}
 
+local function toPosition(position: Vector3): Policy.Position
+	return { x = position.X, y = position.Y, z = position.Z }
+end
+
 function Navigator.HorizontalDistance(a: Vector3, b: Vector3): number
 	return Vector2.new(a.X - b.X, a.Z - b.Z).Magnitude
+end
+
+function Navigator.Project(position: Vector3, depth: number, ray: RaycastParams): Vector3?
+	local hit = Workspace:Raycast(position, Vector3.new(0, -depth, 0), ray)
+	return if hit and hit.Normal.Y > 0 then hit.Position else nil
+end
+
+function Navigator.Fallbacks(
+	center: Policy.Position,
+	lowerY: number,
+	radii: { number },
+	depth: number,
+	ray: RaycastParams,
+	inBounds: (Vector3) -> boolean
+): { Vector3 }
+	local goals: { Policy.Position } = {}
+	local seen: { [Vector3]: boolean } = {}
+	for _, sample in Policy.GoalSamples(center, radii) do
+		for _, y in { sample.y, lowerY } do
+			local goal = Navigator.Project(Vector3.new(sample.x, y, sample.z), depth, ray)
+			if goal and not seen[goal] and inBounds(goal) then
+				seen[goal] = true
+				table.insert(goals, toPosition(goal))
+			end
+		end
+	end
+	Policy.SortGoals(goals, center)
+	local result = {}
+	for _, point in goals do
+		table.insert(result, Vector3.new(point.x, point.y, point.z))
+	end
+	return result
 end
 
 function Navigator.new(
@@ -13,69 +51,102 @@ function Navigator.new(
 	agentRadius: number,
 	agentHeight: number,
 	targetMove: number,
-	waypointRadius: number
+	waypointRadius: number,
+	rootHeight: number,
+	verticalTolerance: number
 )
 	local generation = 0
 	local busy = false
+	local requestGoal: Vector3? = nil
+	local result: { PathWaypoint }? = nil
 	local waypoints: { PathWaypoint }? = nil
 	local destination: Vector3? = nil
 	local index, lastIssued = 1, 0
-	local failed = false
+	local followGoal: Vector3?
 	local navigation = {}
 
 	function navigation.Reset()
 		generation += 1
-		waypoints, destination = nil, nil
-		failed = false
+		requestGoal, result, waypoints, destination = nil, nil, nil, nil
+		index, lastIssued = 1, 0
+		followGoal = nil
+	end
+
+	function navigation.AtGoal(position: Vector3, goal: Vector3): boolean
+		return Policy.AtFloorGoal(
+			toPosition(position),
+			toPosition(goal),
+			rootHeight,
+			waypointRadius,
+			verticalTolerance
+		)
+	end
+
+	-- An empty result is a completed failure. Nil means the probe is still pending.
+	function navigation.Probe(start: Vector3, goal: Vector3): { PathWaypoint }?
+		if result and requestGoal == goal then
+			local points = result
+			result, requestGoal = nil, nil
+			return points
+		end
+		if busy or not admitPath() then
+			return nil
+		end
+
+		busy = true
+		requestGoal = goal
+		result = nil
+		local ticket = generation
+		task.spawn(function()
+			local path = PathfindingService:CreatePath({
+				AgentRadius = agentRadius,
+				AgentHeight = agentHeight,
+				AgentCanJump = false,
+				AgentCanClimb = false,
+			})
+			local ok = pcall(function()
+				path:ComputeAsync(start, goal)
+			end)
+			local points = if ok and path.Status == Enum.PathStatus.Success then path:GetWaypoints() else {}
+			path:Destroy()
+			busy = false
+			if ticket ~= generation then
+				return
+			end
+			for _, point in points do
+				if not inBounds(point.Position) then
+					result = {}
+					return
+				end
+			end
+			local finish = points[#points]
+			result = if finish
+					and Policy.AtFloorGoal(
+						toPosition(finish.Position),
+						toPosition(goal),
+						0,
+						waypointRadius,
+						verticalTolerance
+					)
+				then points
+				else {}
+		end)
+		return nil
+	end
+
+	function navigation.Use(goal: Vector3, points: { PathWaypoint })
+		destination, waypoints = goal, points
 		index, lastIssued = 1, 0
 	end
 
-	function navigation.Follow(humanoid: Humanoid, root: Part, goal: Vector3): string
-		if Navigator.HorizontalDistance(root.Position, goal) <= waypointRadius then
+	function navigation.Move(humanoid: Humanoid, root: Part): string
+		local goal = destination
+		if goal and navigation.AtGoal(root.Position, goal) then
 			return "arrived"
 		end
-		if failed then
-			return "failed"
-		end
-
-		local oldGoal = destination
-		if not busy and (not oldGoal or (goal - oldGoal).Magnitude >= targetMove) and admitPath() then
-			busy = true
-			destination = goal
-			local ticket = generation
-			local start = root.Position
-			task.spawn(function()
-				local path = PathfindingService:CreatePath({
-					AgentRadius = agentRadius,
-					AgentHeight = agentHeight,
-					AgentCanJump = false,
-					AgentCanClimb = false,
-				})
-				local ok = pcall(function()
-					path:ComputeAsync(start, goal)
-				end)
-				local points = if ok and path.Status == Enum.PathStatus.Success
-					then path:GetWaypoints()
-					else {}
-				path:Destroy()
-				busy = false
-				if ticket ~= generation then
-					return
-				end
-				for _, point in points do
-					if not inBounds(point.Position) then
-						failed = true
-						return
-					end
-				end
-				failed = #points == 0
-				waypoints = points
-				index, lastIssued = 1, 0
-			end)
-		end
-
 		local points = waypoints
 		if points then
+			-- The first waypoint is the path start, and Roblox may report it at root height.
 			while
 				points[index]
 				and Navigator.HorizontalDistance(root.Position, points[index].Position) <= waypointRadius
@@ -83,14 +154,34 @@ function Navigator.new(
 				index += 1
 			end
 			local point = points[index]
-			if not point then
-				waypoints, destination = nil, nil
-			elseif index ~= lastIssued then
+			if point and index ~= lastIssued then
 				lastIssued = index
 				humanoid:MoveTo(point.Position)
 			end
 		end
 		return "moving"
+	end
+
+	function navigation.Follow(humanoid: Humanoid, root: Part, goal: Vector3): string
+		if navigation.AtGoal(root.Position, goal) then
+			return "arrived"
+		end
+		if destination and (goal - destination).Magnitude < targetMove then
+			return navigation.Move(humanoid, root)
+		end
+		if not requestGoal then
+			followGoal = goal
+		end
+		local pending = followGoal or goal
+		local points = navigation.Probe(root.Position, pending)
+		if points then
+			followGoal = nil
+			if #points == 0 then
+				return "failed"
+			end
+			navigation.Use(pending, points)
+		end
+		return navigation.Move(humanoid, root)
 	end
 
 	return navigation

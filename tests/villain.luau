@@ -37,6 +37,17 @@ for _, ignored in { noGifts, dead, outsideGate, cooldown } do
 end
 assert(Policy.CanCatch(true, origin, cooldown, config.BOUNDS, config.CATCH_COOLDOWN, config.CATCH_RANGE))
 
+-- Hold the searching target, then skip it and any failed probe when selecting a replacement.
+assert(Policy.Nearest(origin, candidates, config.BOUNDS, 0, config.CHASE_RADIUS, nearest.userId) == nearest)
+assert(
+	Policy.Nearest(origin, candidates, config.BOUNDS, 0, config.CHASE_RADIUS, nil, { [other.userId] = true })
+		== nearest
+)
+assert(Policy.Nearest(origin, candidates, config.BOUNDS, 0, config.CHASE_RADIUS, nil, {
+	[other.userId] = true,
+	[nearest.userId] = true,
+}) == nil)
+
 local detectionOrigin = { x = 0, y = 3, z = 0 }
 local edge = candidate(7, config.CHASE_RADIUS, 1, true, 0)
 assert(Policy.Nearest(detectionOrigin, { edge }, config.BOUNDS, 0, config.CHASE_RADIUS) == edge)
@@ -125,6 +136,62 @@ time = 1.75
 assert(admit())
 assert(not admit())
 
+local ground = { x = 3, y = 3, z = 5 }
+local airborne = { x = 8, y = 13, z = 5 }
+assert(Policy.GoalOrigin(true, ground, airborne) == ground)
+assert(Policy.GoalOrigin(false, airborne, ground) == ground)
+assert(Policy.GoalOrigin(false, airborne, nil) == airborne)
+local below = { x = 8, y = 0, z = 5 }
+local perch = { x = 8, y = 10, z = 5 }
+local villainRoot = { x = 8, y = 3, z = 5 }
+assert(Policy.AtFloorGoal(villainRoot, below, 3, config.WAYPOINT_RADIUS, config.GOAL_VERTICAL_TOLERANCE))
+assert(not Policy.AtFloorGoal(villainRoot, perch, 3, config.WAYPOINT_RADIUS, config.GOAL_VERTICAL_TOLERANCE))
+assert(not Policy.AtFloorGoal(ground, below, 3, config.WAYPOINT_RADIUS, config.GOAL_VERTICAL_TOLERANCE))
+
+local samples = Policy.GoalSamples(perch, config.GOAL_SAMPLE_RADII)
+assert(#samples == 17 and samples[1] == perch)
+for index = 2, #samples do
+	local sample = samples[index]
+	local radius = if index <= 9 then 3 else 6
+	assert(math.abs((sample.x - perch.x) ^ 2 + (sample.z - perch.z) ^ 2 - radius ^ 2) < 0.001)
+	assert(sample.y == perch.y)
+end
+local left = { x = 5, y = 0, z = 5 }
+local right = { x = 11, y = 0, z = 5 }
+local fallbackGoals = { right, left, below }
+Policy.SortGoals(fallbackGoals, perch)
+assert(fallbackGoals[1] == below and fallbackGoals[2] == left and fallbackGoals[3] == right)
+
+local search = Policy.NewSearch(config.UNREACHABLE_WAIT_SECONDS)
+assert(config.UNREACHABLE_WAIT_SECONDS == 5)
+assert(not search.Expired(10), "Travel to a reachable point does not spend the wait")
+assert(search.Wait(10))
+assert(not search.Wait(13), "Rechecks do not restart the wait")
+assert(not search.Expired(14.99))
+assert(search.Expired(15))
+search.Reset() -- An eligible target became reachable again.
+assert(not search.Expired(15))
+assert(search.Wait(20) and not search.Expired(24.99) and search.Expired(25))
+
+time = 0
+local pursuit = Policy.NewInterest(now, config.LOSE_INTEREST_SECONDS, config.LOSE_INTEREST_IGNORE_SECONDS)
+pursuit.Track(1)
+time = 6
+pursuit.Pause()
+time = 11
+assert(pursuit.Expire() == nil, "Searching cannot be interrupted by the normal chase deadline")
+pursuit.Resume()
+time = 11.99
+assert(pursuit.Expire() == nil)
+time = 12
+assert(pursuit.Expire() == 1 and pursuit.IsIgnored(1) and not pursuit.IsIgnored(2))
+pursuit.Track(2)
+pursuit.Ignore(2)
+assert(pursuit.IsIgnored(2) and pursuit.Expire() == nil)
+time = 16
+assert(not pursuit.IsIgnored(1) and not pursuit.IsIgnored(2))
+assert(GameConfig.CharacterCollision.DISABLE_PLAYER_COLLISION == true)
+
 local sessions = PlayerSessions.new(5, 2, now, function(id)
 	return if id == "Standard" then 5 else nil
 end)
@@ -147,4 +214,4 @@ assert(assert(sessions.Get(player)).coins == 5 and sessions.GetCarriedCount(seco
 assert(sessions.BankCarried(secondPlayer) == 1)
 assert(sessions.StealCarried(secondPlayer, 1) == 0, "A catch after banking must see an empty sack")
 
-print("Villain target, catch, steal and path-budget tests passed")
+print("Villain target, search, catch, steal and path-budget tests passed")

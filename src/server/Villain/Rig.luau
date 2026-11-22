@@ -5,7 +5,8 @@ function Rig.Spawn(
 	parent: Instance,
 	floorPosition: Vector3,
 	displayName: string,
-	speed: number
+	speed: number,
+	collisionGroup: string
 ): (Model, Humanoid, Part)
 	local model = Instance.new("Model")
 	model.Name = "Villain"
@@ -26,6 +27,7 @@ function Rig.Spawn(
 		part.CFrame = origin + offset
 		part.Color = color
 		part.CanCollide = false
+		part.CollisionGroup = collisionGroup
 		part.Parent = model
 		return part
 	end

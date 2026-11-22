@@ -21,8 +21,15 @@ end
 folder.Parent = ReplicatedStorage
 
 local Services = script.Parent:WaitForChild("Services")
-local ORDER =
-	{ "DataService", "MovementGuard", "PresentService", "BankService", "VillainService", "RoundService" }
+local ORDER = {
+	"DataService",
+	"MovementGuard",
+	"CharacterCollision",
+	"PresentService",
+	"BankService",
+	"VillainService",
+	"RoundService",
+}
 
 local loaded = {}
 for _, name in ORDER do
