@@ -5,6 +5,14 @@ local PlayerSessions = {}
 export type PlayerState = { coins: number, carried: number, capacity: number, upgradeLevel: number }
 export type StateSnapshot = { coins: number, carried: number, capacity: number }
 
+export type RoundStats = {
+	userId: number,
+	name: string,
+	giftsBanked: number,
+	coinsBanked: number,
+	lastBankTime: number,
+}
+
 export type CarriedPresent = { typeId: string, coinValue: number }
 type State = { coins: number, capacity: number, upgradeLevel: number }
 type Session = { state: State, requestTimes: { number }, presents: { CarriedPresent } }
@@ -35,6 +43,33 @@ function PlayerSessions.new(
 )
 	local sessions: { [Player]: Session } = {}
 	local store = {}
+	local roundStats: { [number]: RoundStats }? = nil
+
+	local function register(player: Player)
+		local stats = roundStats
+		if stats and not stats[player.UserId] then
+			stats[player.UserId] = {
+				userId = player.UserId,
+				name = player.Name,
+				giftsBanked = 0,
+				coinsBanked = 0,
+				lastBankTime = 0,
+			}
+		end
+	end
+
+	function store.StartRound()
+		roundStats = {}
+		for player in sessions do
+			register(player)
+		end
+	end
+
+	function store.FinishRound(): { [number]: RoundStats }
+		local finished = roundStats
+		roundStats = nil
+		return finished or {}
+	end
 
 	function store.Join(player: Player): PlayerState?
 		if sessions[player] then
@@ -46,6 +81,7 @@ function PlayerSessions.new(
 			presents = {},
 		}
 		sessions[player] = session
+		register(player)
 		return snapshot(session)
 	end
 
@@ -95,6 +131,13 @@ function PlayerSessions.new(
 		local value = carriedValue(session.presents)
 		state.coins += value
 		session.presents = {}
+		local stats = roundStats
+		local entry = if stats then stats[player.UserId] else nil
+		if entry then
+			entry.giftsBanked += count
+			entry.coinsBanked += value
+			entry.lastBankTime = now()
+		end
 		return count, value, state.coins, state.capacity
 	end
 
