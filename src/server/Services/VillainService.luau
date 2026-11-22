@@ -38,7 +38,17 @@ function VillainService.Start()
 	local carryChanged = folder:WaitForChild(Remotes.CARRY_CHANGED) :: RemoteEvent
 	local notice = folder:WaitForChild(Remotes.NOTICE) :: RemoteEvent
 
-	local model, humanoid, root = Rig.Spawn(Workspace, floor, config.DISPLAY_NAME, config.WALK_SPEED)
+	local function speedFor(playerCount: number): number
+		return Policy.WalkSpeed(
+			playerCount,
+			config.MULTI_MIN_PLAYERS,
+			config.WALK_SPEED_SOLO,
+			config.WALK_SPEED_MULTI
+		)
+	end
+
+	local speed = speedFor(#Players:GetPlayers())
+	local model, humanoid, root = Rig.Spawn(Workspace, floor, config.DISPLAY_NAME, speed)
 	local home = root.CFrame
 	local pathComputes = 0
 	model:SetAttribute("PathComputes", pathComputes)
@@ -53,8 +63,11 @@ function VillainService.Start()
 	end, inBounds, config.AGENT_RADIUS, config.AGENT_HEIGHT, config.PATH_TARGET_MOVE, config.WAYPOINT_RADIUS)
 
 	local cooldowns: { [Player]: number } = {}
+	local interest =
+		Policy.NewInterest(os.clock, config.LOSE_INTEREST_SECONDS, config.LOSE_INTEREST_IGNORE_SECONDS)
 	Players.PlayerRemoving:Connect(function(player)
 		cooldowns[player] = nil
+		interest.Forget(player.UserId)
 	end)
 
 	local state, targetId = "Idle", 0
@@ -77,6 +90,7 @@ function VillainService.Start()
 		end
 		local previous = state
 		state, targetId = nextState, nextTarget
+		interest.Track(if nextState == "Chase" then nextTarget else nil)
 		model:SetAttribute("State", state)
 		model:SetAttribute("TargetUserId", targetId)
 		stop()
@@ -101,16 +115,21 @@ function VillainService.Start()
 		lastMotionAt, lastMotionPosition = now, root.Position
 	end
 
-	local function findTarget(now: number): (Policy.Candidate?, Player?, BasePart?)
+	local function findTarget(players: { Player }, now: number): (Policy.Candidate?, Player?, BasePart?)
 		local candidates: { Policy.Candidate } = {}
 		local playersById: { [number]: Player } = {}
 		local rootsById: { [number]: BasePart } = {}
-		for _, player in Players:GetPlayers() do
+		for _, player in players do
 			local carried = data.GetCarriedCount(player)
 			local character = player.Character
 			local targetRoot = character and character:FindFirstChild("HumanoidRootPart")
 			local targetHumanoid = character and character:FindFirstChildOfClass("Humanoid")
-			if carried > 0 and targetRoot and targetRoot:IsA("BasePart") then
+			if
+				carried > 0
+				and targetRoot
+				and targetRoot:IsA("BasePart")
+				and not interest.IsIgnored(player.UserId)
+			then
 				table.insert(candidates, {
 					userId = player.UserId,
 					position = toPosition(targetRoot.Position),
@@ -134,13 +153,20 @@ function VillainService.Start()
 	ray.RespectCanCollide = true
 
 	local function tick(now: number)
+		local players = Players:GetPlayers()
+		local desiredSpeed = speedFor(#players)
 		if humanoid.Health <= 0 or root.Parent ~= model or model.Parent ~= Workspace then
 			Log.warn("VillainService", "Rig was lost; respawning at VillainSpawn")
 			model:Destroy()
-			model, humanoid, root = Rig.Spawn(Workspace, floor, config.DISPLAY_NAME, config.WALK_SPEED)
+			model, humanoid, root = Rig.Spawn(Workspace, floor, config.DISPLAY_NAME, desiredSpeed)
 			model:SetAttribute("PathComputes", pathComputes)
 			setState("Idle", 0, now)
 			returnHome()
+		end
+		if speed ~= desiredSpeed then
+			speed = desiredSpeed
+			humanoid.WalkSpeed = speed
+			Log.info("VillainService", string.format("WalkSpeed %g (%d connected)", speed, #players))
 		end
 		if not round.IsRoundActive() then
 			if state ~= "Idle" or (root.Position - home.Position).Magnitude >= config.STUCK_DISTANCE then
@@ -161,7 +187,14 @@ function VillainService.Start()
 
 		local candidate, player, targetRoot
 		if now >= patrolUntil then
-			candidate, player, targetRoot = findTarget(now)
+			candidate, player, targetRoot = findTarget(players, now)
+			if candidate and candidate.userId == targetId then
+				local lostTarget = interest.Expire()
+				if lostTarget then
+					Log.info("VillainService", string.format("lost interest in %d", lostTarget))
+					candidate, player, targetRoot = nil, nil, nil
+				end
+			end
 		end
 		local patrolPoint = config.PATROL[patrolIndex]
 		local goal = Vector3.new(patrolPoint.x, floor.Y, patrolPoint.z)

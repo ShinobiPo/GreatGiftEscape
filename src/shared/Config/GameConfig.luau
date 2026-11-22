@@ -60,11 +60,15 @@ GameConfig.Carry = {
 GameConfig.Villain = {
 	-- Original character; see docs/Game_Design.md.
 	DISPLAY_NAME = "The Wrapscallion",
-	WALK_SPEED = 14, -- players default to 16
+	WALK_SPEED_SOLO = 12,
+	WALK_SPEED_MULTI = 14, -- players default to 16
+	MULTI_MIN_PLAYERS = 2, -- counts all connected players
 	CATCH_RANGE = 4,
 	STEAL_FRACTION = 1.0, -- share of carried (unbanked) presents taken on catch
 	CATCH_COOLDOWN = 3,
-	CHASE_RADIUS = 240,
+	CHASE_RADIUS = 55,
+	LOSE_INTEREST_SECONDS = 7,
+	LOSE_INTEREST_IGNORE_SECONDS = 4,
 	DIRECT_RANGE = 18,
 	PATH_RECOMPUTE_PER_SECOND = 4,
 	RECOVER_SECONDS = 1,
