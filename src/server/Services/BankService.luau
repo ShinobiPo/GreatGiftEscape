@@ -10,12 +10,15 @@ local Remotes = require(Shared.Remotes)
 
 type DataService = typeof(require(script.Parent.DataService))
 type RoundService = typeof(require(script.Parent.RoundService))
+type MovementGuard = typeof(require(script.Parent.MovementGuard))
+local movement: MovementGuard
 local data: DataService
 local round: RoundService
 local BankService = {}
 
 function BankService.Init(services: { [string]: any })
 	data = services.DataService
+	movement = services.MovementGuard
 	round = services.RoundService
 end
 
@@ -95,14 +98,19 @@ function BankService.Start()
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		local root = character and character:FindFirstChild("HumanoidRootPart")
-		if not humanoid or humanoid.Health <= 0 or not root or not root:IsA("BasePart") then
+		if not character or not humanoid or humanoid.Health <= 0 or not root or not root:IsA("BasePart") then
 			reject(player, "alive")
+			return
+		end
+		local position = root.Position
+		if not movement.Observe(player, character, position) then
+			reject(player, "speed")
 			return
 		end
 		if
 			not (
 				zone:IsDescendantOf(Workspace)
-				and distanceToBox(root.Position, zone) <= config.BANK_RANGE + config.BANK_TOLERANCE
+				and distanceToBox(position, zone) <= config.BANK_RANGE + config.BANK_TOLERANCE
 			)
 		then
 			reject(player, "distance")

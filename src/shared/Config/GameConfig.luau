@@ -48,6 +48,13 @@ GameConfig.PlayerState = {
 	REQUESTS_PER_SECOND = 2,
 }
 
+GameConfig.Movement = {
+	MAX_HORIZONTAL_SPEED = 20, -- studs/sec, above the default WalkSpeed of 16
+	BURST_STUDS = 12, -- bounded credit for delayed replication
+	RECOVERY_RADIUS = 2, -- distance to the trusted anchor after a violation
+	SAMPLE_SECONDS = 0.25,
+}
+
 GameConfig.Carry = {
 	BASE_CAPACITY = 5,
 	-- Capacity upgrades bought with coins (M2). Index = upgrade level.
