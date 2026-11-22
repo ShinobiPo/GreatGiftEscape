@@ -8,12 +8,19 @@ local config = require(Shared.Config.GameConfig).Presents
 local Log = require(Shared.Util.Log)
 local Remotes = require(Shared.Remotes)
 local PresentTypes = require(Shared.Presents.PresentTypes)
+local RespawnTickets = require(script.Parent.RespawnTickets)
 
 type DataService = typeof(require(script.Parent.DataService))
 type RoundService = typeof(require(script.Parent.RoundService))
 local data: DataService
 local round: RoundService
 local PresentService = {}
+local resetWorld: (() -> number)? = nil
+
+function PresentService.DespawnAll(): number
+	local reset = resetWorld
+	return if reset then reset() else 0
+end
 
 function PresentService.Init(services: { [string]: any })
 	data = services.DataService
@@ -44,7 +51,7 @@ function PresentService.Start()
 	}
 	local random = Random.new()
 	local active: { [BasePart]: Part } = {}
-	local pending: { [BasePart]: number } = {}
+	local pending = RespawnTickets.new()
 	local activeCount = 0
 	local attempts: { [Player]: { number } } = {}
 	local rejectionTimes: { [Player]: { [string]: number } } = {}
@@ -92,7 +99,7 @@ function PresentService.Start()
 		if active[marker] or activeCount >= config.MAX_ACTIVE or marker.Parent ~= markerFolder then
 			return
 		end
-		pending[marker] = nil
+		pending.Cancel(marker)
 
 		local typeId = PresentTypes.Pick(catalogue, random:NextNumber())
 		local definition = catalogue[typeId]
@@ -158,8 +165,7 @@ function PresentService.Start()
 			end
 			active[marker] = nil
 			activeCount -= 1
-			local deadline = os.clock() + config.RESPAWN_SECONDS
-			pending[marker] = deadline
+			local ticket = pending.Schedule(marker, os.clock() + config.RESPAWN_SECONDS)
 			present:Destroy()
 			folder:SetAttribute("ActiveCount", activeCount)
 
@@ -176,12 +182,9 @@ function PresentService.Start()
 				)
 			)
 
-			task.delay(math.max(0, deadline - os.clock()), function()
-				if pending[marker] == deadline then
-					pending[marker] = nil
-					if round.IsRoundActive() then
-						spawnPresent(marker)
-					end
+			task.delay(math.max(0, ticket.deadline - os.clock()), function()
+				if pending.Take(marker, ticket) and round.IsRoundActive() then
+					spawnPresent(marker)
 				end
 			end)
 		end)
@@ -190,6 +193,18 @@ function PresentService.Start()
 		activeCount += 1
 		present.Parent = folder
 		folder:SetAttribute("ActiveCount", activeCount)
+	end
+
+	resetWorld = function()
+		pending.CancelAll()
+		table.clear(active)
+		activeCount = 0
+		local presents = folder:GetChildren()
+		for _, present in presents do
+			present:Destroy()
+		end
+		folder:SetAttribute("ActiveCount", 0)
+		return #presents
 	end
 
 	local function fillEmptyMarkers()

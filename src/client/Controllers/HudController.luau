@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared.Remotes)
 local GameConfig = require(Shared.Config.GameConfig)
+local ResultsPanel = require(script.Parent.ResultsPanel)
 
 local HudController = {}
 
@@ -27,6 +28,7 @@ end
 
 function HudController.Start()
 	local folder = ReplicatedStorage:WaitForChild(Remotes.FOLDER_NAME)
+	local results = folder:WaitForChild(Remotes.ROUND_RESULTS) :: RemoteEvent
 	local roundChanged = folder:WaitForChild(Remotes.ROUND_STATE_CHANGED) :: RemoteEvent
 	local coinsChanged = folder:WaitForChild(Remotes.COINS_CHANGED) :: RemoteEvent
 	local carryChanged = folder:WaitForChild(Remotes.CARRY_CHANGED) :: RemoteEvent
@@ -80,6 +82,8 @@ function HudController.Start()
 			end
 		end)
 	end)
+
+	results.OnClientEvent:Connect(ResultsPanel.Create(panel, GameConfig.Round.RESULTS_TOP_N))
 
 	local hasCoins = false
 	local hasCarry = false

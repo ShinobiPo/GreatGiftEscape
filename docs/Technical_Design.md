@@ -21,8 +21,8 @@ service in order: DataService → PresentService → BankService → VillainServ
 | `PresentService` | server | Spawn at `Workspace.PresentSpawns`, validated pickup, respawn | implemented |
 | `BankService` | server | Sleigh prompt, validated bank intent and coin rewards | implemented |
 | `VillainService` | server | NPC patrol, chase, catch, steal | implemented |
-| `RoundService` | server | Intermission/Round/Results loop and timer | implemented |
-| `Client/Bootstrap` + `HudController` | client | HUD: timer, carry, coins, notices | implemented |
+| `RoundService` | server | Intermission/Round/Results loop, cleanup, and leaderboard | implemented |
+| `Client/Bootstrap` + `HudController` | client | HUD: timer, carry, coins, notices, results | implemented |
 
 RoundService uses an injected-clock phase cycle with absolute deadlines. It broadcasts the current
 phase and whole seconds remaining, and sends a snapshot to clients on join. Other server services
@@ -46,6 +46,7 @@ reproducible):
 |---|---|---|
 | `RequestBank` | client → server | zero client arguments; active round; living player; nearest distance to the `BankZone` box within configured range and tolerance; nonempty sack; at most 4 attempts per rolling second |
 | `GetPlayerState` | client → server | takes zero arguments; at most 2 per rolling second per caller; returns only the caller's own state, or nil if rejected |
+| `RoundResults` | server → client | top five, caller’s ranked entry when applicable, and a clear signal when Results ends |
 | `RoundStateChanged`, `CarryChanged`, `CoinsChanged`, `Notice` | server → client | server-only |
 
 When a session is created, DataService sends the initial `CoinsChanged` and `CarryChanged` values once
@@ -54,8 +55,8 @@ to that player. DataService logs creation and removal with the player's UserId.
 PresentService fills empty markers during Round and publishes the number of live presents as
 `Workspace.Presents.ActiveCount`. Pickup uses server-side `ProximityPrompt.Triggered` with round,
 life, distance, availability, rate, and capacity checks. A taken marker has a six-second deadline.
-If it is still empty at the next Round start, it is filled then. World and inventory clearing
-remain part of M1-7.
+At round end, RoundService cancels pending respawns, removes the world presents and clears
+unbanked gifts. Fresh presents spawn at the next Round start.
 
 DataService stores carried presents as individual type and coin-value records. Client snapshots
 and CarryChanged derive the count from those records. Server services can add, count, value,
@@ -63,7 +64,13 @@ or clear the carried presents through DataService. The weighted catalogue ships 
 
 The sleigh prompt and RequestBank remote share server validation and a per-player rate limit.
 DataService atomically credits the sum of the stored pickup values and consumes the carried
-records. The bank sends CoinsChanged and CarryChanged only to the player who banked.
+records. It also records that round's gift count, coin value and latest bank time as part of the
+same operation. The bank sends CoinsChanged and CarryChanged only to the player who banked.
+
+RoundService finalizes results before announcing the phase transition. Rankings use gifts,
+coins, earliest final bank time, then UserId. Players who left during the round can remain
+ranked. Late joiners in Results receive the finalized snapshot. Players with no banked
+gifts are unranked; the HUD shows an empty-state message when nobody banked.
 
 VillainService creates a server-owned native rig at VillainSpawn. It tracks the nearest eligible
 carrier inside the configured village bounds and patrols between configured street waypoints
