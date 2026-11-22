@@ -1,57 +1,64 @@
 --!strict
 local MovementBudget = {}
 
+export type Position = { x: number, y: number, z: number }
+
 type Sample = {
-	x: number,
-	z: number,
+	anchor: Position,
 	time: number,
 	allowance: number,
-	rejected: boolean,
+	correctionPending: boolean,
 }
 
-function MovementBudget.new<Key>(speed: number, burstStuds: number, recoveryRadius: number)
+function MovementBudget.IsFinite(value: number): boolean
+	return math.abs(value) < math.huge
+end
+
+function MovementBudget.new<Key>(speed: number, burstStuds: number)
 	local samples: { [Key]: Sample } = {}
 	local budget = {}
 
-	function budget.Reset(key: Key, x: number, z: number, now: number)
-		samples[key] = { x = x, z = z, time = now, allowance = burstStuds, rejected = false }
+	function budget.Reset(key: Key, spawn: Position, now: number)
+		samples[key] = { anchor = spawn, time = now, allowance = burstStuds, correctionPending = false }
 	end
 
 	function budget.Forget(key: Key)
 		samples[key] = nil
 	end
 
-	function budget.Observe(key: Key, x: number, z: number, now: number): boolean
+	-- Only the server correction may clear this state. A replicated sample,
+	-- even at the anchor, cannot acknowledge the correction.
+	function budget.ConfirmCorrection(key: Key, x: number, z: number, now: number)
+		local sample = samples[key]
+		if sample and sample.correctionPending and x == sample.anchor.x and z == sample.anchor.z then
+			sample.correctionPending = false
+			sample.time = now
+		end
+	end
+
+	function budget.Observe(key: Key, position: Position, now: number): (boolean, Position?)
 		local sample = samples[key]
 		if not sample then
-			return false
+			return false, nil
+		end
+		if sample.correctionPending then
+			return false, sample.anchor
 		end
 
-		local dx, dz = x - sample.x, z - sample.z
+		local dx, dz = position.x - sample.anchor.x, position.z - sample.anchor.z
 		local distance = math.sqrt(dx * dx + dz * dz)
 		local elapsed = math.max(now - sample.time, 0)
-		sample.time = now
-
-		-- A violation freezes the anchor and discards all movement credit.
-		-- Recovery requires returning to the anchor, even after a long gap.
-		if sample.rejected then
-			if distance <= recoveryRadius then
-				sample.rejected = false
-				sample.allowance = distance
-			end
-			return false
-		end
-
 		local allowance = math.min(burstStuds, sample.allowance + speed * elapsed)
-		if not (distance <= allowance) then
-			sample.rejected = true
+		if not (distance <= allowance and MovementBudget.IsFinite(position.y)) then
+			sample.correctionPending = true
 			sample.allowance = 0
-			return false
+			return false, sample.anchor
 		end
 
-		sample.x, sample.z = x, z
+		sample.anchor = position
+		sample.time = now
 		sample.allowance = allowance - distance
-		return true
+		return true, nil
 	end
 
 	return budget

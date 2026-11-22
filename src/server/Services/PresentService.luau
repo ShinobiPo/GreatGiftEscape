@@ -155,7 +155,7 @@ function PresentService.Start()
 				return
 			end
 			local position = root.Position
-			if not movement.Observe(player, character, position) then
+			if not movement.Observe(player, character, root) then
 				reject(player, marker, "speed")
 				return
 			end
