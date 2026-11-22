@@ -352,3 +352,37 @@ with the villain.
 `places/GGE_Dev.rbxl` (SHA-256 `2bc12f42aa35c375…`), containing PR #16's unmerged scripts.
 
 **Outcome:** PASS. Merged (owner-approved) as `73d02da`, 2026-11-22 00:55 UTC; issue #14 closed. Owner decisions 2026-11-22: "The Wrapscallion" approved as the official working villain name (resolves the process finding); difficulty balancing tracked in issue #19 (radius 55, lose interest 7 s, speed 12 solo / 14 multiplayer, cooldown 3 s).
+
+## M1-6b — Villain balancing, PR #22 @ 7a11203 (CLAUDE-RUN, 2026-11-22)
+
+Scope: PR #22 (`codex/19-villain-balance`, issue #19, `Closes #19`): `Policy.WalkSpeed` (12 below 2
+connected players, else 14), `Policy.NewInterest` (7 s chase limit, 4 s ignore), `CHASE_RADIUS = 55`.
+CI green (5 suites). Backup `places/backups/GGE_Dev_2026-11-22_pre-PR22.rbxl`; 3 changed scripts patched,
+all 17 byte-exact. Studio scale ×0.5.
+
+| # | Test | Method | Result |
+|---|---|---|---|
+| 1 | Detection ~55 studs | Server placement + attributes | PASS: no chase at 64–70 studs for 3 s; chase within 0.03 s at 50 |
+| 2 | 7 s disengage + 4 s ignore | UI capture (server time) | PASS: chase dropped at 7.00–7.08 s (`lost interest`); re-targeted 4.05 s later while kept within range |
+| 3 | Speed 12 solo / 14 multiplayer | Server + Output | PASS: 12 with 1 player; `WalkSpeed 14 (2 connected)` on join; `WalkSpeed 12 (1 connected)` after a leave |
+| 4 | 3 s per-player cooldown | 2-player Output | PASS: right after a catch the re-carrying, nearer Player1 was skipped for Player2 (~40 studs); Player1 re-targeted only after the cooldown |
+| 5 | Collect and bank 3–5 gifts solo | Scripted walking bot (speed 16, no teleports), 55 s | PARTIAL: one 4-gift trip banked (+20); then 5 catches of 3 gifts (15 lost), all near the sleigh; 2 successful evasions (`lost interest`) earlier |
+| 6 | Server ownership | Server | PASS: 0 non-server-owned parts |
+| 7 | Multiplayer targeting and catches | Server placement + Output | PASS: switch to nearer carrier in 0.23 s; Player1 caught 1.63 s after Player2 (independent cooldowns) |
+| 8 | Phone HUD notice (750×401 touch, 2 clients) | UI + layout | PASS: toast (183,95)–(567,129), text fits, no overlap with controls; screenshot |
+| 9 | Regressions + Output | Output | PASS: pickups, banking, round phases; 0 errors/warnings from game code |
+
+**Gameplay assessment:** clearly better than M1-6 (which caught almost every 1-gift trip): detection is
+local, chases end, and the solo escape margin is ~4 studs/s, so multi-gift trips are now possible.
+**Remaining balance issue:** the patrol route runs along z = −52, 2–8 studs from the BankZone
+(z −54…−60), so the villain effectively guards the bank and most catches happen on the way to bank.
+Recommend moving the north patrol waypoints to z ≈ −30 and/or a ~15-stud keep-out ring around the
+BankZone (config/patrol data only), then an owner hands-on playtest.
+
+**Not verified:** human playtest; full-length rounds; > 2 players; physical device. Bank-vs-catch race and
+safe zone unchanged from § M1-6 (code paths untouched).
+
+**Reproduction notes:** screenshot `places/screenshots/PR22_mobile.jpg`. Saved
+`places/GGE_Dev.rbxl` (SHA-256 `457d46d1c2fbda83…`) with PR #22's unmerged scripts.
+
+**Outcome:** PASS. Merged (owner-approved) as `d5163e1`, 2026-11-22 01:26 UTC; issue #19 closed. Open: patrol route near the BankZone (owner decision on a follow-up).
