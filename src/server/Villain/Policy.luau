@@ -261,18 +261,27 @@ function Policy.NewInterest(now: () -> number, chaseSeconds: number, ignoreSecon
 	local target: number? = nil
 	local deadline = 0
 	local pausedAt: number? = nil
+	local committed = false
 	local ignoreUntil: { [number]: number } = {}
 	local interest = {}
 
 	function interest.Track(userId: number?)
 		if target ~= userId then
 			target = userId
+			committed = false
 			pausedAt = nil
 			deadline = if userId then now() + chaseSeconds else 0
 		end
 	end
 
+	-- A successful alternate probe earns the normal chase window while the target remains eligible.
+	function interest.Commit(userId: number)
+		interest.Track(userId)
+		committed = true
+	end
+
 	function interest.Pause()
+		committed = false
 		pausedAt = pausedAt or now()
 	end
 
@@ -308,6 +317,30 @@ function Policy.NewInterest(now: () -> number, chaseSeconds: number, ignoreSecon
 		end
 		ignoreUntil[userId] = nil
 		return false
+	end
+
+	function interest.Select(
+		origin: Position,
+		candidates: { Candidate },
+		bounds: Bounds,
+		timestamp: number,
+		radius: number,
+		onlyId: number?,
+		excluded: { [number]: boolean }?
+	): Candidate?
+		local blocked: { [number]: boolean } = if excluded then table.clone(excluded) else {}
+		for _, candidate in candidates do
+			if interest.IsIgnored(candidate.userId) then
+				blocked[candidate.userId] = true
+			end
+		end
+		if not onlyId and committed and target then
+			local preferred = Policy.Nearest(origin, candidates, bounds, timestamp, radius, target, blocked)
+			if preferred then
+				return preferred
+			end
+		end
+		return Policy.Nearest(origin, candidates, bounds, timestamp, radius, onlyId, blocked)
 	end
 
 	function interest.Forget(userId: number)

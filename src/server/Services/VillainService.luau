@@ -209,9 +209,6 @@ function VillainService.Start()
 				if targetHumanoid.FloorMaterial ~= Enum.Material.Air then
 					groundedPositions[player] = { root = targetRoot, position = position }
 				end
-				if interest.IsIgnored(player.UserId) then
-					continue
-				end
 				table.insert(candidates, {
 					userId = player.UserId,
 					position = position,
@@ -222,7 +219,7 @@ function VillainService.Start()
 				playersById[player.UserId], rootsById[player.UserId] = player, targetRoot
 			end
 		end
-		local target = Policy.Nearest(
+		local target = interest.Select(
 			toPosition(root.Position),
 			candidates,
 			config.BOUNDS,
@@ -368,7 +365,12 @@ function VillainService.Start()
 				if #points > 0 and (projected - pending).Magnitude < config.PATH_TARGET_MOVE then
 					interest.Ignore(id)
 					resumeChase(candidate.userId, now, pending, points)
+					interest.Commit(candidate.userId)
 				else
+					-- A stale result for a moving target is not evidence that the new position is unreachable.
+					if #points == 0 and (projected - pending).Magnitude < config.PATH_TARGET_MOVE then
+						interest.Ignore(candidate.userId)
+					end
 					alternatives[candidate.userId] = true
 					alternateId, alternateGoal = nil, nil
 				end

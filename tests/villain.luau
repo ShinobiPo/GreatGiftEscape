@@ -251,6 +251,78 @@ time = 16
 assert(not pursuit.IsIgnored(1) and not pursuit.IsIgnored(2))
 assert(GameConfig.CharacterCollision.DISABLE_PLAYER_COLLISION == true)
 
+-- Exercise the same selection policy used by each server tick after an alternate probe.
+time = 0
+local targeting = Policy.NewInterest(now, config.LOSE_INTEREST_SECONDS, config.LOSE_INTEREST_IGNORE_SECONDS)
+local p1 = candidate(101, -25, 1, true, 0)
+local p3 = candidate(103, -20, 1, true, 0)
+local p2 = candidate(102, 3, 1, true, 0)
+p1.position.y, p3.position.y = 13, 13
+local carriers = { p3, p2, p1 }
+local npc = { x = 0, y = 3, z = -30 }
+local function selectTarget(onlyId, excluded)
+	return targeting.Select(npc, carriers, config.BOUNDS, time, config.CHASE_RADIUS, onlyId, excluded)
+end
+
+assert(selectTarget() == p1)
+targeting.Track(p1.userId)
+targeting.Pause()
+local excludeP1 = { [p1.userId] = true }
+assert(selectTarget(nil, excludeP1) == p3)
+targeting.Ignore(p3.userId) -- No route to the closer alternate.
+assert(selectTarget(nil, excludeP1) == p2)
+targeting.Ignore(p1.userId)
+targeting.Commit(p2.userId) -- Route to P2 confirmed.
+
+local caught = false
+for tick = 1, 65 do
+	time = tick / 10
+	-- Keep both perches nearer than P2 as the NPC pursues. The ground carrier runs at 8 studs/s.
+	p1.position.z, p3.position.z = npc.z + 2, npc.z + 4
+	p2.position.z = 3 + time * 8
+	npc.z = -30 + time * 14
+	assert(
+		selectTarget() == p2,
+		"A confirmed alternate must survive every tick, even after exclusions expire"
+	)
+	assert(targeting.Expire() == nil)
+	if Policy.CanCatch(true, npc, p2, config.BOUNDS, time, config.CATCH_RANGE) then
+		caught = true
+		break
+	end
+end
+assert(caught and time > config.LOSE_INTEREST_IGNORE_SECONDS)
+p2.carried = 0
+targeting.Track(nil)
+p1.position.y = 3 -- Returned to accessible ground after the temporary exclusion expired.
+assert(selectTarget() == p1)
+assert(Policy.CanCatch(true, npc, p1, config.BOUNDS, time, config.CATCH_RANGE))
+assert(not Policy.CanCatch(true, npc, p3, config.BOUNDS, time, config.CATCH_RANGE))
+
+-- Commitment only applies while the carrier is independently eligible.
+p2.carried = 1
+targeting.Commit(p2.userId)
+p2.position.z = config.BOUNDS.maxZ + 1
+assert(selectTarget() == p1, "A committed carrier entering the lobby can be replaced")
+p2.position.z = npc.z + 8
+p2.alive = false
+assert(selectTarget() == p1)
+p2.alive = true
+p2.carried = 0
+assert(selectTarget() == p1)
+p2.carried = 1
+assert(selectTarget() == p2)
+targeting.Pause() -- The committed route became unreachable and the search took over.
+assert(selectTarget(p2.userId) == p2)
+assert(selectTarget(nil, { [p2.userId] = true }) == p1)
+targeting.Ignore(p2.userId)
+targeting.Ignore(p1.userId)
+targeting.Ignore(p3.userId)
+assert(selectTarget() == nil, "Known unreachable carriers cannot immediately restart the same cycle")
+time += config.LOSE_INTEREST_IGNORE_SECONDS
+p3.position.y = 3
+assert(selectTarget(p3.userId) == p3, "A previous failed probe cannot permanently exclude a carrier")
+
 local sessions = PlayerSessions.new(5, 2, now, function(id)
 	return if id == "Standard" then 5 else nil
 end)
