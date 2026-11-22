@@ -447,3 +447,85 @@ picking up gifts near the villain (intended). **Not verified:** a human approach
 multiplayer, phone (no UI change in this PR). Saved `places/GGE_Dev.rbxl` with PR #29's unmerged scripts.
 
 **Outcome:** PASS (approach test inconclusive; owner playtest to confirm). Merged (owner-approved) as `545b22a`, 2026-11-22 02:01 UTC; issue #26 closed.
+
+## M1-8 — Exploit pass + final M1 regression, main @ b2d08ea (CLAUDE-RUN, 2026-11-22)
+
+Scope: issue #30 test pass on `main` (no code PR). Backup `places/backups/GGE_Dev_2026-11-22_pre-M1-8.rbxl`;
+20/20 scripts byte-exact to `main` (scripts = `545b22a`) in Edit and on the multiplayer server before testing.
+Part A solo at ×0.5; part B on a Studio local server at full length (×1.0), 3 players, then 5.
+
+### A. Exploit matrix (solo, ×0.5)
+| # | Case | Method | Result |
+|---|---|---|---|
+| A1 | `RequestBank` from the lobby / 20+ studs | Remote + Output | PASS: `reject distance`, state unchanged |
+| A2 | Fake args `999`, `{coins=999}`, a Player, `nil` | Remote + Output | PASS: `reject args` |
+| A4 | 10 `RequestBank` fires in one frame | Remote + Output | PASS: one payout (+10), the rest `empty` / `rate` |
+| A5 | Pickup over capacity | UI + Output | PASS: `reject capacity` at 5/5 |
+| A7 | Prompt spam (8 triggers in 0.4 s) | Client | NOT RE-RUN cleanly (villain interference); covered by § M1-4 (`rate`) |
+| A8 | `GetPlayerState` with args; 5 calls in 1 s | Remote | PASS: args → `nil`; burst of 5 → 2 answered (rate-limited); caller's state only |
+| A9 | Client `FireServer` ×100 on each of the 5 server→client remotes | Remote + Output | PASS: no state change, no queue warnings or errors in Output → issue #30 Codex item 1 (remote guard) **not needed** |
+| A10 | Client `PivotTo` / damage on the Wrapscallion | Client | PASS: no server effect |
+| A11 | Client edits HUD Coins / Gifts text | Client + Remote | PASS: server coins unchanged (`GetPlayerState`) |
+| A14 | `RequestBank` during Intermission / Results | Remote + Output | PASS: `reject round` |
+| A12 | **Client teleport lobby → sleigh, wait 1 s, bank** | Client + Output | **FAIL: bank accepted (+5)**. Distance check trusts the client-owned character position; a 0.15 s wait was rejected (`distance`, replication lag) but 1 s is enough |
+| A13 | **Client `WalkSpeed` 50 to outrun the villain** | Client + server sampling | **FAIL: works**; gap grew 30 → 107 studs in 3 s, no server check |
+| — | Pickup off-round, prompt range raised, two players on one present | — | Not re-run; covered by § M1-4 / § M1-5 (unchanged code) |
+
+A12 and A13 are the **Movement trust** case in issue #30. **Owner decision 2026-11-22: fix in M1** with a
+server-side speed sanity check (Codex; spec in the #30 comment), then Claude retests.
+
+### B. Multiplayer Results (Studio local server, full length 15 / 180 / 8 s)
+| # | Test | Method | Result |
+|---|---|---|---|
+| B1 | Ranking with different totals, same on every client | Client UI rows + Output | PASS: round 1 `#1 Player2 · 2 gifts · 10 coins`, `#2 Player3 · 1 gifts · 5 coins` on both remaining clients; round 2 identical 4 rows on all 5 clients; server `results: #1 Player2 2 gifts (10 coins)` / `#1 Player4 …` |
+| B2 | "(you)" on own row | Client UI | PASS: each banked player's own row marked, on every client (P1, P2, P4, P5) |
+| B3 | Tie (equal gifts and coins) | Client UI | PASS: P1, P2, P5 each 1 gift / 5 coins, banked in that order → ranked #2, #3, #4 on all 5 clients |
+| B4 | Leaver | Server `Kick` + client UI | PASS: P3 banked 1 then was kicked mid-round (`cleared state for -3`); still listed #2 in that round's results |
+| B5 | Zero-banked player | Client UI | Recorded: no own row, top list only (P1 in round 1, P6 in round 2). UX follow-up, not a blocker |
+| B6 | Late join mid-round | 3 clients added at `ROUND 1:12` | PASS: correct timer, empty HUD, no stale results; full HUD and results at round end |
+| B7 | Late join **during Results** | — | **NOT VERIFIED** (owner skipped; a client takes ~10–13 s to join, Results is 8 s). Unit-tested resend (`tests/round-results.luau`) only |
+| B8 | Late join during Intermission | — | NOT VERIFIED separately (B6 is the equivalent mid-round case) |
+| B9 | Own row outside the top 5 | — | NOT VERIFIED (needs 6 bankers; max 5 present). Unit tests only |
+
+### C. Full gameplay
+| # | Test | Result |
+|---|---|---|
+| C1 | Full length ×1.0 | PASS (multiplayer): 2 complete rounds, Intermission 15 → Round 180 → Results 8, 40 presents despawned at each reset, coins kept. Solo full-length rounds not run (solo covered at ×0.5) |
+| C2 | Villain in multiplayer | PASS: speed 14 with 2+ players, patrol → chase → catch (`caught -1 -> stole 1`), recover; caught player's later bank rejected `empty` |
+| C3 | Bank vs catch, multiplayer same moment | NOT VERIFIED (solo single-consumption covered by § M1-6) |
+| C4 | Patrol clearance | Covered by § M1-6c (unchanged code) |
+
+### D / G. Mobile, controller, console
+| Case | Label | Result |
+|---|---|---|
+| Phone HUD, toasts, results, touch prompts | Device Simulator | NOT VERIFIED in this pass (§ M1-3 – § M1-7 phone checks PASS; no UI change since) |
+| Prompts declare gamepad + keyboard keys | Studio inspection | PASS: `GamepadKeyCode ButtonX`, `KeyboardKeyCode E` |
+| Injected ButtonX | Keyboard-input tool | INCONCLUSIVE: pickup triggered, but `LastInputType` stayed Keyboard — not a real gamepad simulation |
+| SIM-CONTROLLER (Controller Emulator: icons, thumbstick, prompts) | SIM-CONTROLLER | NOT VERIFIED (owner-operated emulator not run) |
+| SIM-CONSOLE-DISPLAY (TV-size layout) | SIM-CONSOLE-DISPLAY | NOT VERIFIED |
+| PC-GAMEPAD | PC-GAMEPAD | NOT VERIFIED (no physical controller) |
+| XBOX / PLAYSTATION | XBOX / PLAYSTATION | NOT VERIFIED — blocked until publishing is approved |
+
+### E / F. Regressions, performance, Output
+| # | Test | Result |
+|---|---|---|
+| E1 | Sessions, phases, pickups, capacity, banking, villain rules, reset, results | PASS via Output across the runs above (no code change since the per-task passes) |
+| F1 | Output, server + 5 clients, 2 full rounds + joins + kick | PASS: 0 errors and 0 warnings from game code (clients: `[GGE:Client] started` only) |
+| P1 | Server performance (solo ×0.5) | PASS: 60 Hz heartbeat, worst frame 19 ms, physics 60, 140 parts, ~0.5 KB/s send |
+| P2 | Client FPS | NOT VERIFIED: 15 FPS / worst 70 ms in a background Studio window (throttled); memory 1,768 MB is the whole Studio process. Needs a real device |
+
+**Launch blockers / open items:**
+1. **Movement trust (A12, A13):** teleport-bank and speed hack work. Owner decision: Codex sanity check in M1, or accepted limitation.
+2. **Owner playtest** (USER-REPORTED) still required for M1 exit.
+3. **Controller:** SIM-CONTROLLER / SIM-CONSOLE-DISPLAY need the owner-run Controller Emulator; real Xbox / PlayStation blocked until publishing.
+4. **Real-device client performance** and a phone pass on a physical device not verified.
+5. Not blocking: B7 late join during Results, B9 own row outside top 5, C3 multiplayer bank-vs-catch (unit/earlier coverage); UX: zero-banked players get no own row; "1 gifts" pluralisation.
+
+**Reproduction notes:** multiplayer bots teleported each character next to the nearest present, triggered the
+prompt (`InputHoldBegin`/`InputHoldEnd`), returned to the lobby, then teleported to the sleigh and fired
+`RequestBank` after 1 s (itself the A12 exploit, used only to make timing deterministic). Leaver via server
+`Player:Kick`. Temporary marker script and test attributes removed; `places/GGE_Dev.rbxl` = `Place1.rbxl`, 20/20 = `main`.
+
+**Outcome:** NOT PASS yet — exploit matrix has 2 FAILs (movement trust, owner decision pending); multiplayer
+Results PASS except late join during Results (NOT VERIFIED); Output clean. M1 exit still needs the movement
+decision (and fix or acceptance), controller emulator checks, and the owner playtest.
