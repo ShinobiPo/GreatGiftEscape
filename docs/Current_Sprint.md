@@ -33,8 +33,10 @@ source: session state + local checks
   ([[Test_Results]] § M1-6). MERGED into `main` (owner-approved) as merge commit `73d02da`,
   2026-11-22 00:55 UTC; issue #14 closed. **Owner decision 2026-11-22:** "The Wrapscallion" is the official
   working villain name.
-- **M1-6b Villain balancing:** PLANNED. Issue #19 filed for Codex (owner-approved targets): chase radius
-  55, lose interest after 7 s, speed 12 solo / 14 multiplayer, catch cooldown 3 s; not started.
+- **M1-6b Villain balancing:** issue #19; PR #22 (Codex, head `7a11203`) IMPLEMENTED and TESTED in Studio by
+  Claude: radius 55, 7 s disengage + 4 s ignore, speed 12/14 switching, per-player cooldown, phone toast all
+  PASS ([[Test_Results]] § M1-6b). MERGED (owner-approved) as `d5163e1`, 2026-11-22 01:26 UTC; issue #19 closed. Remaining balance issue: patrol
+  route passes 2–8 studs from the BankZone (villain guards the bank).
 - **M1-7 Round reset + results:** PLANNED. Issue #20 filed for Codex (owner-approved): clear carried and
   presents at round end, cancel pending respawns, per-round banking stats, top-5 results leaderboard +
   HUD panel; not started.
@@ -77,9 +79,12 @@ Phase done: PR #2 tested twice in the local GGE dev place: 5bd7d5d (superseded),
             Merged (owner-approved) as 73d02da (parents a066cc4 + 44a888c; tree identical to 44a888c).
             Owner decisions (2026-11-22): villain name approved as official working name; balancing
             issue #19 and M1-7 issue #20 filed.
-Exact next action: Codex implements #19 (villain balancing) and #20 (round reset + results); Claude tests
-                   each PR in the dev place. Owner merges the M1-6 docs PR.
-Approval needed: merge M1-6 docs PR; any #19 / #20 merge; tool installs
+            M1-6b: PR #22 @ 7a11203 tested (radius, disengage/ignore, speed switching, cooldown,
+            multiplayer, phone): PASS; bot run banked a 4-gift trip but most catches were at the sleigh.
+            Merged (owner-approved) as d5163e1 (parents 34126b9 + 7a11203; tree identical to 7a11203).
+Exact next action: Owner decides on a patrol-route/bank keep-out follow-up and the M1-6b docs PR;
+                   Codex implements #20 (round reset + results); Claude tests it.
+Approval needed: commit M1-6b evidence + docs PR; patrol follow-up; any #20 merge
 
 Test kit: places/test-kit/ (git-ignored): PROCEDURE-M1-3.md, make-checks.mjs, capture.client.luau,
           analyze-round-log.client.luau, hud-layout.client.luau, make-partial-sync.mjs. Multiplayer: owner starts
@@ -90,8 +95,8 @@ In-progress operations: none (sessions stopped; capture script and scale attribu
 Unresolved work: Studio instance's own file is places/Place1.rbxl; owner can File → Save As
                  places/GGE_Dev.rbxl so future saves go there directly. Old .rbxl files kept on request.
 
-Studio: places/GGE_Dev.rbxl (authoritative, = Place1.rbxl, SHA-256 2bc12f42…; PlaceId 0,
-        GGE_DevPlace = true, village @ 257f00a) · 17 scripts = main @ 73d02da (synced from 44a888c) ·
+Studio: places/GGE_Dev.rbxl (authoritative, = Place1.rbxl, SHA-256 457d46d1…; PlaceId 0,
+        GGE_DevPlace = true, village @ 257f00a) · 17 scripts = main @ d5163e1 (synced from 7a11203) ·
         6 remotes created at runtime · cloud save none ·
         published no · ASCENSION untouched
 Data: none (no DataStore in a local file; no production data accessed) · test items present no
@@ -103,7 +108,8 @@ Snapshot: places/backups/GGE_Dev_2026-11-21_pre-PR2.rbxl (empty baseplate),
           places/backups/GGE_Dev_2026-11-21_pre-PR7.rbxl (M1-2 scripts = main @ dfe096a),
           places/backups/GGE_Dev_2026-11-21_pre-PR10.rbxl (M1-3 scripts = main @ 13705ca),
           places/backups/GGE_Dev_2026-11-21_pre-PR13.rbxl (M1-4 scripts = main @ c52dc39),
-          places/backups/GGE_Dev_2026-11-21_pre-PR16.rbxl (M1-5 scripts = main @ 0dcd2fb)
+          places/backups/GGE_Dev_2026-11-21_pre-PR16.rbxl (M1-5 scripts = main @ 0dcd2fb),
+          places/backups/GGE_Dev_2026-11-22_pre-PR22.rbxl (M1-6 scripts = main @ 73d02da)
 
 Evidence: [[Test_Results]] § M1-1 … § M1-6 PR #16 @ 44a888c
 Load next: CLAUDE.md, AGENTS.md, this note, Milestones, Game_Design, Test_Results § M1-6
