@@ -581,3 +581,39 @@ Edit and on the multiplayer server.
 - Corrections are not logged on the server; only interaction rejections are (`reject speed`).
 
 **Outcome:** PASS at `794ccab`. Merged (owner-approved) as `9b3556b` (parents 817db17 + 794ccab; tree identical to 794ccab), 2026-11-22; issue #30 stays open (M1-8 exit items remain). Saved `places/Place1.rbxl` with PR #34's scripts and, after the merge, copied it to `places/GGE_Dev.rbxl` (= main @ 9b3556b; backup pre-PR34 kept).
+
+## M1 — Owner playtest #1 (2026-11-22)
+
+### USER-REPORTED (owner's own words, summarised; not Claude's assessment)
+Solo, keyboard and mouse, Studio Play on `main` @ 394e569, full-length timing.
+
+| Question | Owner verdict |
+|---|---|
+| Fun | **Boring** |
+| Villain | **Too easy** |
+| Replay | **Would not play again** |
+
+Specific findings:
+- The village is too small and lacks obstacles.
+- Players can jump onto the red / green buildings, where the Wrapscallion can't follow.
+- Presents respawn too quickly, so there's no scarcity.
+- The villain lacks threatening pursuit and movement.
+- There are no meaningful achievements, upgrades or between-round goals.
+- The game needs suspense, discovery and replayability.
+
+### CLAUDE-RUN (server Output from the same session; automated, separate from the owner's verdict)
+| Metric | Value |
+|---|---|
+| Rounds completed | 0 of 3 planned (stopped partway through round 1, no Results shown) |
+| Pickups / banks | 41 pickups; 7 banks of 5 gifts (35 gifts, 175 coins) |
+| Catches / lost interest | 1 catch (5 gifts); 5 × "lost interest" |
+| Capacity refusals | 7 (the sack was full most of the time) |
+| `reject speed` / movement notices | 0 (no false positives from the movement guard in human play) |
+| Game-code errors / warnings | 0 |
+| Notable | every successful bank was followed by `reject empty`: a likely double-trigger on the bank prompt. Harmless, but logged as a follow-up |
+
+**A0 reproduction (Claude, Studio, 2026-11-22):** cabin roofs are reachable by standing on the Wrapscallion's collidable torso (top 4) and jumping (root Y 20.3 peak, then standing at Y 13.1). The north wall is reachable solo via the sleigh body → backrest (top 6.5) (standing at Y 13.1). A wall-jump from the ground reaches feet ≈ 5 only. Fix issues: #36, #38.
+
+**Outcome:** M1's mechanics are TESTED, but the owner playtest **does not pass** the design goal ("one full round is
+fun to play"). Gameplay changes are planned in [[Gameplay_Improvement_Plan]] (Sprint 1 approved 2026-11-22).
+Controller Emulator checks (#30 § G) are still to do.

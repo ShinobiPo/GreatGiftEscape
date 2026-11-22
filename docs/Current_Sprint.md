@@ -47,7 +47,14 @@ source: session state + local checks
   Movement guard PR #34 (Codex, head `794ccab`, after one NEEDS CHANGES round) TESTED in Studio by Claude:
   teleport-bank and speed hacks pay nothing, 0 false denials in 2 full 3-player rounds, Output clean
   ([[Test_Results]] § M1-8b). MERGED (owner-approved) as `9b3556b`, 2026-11-22. M1 exit still needs the
-  controller emulator checks and the owner playtest.
+  controller emulator checks.
+- **Owner playtest #1 (USER-REPORTED, 2026-11-22):** boring, villain too easy, would not play again
+  ([[Test_Results]] § M1 owner playtest). Mechanics pass; the fun goal does not. Proposed response:
+  [[Gameplay_Improvement_Plan]] (Sprint 1 = rooftop reproduction, pitched roofs, unreachable-target fallback,
+  gift scarcity). **Sprint 1 approved (owner, 2026-11-22).**
+  - A0 reproduction done: perches via the villain's torso → cabin roof, and sleigh backrest → north wall (solo).
+  - Codex issues: #36 (A1), #37 (A3), #38 (A2).
+  - Issue #30 stays open (Controller Emulator checks outstanding).
 - **M1-7 Round reset + results:** issue #20; PR #27 (Codex, head `32e2b2e`) IMPLEMENTED and TESTED solo in Studio
   by Claude: reset, coins kept, respawns cancelled, 40 fresh presents, boundary rejection, results panel,
   phone layout PASS ([[Test_Results]] § M1-7). Multiplayer ranking/tie/leaver/late-join NOT VERIFIED in Studio
