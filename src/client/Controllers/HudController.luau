@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared.Remotes)
+local GameConfig = require(Shared.Config.GameConfig)
 
 local HudController = {}
 
@@ -29,6 +30,7 @@ function HudController.Start()
 	local roundChanged = folder:WaitForChild(Remotes.ROUND_STATE_CHANGED) :: RemoteEvent
 	local coinsChanged = folder:WaitForChild(Remotes.COINS_CHANGED) :: RemoteEvent
 	local carryChanged = folder:WaitForChild(Remotes.CARRY_CHANGED) :: RemoteEvent
+	local notice = folder:WaitForChild(Remotes.NOTICE) :: RemoteEvent
 	local getPlayerState = folder:WaitForChild(Remotes.GET_PLAYER_STATE) :: RemoteFunction
 
 	local gui = Instance.new("ScreenGui")
@@ -58,6 +60,26 @@ function HudController.Start()
 	timer.Text = "--"
 	coins.Text = "Coins --"
 	carry.Text = "Gifts --/--"
+
+	local toast = label(panel, "Notice", UDim2.fromScale(1, 0.42), UDim2.new(0, 0, 1, 5), 18)
+	toast.BackgroundColor3 = Color3.fromRGB(54, 33, 55)
+	toast.BackgroundTransparency = 0
+	toast.BorderSizePixel = 0
+	toast.TextWrapped = true
+	toast.Visible = false
+	corner:Clone().Parent = toast
+	local noticeVersion = 0
+	notice.OnClientEvent:Connect(function(_kind: string, text: string)
+		noticeVersion += 1
+		local version = noticeVersion
+		toast.Text = text
+		toast.Visible = true
+		task.delay(GameConfig.Hud.NOTICE_SECONDS, function()
+			if noticeVersion == version then
+				toast.Visible = false
+			end
+		end)
+	end)
 
 	local hasCoins = false
 	local hasCarry = false

@@ -53,11 +53,14 @@ jobs:
       - name: Banking unit tests
         run: luau tests/banking.luau
 
+      - name: Villain unit tests
+        run: luau tests/villain.luau
+
       - name: Versions
         run: rojo --version && selene --version && stylua --version
 
       - name: Format check (StyLua)
-        run: stylua --check src tools/build-village.luau tests/player-sessions.luau tests/round-cycle.luau tests/presents.luau tests/banking.luau
+        run: stylua --check src tools/build-village.luau tests/player-sessions.luau tests/round-cycle.luau tests/presents.luau tests/banking.luau tests/villain.luau
 
       - name: Lint (selene)
         run: selene src tools/build-village.luau

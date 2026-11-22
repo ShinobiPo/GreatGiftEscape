@@ -20,9 +20,9 @@ service in order: DataService → PresentService → BankService → VillainServ
 | `DataService` | server | Session state (coins, carried, capacity); DataStore from M2 | implemented (in memory) |
 | `PresentService` | server | Spawn at `Workspace.PresentSpawns`, validated pickup, respawn | implemented |
 | `BankService` | server | Sleigh prompt, validated bank intent and coin rewards | implemented |
-| `VillainService` | server | NPC chase, catch, steal | stub |
+| `VillainService` | server | NPC patrol, chase, catch, steal | implemented |
 | `RoundService` | server | Intermission/Round/Results loop and timer | implemented |
-| `Client/Bootstrap` + `HudController` | client | HUD: timer, carry, coins | implemented |
+| `Client/Bootstrap` + `HudController` | client | HUD: timer, carry, coins, notices | implemented |
 
 RoundService uses an injected-clock phase cycle with absolute deadlines. It broadcasts the current
 phase and whole seconds remaining, and sends a snapshot to clients on join. Other server services
@@ -64,6 +64,16 @@ or clear the carried presents through DataService. The weighted catalogue ships 
 The sleigh prompt and RequestBank remote share server validation and a per-player rate limit.
 DataService atomically credits the sum of the stored pickup values and consumes the carried
 records. The bank sends CoinsChanged and CarryChanged only to the player who banked.
+
+VillainService creates a server-owned native rig at VillainSpawn. It tracks the nearest eligible
+carrier inside the configured village bounds and patrols between configured street waypoints
+when no eligible carrier is available. South of the gate is outside the bounds. Paths are
+computed asynchronously with a rolling budget of four starts per second; direct movement
+is used at short range with a clear line of sight. The rig exposes State, TargetUserId and
+PathComputes as attributes for testing.
+
+A catch consumes only unbanked records in the same non-yielding session store as banking.
+It updates CarryChanged, sends a caught Notice and starts a per-player cooldown.
 
 ## Security
 No number from the client is trusted. Coins change only on the server. Exploit cases to test: banking from
