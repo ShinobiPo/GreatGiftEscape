@@ -352,9 +352,12 @@ function VillainService.Start()
 				end
 			end
 		elseif not fallbackGoal and sample then
-			local points = navigation.Probe(root.Position, sample)
+			-- A fallback under the NPC is already reachable, even if the solver rejects a zero-length path.
+			local points = if navigation.AtGoal(root.Position, sample)
+				then {} :: { PathWaypoint }
+				else navigation.Probe(root.Position, sample)
 			if points then
-				if #points > 0 then
+				if #points > 0 or navigation.AtGoal(root.Position, sample) then
 					fallbackGoal = sample
 					navigation.Use(sample, points)
 				else
@@ -407,6 +410,7 @@ function VillainService.Start()
 			return
 		end
 		if not inBounds(root.Position) then
+			setState("Idle", 0, now)
 			returnHome()
 			lastMotionAt, lastMotionPosition = now, root.Position
 		end
