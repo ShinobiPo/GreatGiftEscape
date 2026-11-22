@@ -37,10 +37,55 @@ for _, ignored in { noGifts, dead, outsideGate, cooldown } do
 end
 assert(Policy.CanCatch(true, origin, cooldown, config.BOUNDS, config.CATCH_COOLDOWN, config.CATCH_RANGE))
 
+local detectionOrigin = { x = 0, y = 3, z = 0 }
+local edge = candidate(7, config.CHASE_RADIUS, 1, true, 0)
+assert(Policy.Nearest(detectionOrigin, { edge }, config.BOUNDS, 0, config.CHASE_RADIUS) == edge)
+edge.position.z += 0.01
+assert(Policy.Nearest(detectionOrigin, { edge }, config.BOUNDS, 0, config.CHASE_RADIUS) == nil)
+
+local function speedFor(playerCount)
+	return Policy.WalkSpeed(
+		playerCount,
+		config.MULTI_MIN_PLAYERS,
+		config.WALK_SPEED_SOLO,
+		config.WALK_SPEED_MULTI
+	)
+end
+assert(speedFor(1) == 12 and speedFor(2) == 14 and speedFor(3) == 14)
+
 local time = 0
 local function now()
 	return time
 end
+local interest = Policy.NewInterest(now, config.LOSE_INTEREST_SECONDS, config.LOSE_INTEREST_IGNORE_SECONDS)
+interest.Track(1)
+time = 6.99
+interest.Track(1)
+assert(interest.Expire() == nil, "Repeated selection of the same target preserves its deadline")
+time = 7
+assert(interest.Expire() == 1 and interest.IsIgnored(1) and not interest.IsIgnored(2))
+time = 10.99
+assert(interest.IsIgnored(1))
+time = 11
+assert(not interest.IsIgnored(1))
+
+interest.Track(1)
+time = 16
+interest.Track(2)
+time = 18
+assert(interest.Expire() == nil, "A target switch restarts the chase timer")
+interest.Track(nil) -- Catch, end of Round, or return to patrol.
+time = 24
+assert(interest.Expire() == nil and not interest.IsIgnored(2))
+interest.Track(2)
+time = 30.99
+assert(interest.Expire() == nil, "Reacquisition after a catch or round end gets a fresh timer")
+time = 31
+assert(interest.Expire() == 2)
+interest.Forget(2)
+assert(not interest.IsIgnored(2), "Departed players do not retain an ignore entry")
+
+time = 0
 local admit = Policy.NewPathBudget(now, config.PATH_RECOMPUTE_PER_SECOND)
 for _ = 1, 3 do
 	assert(admit())

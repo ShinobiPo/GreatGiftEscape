@@ -62,6 +62,58 @@ function Policy.CanCatch(
 		and distanceSquared(origin, candidate.position) <= range ^ 2
 end
 
+function Policy.WalkSpeed(
+	playerCount: number,
+	multiplayerMinimum: number,
+	soloSpeed: number,
+	multiplayerSpeed: number
+): number
+	return if playerCount >= multiplayerMinimum then multiplayerSpeed else soloSpeed
+end
+
+function Policy.NewInterest(now: () -> number, chaseSeconds: number, ignoreSeconds: number)
+	local target: number? = nil
+	local deadline = 0
+	local ignoreUntil: { [number]: number } = {}
+	local interest = {}
+
+	function interest.Track(userId: number?)
+		if target ~= userId then
+			target = userId
+			deadline = if userId then now() + chaseSeconds else 0
+		end
+	end
+
+	function interest.Expire(): number?
+		local userId = target
+		local timestamp = now()
+		if not userId or timestamp < deadline then
+			return nil
+		end
+		ignoreUntil[userId] = timestamp + ignoreSeconds
+		interest.Track(nil)
+		return userId
+	end
+
+	function interest.IsIgnored(userId: number): boolean
+		local untilTime = ignoreUntil[userId]
+		if untilTime and now() < untilTime then
+			return true
+		end
+		ignoreUntil[userId] = nil
+		return false
+	end
+
+	function interest.Forget(userId: number)
+		ignoreUntil[userId] = nil
+		if target == userId then
+			interest.Track(nil)
+		end
+	end
+
+	return interest
+end
+
 function Policy.NewPathBudget(now: () -> number, maximumPerSecond: number): () -> boolean
 	local timestamps: { number } = {}
 	return function()

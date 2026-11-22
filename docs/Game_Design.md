@@ -35,7 +35,9 @@ with a paper-coloured body and a red bow part. It is not based on any existing f
 
 ## Fairness rules
 - Stealing takes only unbanked presents. Banked coins are never lost.
-- Villain speed (14) is below player speed (16): escapable with attention, dangerous when cornered.
+- Villain speed is 12 solo and 14 with two or more connected players. Players move at 16.
+- The villain detects carriers within 55 studs and drops a continuous chase after 7 seconds.
+  It ignores that carrier for 4 seconds while other carriers remain eligible.
 - Catch cooldown per player (3 s), so a player is not robbed again immediately.
 
 ## Not in M1
