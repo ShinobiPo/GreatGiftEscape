@@ -386,3 +386,40 @@ safe zone unchanged from § M1-6 (code paths untouched).
 `places/GGE_Dev.rbxl` (SHA-256 `457d46d1c2fbda83…`) with PR #22's unmerged scripts.
 
 **Outcome:** PASS. Merged (owner-approved) as `d5163e1`, 2026-11-22 01:26 UTC; issue #19 closed. Open: patrol route near the BankZone (owner decision on a follow-up).
+
+## M1-7 — Round reset + results, PR #27 @ 32e2b2e (CLAUDE-RUN, 2026-11-22)
+
+Scope: PR #27 (`codex/20-round-reset-results`, issue #20, `Closes #20`): synchronous `endRound` at
+Round → Results (clear carried via `ClearCarried`, "lost" notice, `PresentService.DespawnAll` with
+`RespawnTickets.CancelAll`), per-round stats in `PlayerSessions` (`StartRound`/`FinishRound`, updated inside
+`BankCarried`), `Shared/Round/Leaderboard` (gifts → coins → earliest last bank → UserId, top 5), new
+server→client `RoundResults` remote (late-join resend during Results), client `ResultsPanel`. CI green
+(6 suites incl. `Round reset, respawn cancellation, and leaderboard tests passed`). Backup
+`places/backups/GGE_Dev_2026-11-22_pre-PR27.rbxl`; 20 scripts byte-exact (3 new files full, 7 patched).
+Studio scale ×0.5, solo.
+
+| # | Test | Method | Result |
+|---|---|---|---|
+| 1 | Unbanked gifts lost at round end | UI + Output | PASS: carried 4 → `reset: cleared 4 carried gifts from 1 players`; HUD `Gifts 0/5` |
+| 2 | Banked coins unchanged | UI | PASS: coins 10 before and after both resets |
+| 3 | Pending respawn cancelled; 40 fresh next round | UI sampling + Output | PASS: 0 presents throughout Results + Intermission (a pickup at `ROUND 0:05` never respawned, checked +16 s); `despawned 39` / `40`; next Round started with ActiveCount 40 and 40 children |
+| 4 | Requests at the boundary | Remote + Output | PASS: `RequestBank` fired when RESULTS appeared → `reject round`; the pickup attempt never reached the server (presents already despawned). Carrying-at-boundary loss covered by #1 |
+| 5 | Results, solo | UI | PASS: "#1 ShinobiPo1998 (you) · 2 gifts · 10 coins"; hidden at Intermission; next round "No gifts banked this round" (stats reset); gifts stolen by the villain not counted |
+| 6 | Phone layout (Device Simulator 750×401) | Screenshot | PASS: results panel under the HUD/toast, clear of thumbstick and jump |
+| 7 | Regressions | Output | PASS: pickups, banking, villain chase/catch, phases |
+| 8 | Output | Server + client | PASS: 0 errors/warnings from game code |
+
+**NOT VERIFIED in Studio (owner skipped multiplayer):** ranking order and tie handling with 2+ players,
+a leaver still appearing in results, a late joiner receiving results during Results. These are covered
+only by CI unit tests (`tests/round-results.luau`) and code review (`syncPlayer` resend; stats kept after
+`Leave`). Also not verified: full-length (×1.0) readability, physical device.
+
+**Player-perspective review:** readable — clear title, one line per player (`#rank name · gifts · coins`),
+own row marked "(you)" and highlighted. Satisfaction is modest (plain list, no #1 emphasis, no lost-gift
+summary). UX gaps (suggestions, not blockers): a player who banked 0 while others banked gets no own row;
+4 s Results at ×0.5 is too short to read (8 s at full length should be fine).
+
+**Reproduction notes:** screenshot `places/screenshots/PR27_results_phone_empty.jpg`. Saved
+`places/GGE_Dev.rbxl` with PR #27's unmerged scripts.
+
+**Outcome:** Solo PASS; multiplayer results NOT VERIFIED in Studio. Merged (owner-approved, gap accepted) as `7bcd4fc`, 2026-11-22 01:43 UTC; issue #20 closed. Recommended: verify 2-player ranking, tie, leaver and late join during the next multiplayer session.
