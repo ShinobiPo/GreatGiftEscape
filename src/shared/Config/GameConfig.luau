@@ -83,11 +83,12 @@ GameConfig.Villain = {
 	AGENT_RADIUS = 2,
 	AGENT_HEIGHT = 6,
 	BOUNDS = { minX = -86, maxX = 86, minZ = -70, maxZ = 72 },
+	PATROL_BANK_CLEARANCE = 15,
 	PATROL = {
 		{ x = 0, z = 48 },
 		{ x = -20, z = 48 },
-		{ x = -20, z = -52 },
-		{ x = 20, z = -52 },
+		{ x = -20, z = -38 },
+		{ x = 20, z = -38 },
 		{ x = 20, z = 48 },
 	},
 }

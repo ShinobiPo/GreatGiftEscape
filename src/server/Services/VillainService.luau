@@ -30,10 +30,38 @@ local function toPosition(position: Vector3): Policy.Position
 	return { x = position.X, y = position.Y, z = position.Z }
 end
 
+local function checkPatrolClearance(floorY: number)
+	local sleigh = Workspace:FindFirstChild("Sleigh")
+	local zone = sleigh and sleigh:FindFirstChild("BankZone")
+	if not zone or not zone:IsA("BasePart") then
+		return
+	end
+
+	local half = toPosition(zone.Size / 2)
+	local closest = math.huge
+	for index, point in config.PATROL do
+		local following = config.PATROL[index % #config.PATROL + 1]
+		local start = zone.CFrame:PointToObjectSpace(Vector3.new(point.x, floorY, point.z))
+		local finish = zone.CFrame:PointToObjectSpace(Vector3.new(following.x, floorY, following.z))
+		closest = math.min(closest, Policy.SegmentBoxDistance(toPosition(start), toPosition(finish), half))
+	end
+	if closest < config.PATROL_BANK_CLEARANCE then
+		Log.warn(
+			"VillainService",
+			string.format(
+				"patrol comes within %.2f studs of BankZone (configured minimum %g)",
+				closest,
+				config.PATROL_BANK_CLEARANCE
+			)
+		)
+	end
+end
+
 function VillainService.Start()
 	local spawn = Workspace:WaitForChild("VillainSpawn")
 	assert(spawn:IsA("BasePart"), "Workspace.VillainSpawn must be a BasePart")
 	local floor = spawn.Position - Vector3.new(0, spawn.Size.Y / 2, 0)
+	checkPatrolClearance(floor.Y)
 	local folder = ReplicatedStorage:WaitForChild(Remotes.FOLDER_NAME)
 	local carryChanged = folder:WaitForChild(Remotes.CARRY_CHANGED) :: RemoteEvent
 	local notice = folder:WaitForChild(Remotes.NOTICE) :: RemoteEvent

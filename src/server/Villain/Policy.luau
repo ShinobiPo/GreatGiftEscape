@@ -26,6 +26,51 @@ local function distanceSquared(a: Position, b: Position): number
 	return (a.x - b.x) ^ 2 + (a.y - b.y) ^ 2 + (a.z - b.z) ^ 2
 end
 
+-- Endpoints are in box-local coordinates. The box is centered at the origin.
+function Policy.SegmentBoxDistance(start: Position, finish: Position, half: Position): number
+	local cuts = { 0, 1 }
+	local axes = {
+		{ origin = start.x, delta = finish.x - start.x, extent = half.x },
+		{ origin = start.y, delta = finish.y - start.y, extent = half.y },
+		{ origin = start.z, delta = finish.z - start.z, extent = half.z },
+	}
+	for _, axis in axes do
+		local delta = axis.delta
+		if delta ~= 0 then
+			for _, face in { -axis.extent, axis.extent } do
+				local time = (face - axis.origin) / delta
+				if time > 0 and time < 1 then
+					table.insert(cuts, time)
+				end
+			end
+		end
+	end
+	table.sort(cuts)
+
+	-- Between face crossings, the squared distance is a quadratic.
+	local closest = math.huge
+	for index = 1, #cuts - 1 do
+		local lo, hi = cuts[index], cuts[index + 1]
+		local midpoint = (lo + hi) / 2
+		local slopeSquared, offsetSlope, offsetSquared = 0, 0, 0
+		for _, axis in axes do
+			local delta = axis.delta
+			local sample = axis.origin + midpoint * delta
+			local face = math.clamp(sample, -axis.extent, axis.extent)
+			if sample ~= face then
+				local offset = axis.origin - face
+				slopeSquared += delta * delta
+				offsetSlope += offset * delta
+				offsetSquared += offset * offset
+			end
+		end
+		local time = if slopeSquared > 0 then math.clamp(-offsetSlope / slopeSquared, lo, hi) else lo
+		local squared = (slopeSquared * time + 2 * offsetSlope) * time + offsetSquared
+		closest = math.min(closest, squared)
+	end
+	return math.sqrt(math.max(0, closest))
+end
+
 function Policy.Nearest(
 	origin: Position,
 	candidates: { Candidate },
