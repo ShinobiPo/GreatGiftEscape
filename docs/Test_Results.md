@@ -529,3 +529,55 @@ prompt (`InputHoldBegin`/`InputHoldEnd`), returned to the lobby, then teleported
 **Outcome:** NOT PASS yet — exploit matrix has 2 FAILs (movement trust, owner decision pending); multiplayer
 Results PASS except late join during Results (NOT VERIFIED); Output clean. M1 exit still needs the movement
 decision (and fix or acceptance), controller emulator checks, and the owner playtest.
+
+## M1-8b — Movement guard, PR #34 @ 794ccab (CLAUDE-RUN, 2026-11-22)
+
+Scope: PR #34 (`codex/30-movement-sanity`, `Refs #30`), head `794ccabbf6764be804e70103e0f0e3e790edd5e0`, revised after
+the NEEDS CHANGES review of `b8a9e02` (a lag stall locked out legit players). The guard samples horizontal root
+position every 0.25 s and at pickup / bank; budget 20 studs/s, 28-stud burst. On a violation the server snaps the
+root back to the last trusted position, confirms it, and shows "Movement interrupted. Try again." (existing
+`Notice` remote, at most once per 3 s). CI green (7 Luau suites incl. movement). No DataStore, `DATA_VERSION` or
+remote changes. Backup `places/backups/GGE_Dev_2026-11-22_pre-PR34.rbxl`; 6 scripts synced, 22/22 byte-exact in
+Edit and on the multiplayer server.
+
+**Code review + model check (Offline):** a line-for-line Node port of `MovementBudget` at a legit 16 studs/s:
+- stalls up to 1.75 s are never flagged;
+- 2–3 s stalls cause one snap-back, then play continues;
+- with 0.3–1 s latency a snap-back repeats 2–4 times, then settles (no loop);
+- a 165-stud teleport is never trusted after any wait.
+
+### Solo (×0.5)
+| # | Test | Method | Result |
+|---|---|---|---|
+| S1 | Teleport to the sleigh carrying 3, bank after 0.2 s | Client + Output | PASS: `reject speed`; snapped back; notice; coins 0, gifts kept |
+| S2 | Same, bank after 1 / 3 / 6 s | Client + Output | PASS: already snapped back → `reject distance`; no payout (the 6 s case was repeated after a round boundary) |
+| S3 | WalkSpeed 24 / 32 / 50 toward the sleigh for 5 s | Client | PASS: less progress than a legit walk; never reached the sleigh; banks `distance` |
+| S4 | Teleport next to a present 60 studs away, prompt after 0.1 / 1 s | Client | No pickup. Not a server-path test: the log shows no request, so the prompt likely never fired |
+| S5 | Recovery without reset: legit pickup, 30-stud vertical drop, walk to the sleigh, bank | Client + Output | PASS: +5 coins, 0 notices |
+| S6 | Reset character, then immediate pickup | Client + Output | PASS: accepted, 0 notices |
+
+### Multiplayer (local server, 3 players, full length)
+| # | Test | Method | Result |
+|---|---|---|---|
+| M1 | Legit play, 2 full rounds (P1 + P2 walking bots) | Client bots + Output | PASS: 146 pickups and 8 banks accepted; **0 `reject speed`**, **0 movement notices** |
+| M2 | Isolation: P3 moves 50 studs/s (root steps) while P1 + P2 play | Client + server sampling | PASS: P3 snapped back 21× in 12 s and held at its trusted position; P1 / P2 unaffected |
+| M3 | Lag: `IncomingReplicationLag` 0.5 s (measured 0.55 s delay), then 0 → 1.5 → 0 → 2.5 → 0 while P3 moves at 16 studs/s | Server setting + client | PASS (no false positives): 0 snap-backs, 0 notices. The 28-stud threshold under a real stall was **not reproduced** in Studio (back-and-forth path, gradual delivery); covered by the model check |
+| M4 | Correction toast | Client HUD | PASS: "Movement interrupted. Try again." shown (384×40 px at 1096×672) |
+| M5 | Output | Server + clients | PASS: 0 errors / warnings from game code (P3 shows Roblox CoreGui errors from the unpublished local file only) |
+
+**Test harness notes:**
+- The Wrapscallion was anchored aside by a server command during the solo exploit tests and the last ~80 s of round 2, so carried gifts could be tested. This is not game behaviour.
+- WalkSpeed in background client windows is throttled, so M2 / M3 used deterministic root steps.
+- 2 pickups were refused as `distance` during the high-lag window. That's the existing range check under lag, not the guard.
+
+**NOT VERIFIED:**
+- phone layout of the toast (same toast as the verified catch notice, similar length);
+- a late joiner (spawn rebase is covered by S6 and the session start);
+- a real network or physical device;
+- console and controller.
+
+**Limitations (documented in the PR):**
+- The guard protects pickups and payouts. Short hops within the 28-stud credit and vertical-only moves are possible; the long-run limit is 20 vs 16 studs/s legit.
+- Corrections are not logged on the server; only interaction rejections are (`reject speed`).
+
+**Outcome:** PASS at `794ccab`. Merged (owner-approved) as `9b3556b` (parents 817db17 + 794ccab; tree identical to 794ccab), 2026-11-22; issue #30 stays open (M1-8 exit items remain). Saved `places/Place1.rbxl` with PR #34's scripts and, after the merge, copied it to `places/GGE_Dev.rbxl` (= main @ 9b3556b; backup pre-PR34 kept).

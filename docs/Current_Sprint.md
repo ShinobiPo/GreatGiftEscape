@@ -43,8 +43,11 @@ source: session state + local checks
 - **M1-8 Exploit pass + regression:** issue #30. TESTED by Claude on `main` @ b2d08ea ([[Test_Results]] § M1-8):
   exploit matrix PASS except **movement trust FAIL** (client teleport-bank, raised WalkSpeed; owner decision
   → owner decided 2026-11-22: fix in M1, Codex spec on #30); multiplayer Results PASS at full length (ranking, tie, "(you)", leaver, mid-round late join);
-  late join during Results, controller emulator and console NOT VERIFIED; Output clean. M1 exit needs the
-  movement decision, controller emulator checks and the owner playtest.
+  late join during Results, controller emulator and console NOT VERIFIED; Output clean.
+  Movement guard PR #34 (Codex, head `794ccab`, after one NEEDS CHANGES round) TESTED in Studio by Claude:
+  teleport-bank and speed hacks pay nothing, 0 false denials in 2 full 3-player rounds, Output clean
+  ([[Test_Results]] § M1-8b). MERGED (owner-approved) as `9b3556b`, 2026-11-22. M1 exit still needs the
+  controller emulator checks and the owner playtest.
 - **M1-7 Round reset + results:** issue #20; PR #27 (Codex, head `32e2b2e`) IMPLEMENTED and TESTED solo in Studio
   by Claude: reset, coins kept, respawns cancelled, 40 fresh presents, boundary rejection, results panel,
   phone layout PASS ([[Test_Results]] § M1-7). Multiplayer ranking/tie/leaver/late-join NOT VERIFIED in Studio
@@ -101,10 +104,11 @@ Phase done: PR #2 tested twice in the local GGE dev place: 5bd7d5d (superseded),
             Results skipped by owner (NOT VERIFIED); controller emulator / console NOT VERIFIED.
             Owner decision (2026-11-22): fix movement trust in M1; Codex spec posted on #30
             (server-side speed sanity check, reject reason `speed`).
-Exact next action: Codex opens the movement-sanity PR (Refs #30); Claude retests A12/A13 + the exploit
-                   matrix + false positives; owner runs Controller Emulator checks; owner playtest closes M1.
-Approval needed: commit M1-8 evidence (local branch claude/m1-8-test-results) + docs PR;
-                 any Codex fix PR merge. Figma is the future UI design tool; no redesign until M1 closes.
+            PR #34 movement guard: b8a9e02 NEEDS CHANGES (lag-stall lockout); 794ccab PASS in Studio;
+            merged as 9b3556b (owner-approved).
+Exact next action: owner runs Controller Emulator checks (SIM-CONTROLLER); owner playtest closes M1;
+                   then the five-player private beta checklist.
+Approval needed: commit M1-8b evidence (local branch claude/m1-8b-pr34-test-results) + docs PR. Figma is the future UI design tool; no redesign until M1 closes.
 
 Test kit: places/test-kit/ (git-ignored): PROCEDURE-M1-3.md, make-checks.mjs, capture.client.luau,
           analyze-round-log.client.luau, hud-layout.client.luau, make-partial-sync.mjs. Multiplayer: owner starts
@@ -116,11 +120,11 @@ Unresolved work: Studio instance's own file is places/Place1.rbxl; owner can Fil
                  places/GGE_Dev.rbxl so future saves go there directly. Old .rbxl files kept on request.
 
 Studio: places/GGE_Dev.rbxl (authoritative, = Place1.rbxl, SHA-256 ad1790a4…; PlaceId 0,
-        GGE_DevPlace = true, village @ 257f00a) · 20 scripts = main @ b2d08ea (scripts unchanged since 545b22a) ·
+        GGE_DevPlace = true, village @ 257f00a) · 22 scripts = main @ 9b3556b (synced from 794ccab) ·
         6 remotes created at runtime · cloud save none ·
         published no · ASCENSION untouched
 Data: none (no DataStore in a local file; no production data accessed) · test items present no
-Git: main = origin/main = b2d08ea (merge of docs PR #32) · M1-8 evidence uncommitted on local branch claude/m1-8-test-results ·
+Git: main = origin/main = 9b3556b (merge of PR #34) · M1-8b evidence uncommitted on local branch claude/m1-8b-pr34-test-results ·
      open: Codex docs drafts #18 and #24 (roadmap proposals, docs/Milestones.md only)
 Snapshot: places/backups/GGE_Dev_2026-11-21_pre-PR2.rbxl (empty baseplate),
           places/backups/GGE_Dev_2026-11-21_PR2-5bd7d5d.rbxl (first village build),
@@ -132,11 +136,12 @@ Snapshot: places/backups/GGE_Dev_2026-11-21_pre-PR2.rbxl (empty baseplate),
           places/backups/GGE_Dev_2026-11-22_pre-PR22.rbxl (M1-6 scripts = main @ 73d02da),
           places/backups/GGE_Dev_2026-11-22_pre-PR27.rbxl (M1-6b scripts = main @ d5163e1),
           places/backups/GGE_Dev_2026-11-22_pre-PR29.rbxl (M1-7 scripts = main @ 7bcd4fc),
-          places/backups/GGE_Dev_2026-11-22_pre-M1-8.rbxl (scripts = main @ 545b22a)
+          places/backups/GGE_Dev_2026-11-22_pre-M1-8.rbxl (scripts = main @ 545b22a),
+          places/backups/GGE_Dev_2026-11-22_pre-PR34.rbxl (scripts = main @ 817db17)
 
-Evidence: [[Test_Results]] § M1-1 … § M1-8 (main @ b2d08ea)
+Evidence: [[Test_Results]] § M1-1 … § M1-8b (PR #34 @ 794ccab)
 Load next: CLAUDE.md, AGENTS.md, this note, Milestones, Game_Design, Test_Results § M1-7
-Open items: M1-8 docs PR; movement trust decision (#30); controller emulator checks; owner playtest;
+Open items: M1-8b docs PR; controller emulator checks; owner playtest; phone toast layout; real network;
             #17/#23 roadmap proposals (owner)
 NOT VERIFIED: literal Command Bar paste; jump over 4-stud rails; >4 players; real network latency;
               physical mobile device
