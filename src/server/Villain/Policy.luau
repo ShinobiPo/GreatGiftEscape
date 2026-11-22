@@ -113,6 +113,30 @@ function Policy.CanCatch(
 		and distanceSquared(origin, candidate.position) <= range ^ 2
 end
 
+function Policy.CanCatchLow(
+	active: boolean,
+	origin: Position,
+	candidate: Candidate,
+	bounds: Bounds,
+	now: number,
+	supportRise: number,
+	clearRoute: boolean,
+	horizontalRange: number,
+	maxRise: number,
+	maxRootDelta: number
+): boolean
+	local target = candidate.position
+	local rootDelta = target.y - origin.y
+	return active
+		and eligible(candidate, bounds, now)
+		and clearRoute
+		and supportRise > 0
+		and supportRise <= maxRise
+		and rootDelta > 0
+		and rootDelta <= maxRootDelta
+		and (target.x - origin.x) ^ 2 + (target.z - origin.z) ^ 2 <= horizontalRange ^ 2
+end
+
 function Policy.WalkSpeed(
 	playerCount: number,
 	multiplayerMinimum: number,
@@ -138,11 +162,12 @@ function Policy.GoalOrigin(grounded: boolean, current: Position, lastGrounded: P
 	return if not grounded and lastGrounded then lastGrounded else current
 end
 
-function Policy.GoalSamples(center: Position, radii: { number }): { Position }
+function Policy.GoalSamples(center: Position, origin: Position, radii: { number }): { Position }
 	local samples = { center }
+	local angleToOrigin = math.atan2(origin.z - center.z, origin.x - center.x)
 	for _, radius in radii do
 		for step = 0, 7 do
-			local angle = step * math.pi / 4
+			local angle = angleToOrigin + step * math.pi / 4
 			table.insert(samples, {
 				x = center.x + radius * math.cos(angle),
 				y = center.y,
@@ -150,14 +175,35 @@ function Policy.GoalSamples(center: Position, radii: { number }): { Position }
 			})
 		end
 	end
+	-- Keep approach points between the NPC and the target even outside the outer ring.
+	local distance = math.sqrt((origin.x - center.x) ^ 2 + (origin.z - center.z) ^ 2)
+	local outerRadius = radii[#radii] or 0
+	for _, fraction in { 0.5, 0.75 } do
+		if distance * fraction > outerRadius then
+			table.insert(samples, {
+				x = center.x + (origin.x - center.x) * fraction,
+				y = center.y,
+				z = center.z + (origin.z - center.z) * fraction,
+			})
+		end
+	end
 	return samples
 end
 
-function Policy.SortGoals(goals: { Position }, target: Position)
+local function horizontalSquared(a: Position, b: Position): number
+	return (a.x - b.x) ^ 2 + (a.z - b.z) ^ 2
+end
+
+function Policy.SortGoals(goals: { Position }, target: Position, origin: Position)
 	table.sort(goals, function(a, b)
-		local aDistance, bDistance = distanceSquared(a, target), distanceSquared(b, target)
+		local aDistance = math.round(horizontalSquared(a, target) * 10000)
+		local bDistance = math.round(horizontalSquared(b, target) * 10000)
 		if aDistance ~= bDistance then
 			return aDistance < bDistance
+		end
+		local aApproach, bApproach = horizontalSquared(a, origin), horizontalSquared(b, origin)
+		if aApproach ~= bApproach then
+			return aApproach < bApproach
 		elseif a.x ~= b.x then
 			return a.x < b.x
 		elseif a.z ~= b.z then
@@ -167,25 +213,45 @@ function Policy.SortGoals(goals: { Position }, target: Position)
 	end)
 end
 
-function Policy.NewSearch(waitSeconds: number)
-	local deadline: number? = nil
+function Policy.FallbackGoals(
+	center: Position,
+	origin: Position,
+	radii: { number },
+	projectStreet: (Position) -> Position?
+): { Position }
+	local goals: { Position } = {}
+	for _, sample in Policy.GoalSamples(center, origin, radii) do
+		local goal = projectStreet(sample)
+		if goal then
+			table.insert(goals, goal)
+		end
+	end
+	Policy.SortGoals(goals, center, origin)
+	return goals
+end
+
+function Policy.NewSearch(waitSeconds: number, approachSeconds: number, alternateSeconds: number)
+	local deadline = 0
+	local phase = ""
 	local search = {}
 
-	function search.Reset()
-		deadline = nil
+	function search.Reset(now: number)
+		phase, deadline = "Probe", now + approachSeconds
 	end
 
-	function search.Wait(now: number): boolean
-		if deadline then
-			return false
+	function search.Update(now: number, arrived: boolean, exhausted: boolean): string
+		if phase == "Probe" then
+			if arrived then
+				phase, deadline = "Wait", now + waitSeconds
+			elseif exhausted or now >= deadline then
+				phase, deadline = "Alternate", now + alternateSeconds
+			end
+		elseif phase == "Wait" and now >= deadline then
+			phase, deadline = "Alternate", now + alternateSeconds
+		elseif phase == "Alternate" and now >= deadline then
+			phase = "Done"
 		end
-		deadline = now + waitSeconds
-		return true
-	end
-
-	function search.Expired(now: number): boolean
-		local untilTime = deadline
-		return untilTime ~= nil and now >= untilTime
+		return phase
 	end
 
 	return search

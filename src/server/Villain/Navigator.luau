@@ -13,31 +13,27 @@ function Navigator.HorizontalDistance(a: Vector3, b: Vector3): number
 	return Vector2.new(a.X - b.X, a.Z - b.Z).Magnitude
 end
 
-function Navigator.Project(position: Vector3, depth: number, ray: RaycastParams): Vector3?
+function Navigator.Project(position: Vector3, depth: number, ray: RaycastParams): (Vector3?, Instance?)
 	local hit = Workspace:Raycast(position, Vector3.new(0, -depth, 0), ray)
-	return if hit and hit.Normal.Y > 0 then hit.Position else nil
+	if hit and hit.Normal.Y > 0 then
+		return hit.Position, hit.Instance
+	end
+	return nil, nil
 end
 
 function Navigator.Fallbacks(
-	center: Policy.Position,
-	lowerY: number,
+	center: Vector3,
+	origin: Vector3,
 	radii: { number },
 	depth: number,
 	ray: RaycastParams,
-	inBounds: (Vector3) -> boolean
+	usable: (Vector3) -> boolean
 ): { Vector3 }
-	local goals: { Policy.Position } = {}
-	local seen: { [Vector3]: boolean } = {}
-	for _, sample in Policy.GoalSamples(center, radii) do
-		for _, y in { sample.y, lowerY } do
-			local goal = Navigator.Project(Vector3.new(sample.x, y, sample.z), depth, ray)
-			if goal and not seen[goal] and inBounds(goal) then
-				seen[goal] = true
-				table.insert(goals, toPosition(goal))
-			end
-		end
-	end
-	Policy.SortGoals(goals, center)
+	local goals = Policy.FallbackGoals(toPosition(center), toPosition(origin), radii, function(sample)
+		-- Sample street level first. A ray from the carrier would hit the same roof again.
+		local goal = Navigator.Project(Vector3.new(sample.x, origin.Y, sample.z), depth, ray)
+		return if goal and usable(goal) then toPosition(goal) else nil
+	end)
 	local result = {}
 	for _, point in goals do
 		table.insert(result, Vector3.new(point.x, point.y, point.z))
@@ -63,21 +59,22 @@ function Navigator.new(
 	local destination: Vector3? = nil
 	local index, lastIssued = 1, 0
 	local followGoal: Vector3?
+	local arrivalRadius: number?
 	local navigation = {}
 
 	function navigation.Reset()
 		generation += 1
 		requestGoal, result, waypoints, destination = nil, nil, nil, nil
 		index, lastIssued = 1, 0
-		followGoal = nil
+		followGoal, arrivalRadius = nil, nil
 	end
 
-	function navigation.AtGoal(position: Vector3, goal: Vector3): boolean
+	function navigation.AtGoal(position: Vector3, goal: Vector3, radius: number?): boolean
 		return Policy.AtFloorGoal(
 			toPosition(position),
 			toPosition(goal),
 			rootHeight,
-			waypointRadius,
+			radius or waypointRadius,
 			verticalTolerance
 		)
 	end
@@ -134,14 +131,14 @@ function Navigator.new(
 		return nil
 	end
 
-	function navigation.Use(goal: Vector3, points: { PathWaypoint })
-		destination, waypoints = goal, points
+	function navigation.Use(goal: Vector3, points: { PathWaypoint }, radius: number?)
+		destination, waypoints, arrivalRadius = goal, points, radius
 		index, lastIssued = 1, 0
 	end
 
 	function navigation.Move(humanoid: Humanoid, root: Part): string
 		local goal = destination
-		if goal and navigation.AtGoal(root.Position, goal) then
+		if goal and navigation.AtGoal(root.Position, goal, arrivalRadius) then
 			return "arrived"
 		end
 		local points = waypoints
@@ -154,9 +151,13 @@ function Navigator.new(
 				index += 1
 			end
 			local point = points[index]
-			if point and index ~= lastIssued then
+			if index ~= lastIssued then
 				lastIssued = index
-				humanoid:MoveTo(point.Position)
+				if point then
+					humanoid:MoveTo(point.Position)
+				elseif goal and arrivalRadius then
+					humanoid:MoveTo(goal)
+				end
 			end
 		end
 		return "moving"

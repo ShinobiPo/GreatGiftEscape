@@ -1,3 +1,4 @@
+local CollisionBinding = require("../src/server/Services/CharacterCollisionBinding")
 local Policy = require("../src/server/Villain/Policy")
 local PlayerSessions = require("../src/server/Services/PlayerSessions")
 local GameConfig = require("../src/shared/Config/GameConfig")
@@ -148,30 +149,88 @@ assert(Policy.AtFloorGoal(villainRoot, below, 3, config.WAYPOINT_RADIUS, config.
 assert(not Policy.AtFloorGoal(villainRoot, perch, 3, config.WAYPOINT_RADIUS, config.GOAL_VERTICAL_TOLERANCE))
 assert(not Policy.AtFloorGoal(ground, below, 3, config.WAYPOINT_RADIUS, config.GOAL_VERTICAL_TOLERANCE))
 
-local samples = Policy.GoalSamples(perch, config.GOAL_SAMPLE_RADII)
-assert(#samples == 17 and samples[1] == perch)
-for index = 2, #samples do
-	local sample = samples[index]
-	local radius = if index <= 9 then 3 else 6
-	assert(math.abs((sample.x - perch.x) ^ 2 + (sample.z - perch.z) ^ 2 - radius ^ 2) < 0.001)
-	assert(sample.y == perch.y)
+-- A center and both original rings can be inside a 12-stud cabin plus rig clearance.
+local cabin = { x = -36, y = 10, z = 12 }
+for _, raidOrigin in { { x = -13, y = 3, z = 12 }, { x = -36, y = 3, z = -11 } } do
+	local goals = Policy.FallbackGoals(cabin, raidOrigin, config.GOAL_SAMPLE_RADII, function(sample)
+		if math.abs(sample.x - cabin.x) <= 7 and math.abs(sample.z - cabin.z) <= 7 then
+			return nil
+		end
+		return { x = sample.x, y = 0, z = sample.z }
+	end)
+	local closest = assert(goals[1])
+	assert(math.abs((closest.x - cabin.x) ^ 2 + (closest.z - cabin.z) ^ 2 - 81) < 0.001)
+	assert(math.abs((closest.x - raidOrigin.x) ^ 2 + (closest.z - raidOrigin.z) ^ 2 - 196) < 0.001)
+	assert(closest.y == 0)
 end
-local left = { x = 5, y = 0, z = 5 }
-local right = { x = 11, y = 0, z = 5 }
-local fallbackGoals = { right, left, below }
-Policy.SortGoals(fallbackGoals, perch)
-assert(fallbackGoals[1] == below and fallbackGoals[2] == left and fallbackGoals[3] == right)
 
-local search = Policy.NewSearch(config.UNREACHABLE_WAIT_SECONDS)
-assert(config.UNREACHABLE_WAIT_SECONDS == 5)
-assert(not search.Expired(10), "Travel to a reachable point does not spend the wait")
-assert(search.Wait(10))
-assert(not search.Wait(13), "Rechecks do not restart the wait")
-assert(not search.Expired(14.99))
-assert(search.Expired(15))
-search.Reset() -- An eligible target became reachable again.
-assert(not search.Expired(15))
-assert(search.Wait(20) and not search.Expired(24.99) and search.Expired(25))
+local search = Policy.NewSearch(
+	config.UNREACHABLE_WAIT_SECONDS,
+	config.SEARCH_APPROACH_SECONDS,
+	config.SEARCH_ALTERNATE_SECONDS
+)
+for _, startsAt in { 0, 18, 36 } do
+	search.Reset(startsAt)
+	assert(search.Update(startsAt + 1, false, false) == "Probe")
+	assert(search.Update(startsAt + 3, true, false) == "Wait")
+	assert(search.Update(startsAt + 7.99, true, false) == "Wait")
+	assert(search.Update(startsAt + 8, true, false) == "Alternate")
+	assert(search.Update(startsAt + 10, false, false) == "Done")
+end
+search.Reset(60)
+assert(search.Update(67.99, false, false) == "Probe")
+assert(search.Update(68, false, false) == "Alternate", "A stalled approach never enters Wait")
+assert(search.Update(70, false, false) == "Done")
+search.Reset(75)
+assert(search.Update(76, false, true) == "Alternate", "Exhausted probes never start an intentional wait")
+
+local low = candidate(8, -65, 1, true, 0)
+low.position.y = 6.6
+local street = { x = 0, y = 3, z = -60 }
+local function canCatchLow(active, carrier, rise, sight)
+	return Policy.CanCatchLow(
+		active,
+		street,
+		carrier,
+		config.BOUNDS,
+		1,
+		rise,
+		sight,
+		config.LOW_CATCH_HORIZONTAL_RANGE,
+		config.LOW_CATCH_MAX_RISE,
+		config.LOW_CATCH_MAX_ROOT_DELTA
+	)
+end
+assert(not Policy.CanCatch(true, street, low, config.BOUNDS, 1, config.CATCH_RANGE))
+assert(canCatchLow(true, low, 3.5, true))
+assert(not canCatchLow(true, low, 3.5, false), "A separate wall blocks the catch")
+assert(not canCatchLow(true, low, 4.01, true))
+assert(not canCatchLow(false, low, 3.5, true))
+assert(not canCatchLow(true, low, 0, true))
+low.position.y = 7.51
+assert(not canCatchLow(true, low, 3.5, true))
+low.position.y = 6.6
+low.position.z = -65.51
+assert(not canCatchLow(true, low, 3.5, true))
+low.position.z = -65
+low.cooldownUntil = 2
+assert(not canCatchLow(true, low, 3.5, true))
+local nearLobby = candidate(9, 73, 1, true, 0)
+nearLobby.position.y = 6.6
+assert(
+	not Policy.CanCatchLow(
+		true,
+		{ x = 0, y = 3, z = 71 },
+		nearLobby,
+		config.BOUNDS,
+		1,
+		3.5,
+		true,
+		5.5,
+		4,
+		4.5
+	)
+)
 
 time = 0
 local pursuit = Policy.NewInterest(now, config.LOSE_INTEREST_SECONDS, config.LOSE_INTEREST_IGNORE_SECONDS)
@@ -213,5 +272,95 @@ assert(sessions.BankCarried(player) == 0, "A bank after a full catch must see an
 assert(assert(sessions.Get(player)).coins == 5 and sessions.GetCarriedCount(secondPlayer) == 1)
 assert(sessions.BankCarried(secondPlayer) == 1)
 assert(sessions.StealCarried(secondPlayer, 1) == 0, "A catch after banking must see an empty sack")
+
+-- Run the production collision binding against deterministic player/character signals.
+local function signal()
+	local listeners = {}
+	return {
+		Connect = function(_, callback)
+			local entry = { callback = callback, connected = true }
+			table.insert(listeners, entry)
+			return {
+				Disconnect = function()
+					entry.connected = false
+				end,
+			}
+		end,
+		fire = function(_, ...)
+			for _, entry in listeners do
+				if entry.connected then
+					entry.callback(...)
+				end
+			end
+		end,
+	}
+end
+
+local function character()
+	local part = {
+		IsA = function(_, class)
+			return class == "BasePart"
+		end,
+	}
+	return {
+		part = part,
+		DescendantAdded = signal(),
+		GetDescendants = function()
+			return { part }
+		end,
+	}
+end
+
+local function fakePlayer()
+	return { Character = character(), CharacterAdded = signal(), CharacterRemoving = signal() }
+end
+
+for _, disable in { true, false } do
+	local a, b, c = fakePlayer(), fakePlayer(), fakePlayer()
+	local groups, collisions = {}, {}
+	local physics = {
+		IsCollisionGroupRegistered = function(_, name)
+			return groups[name]
+		end,
+		RegisterCollisionGroup = function(_, name)
+			groups[name] = true
+		end,
+		CollisionGroupSetCollidable = function(_, left, right, collidable)
+			collisions[left .. right] = collidable
+		end,
+	}
+	local players = {
+		PlayerAdded = signal(),
+		PlayerRemoving = signal(),
+		GetPlayers = function()
+			return { a, b }
+		end,
+	}
+	local binding = CollisionBinding.new(physics, players, disable)
+	binding.Init({})
+	binding.Start()
+	players.PlayerAdded:fire(c)
+	assert(collisions.GGEPlayersGGEPlayers == not disable)
+	assert(collisions.GGEPlayersGGEVillain == false)
+	for _, client in { a, b, c } do
+		assert(client.Character.part.CollisionGroup == "GGEPlayers")
+	end
+	local oldA = a.Character
+	a.CharacterRemoving:fire(oldA)
+	a.Character = character()
+	a.CharacterAdded:fire(a.Character)
+	assert(a.Character.part.CollisionGroup == "GGEPlayers")
+	local late, oldLate, otherLate = character().part, character().part, character().part
+	a.Character.DescendantAdded:fire(late)
+	oldA.DescendantAdded:fire(oldLate)
+	b.Character.DescendantAdded:fire(otherLate)
+	assert(late.CollisionGroup == "GGEPlayers" and otherLate.CollisionGroup == "GGEPlayers")
+	assert(oldLate.CollisionGroup == nil)
+	players.PlayerRemoving:fire(a)
+	local afterRemoval = character().part
+	a.Character.DescendantAdded:fire(afterRemoval)
+	assert(afterRemoval.CollisionGroup == nil)
+	assert(c.Character.part.CollisionGroup == "GGEPlayers")
+end
 
 print("Villain target, search, catch, steal and path-budget tests passed")

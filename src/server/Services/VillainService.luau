@@ -82,6 +82,7 @@ function VillainService.Start()
 	local home = root.CFrame
 	local pathComputes = 0
 	model:SetAttribute("PathComputes", pathComputes)
+	model:SetAttribute("SearchPhase", "")
 	local allowPath = Policy.NewPathBudget(os.clock, config.PATH_RECOMPUTE_PER_SECOND)
 	local navigation = Navigator.new(
 		function()
@@ -111,14 +112,19 @@ function VillainService.Start()
 		interest.Forget(player.UserId)
 	end)
 
-	local search = Policy.NewSearch(config.UNREACHABLE_WAIT_SECONDS)
+	local search = Policy.NewSearch(
+		config.UNREACHABLE_WAIT_SECONDS,
+		config.SEARCH_APPROACH_SECONDS,
+		config.SEARCH_ALTERNATE_SECONDS
+	)
 	local fallbackGoals: { Vector3 } = {}
 	local fallbackIndex = 1
 	local fallbackCenter: Vector3? = nil
+	local searchPhase = ""
 	local fallbackGoal: Vector3? = nil
 	local retryGoal: Vector3? = nil
 	local nextRecheck = 0
-	local lastPrimary: Vector3? = nil
+	local failedPrimary: Vector3? = nil
 	local alternatives: { [number]: boolean } = {}
 	local alternateId: number? = nil
 	local alternateGoal: Vector3? = nil
@@ -148,9 +154,11 @@ function VillainService.Start()
 		else
 			interest.Resume()
 		end
-		search.Reset()
+		search.Reset(now)
+		searchPhase = if nextState == "Searching" then "Probe" else ""
+		model:SetAttribute("SearchPhase", searchPhase)
 		fallbackGoals, fallbackIndex, fallbackCenter, fallbackGoal = {}, 1, nil, nil
-		retryGoal, nextRecheck, lastPrimary = nil, now, nil
+		retryGoal, nextRecheck, failedPrimary = nil, now, nil
 		alternatives, alternateId, alternateGoal = {}, nil, nil
 		model:SetAttribute("State", state)
 		model:SetAttribute("TargetUserId", targetId)
@@ -238,7 +246,52 @@ function VillainService.Start()
 	floorRay.RespectCanCollide = true
 	floorRay.CollisionGroup = CharacterCollision.VillainGroup
 
-	local function resolveGoal(player: Player, targetRoot: BasePart): (Vector3?, Vector3, boolean)
+	local clearance = OverlapParams.new()
+	clearance.RespectCanCollide = true
+	clearance.CollisionGroup = CharacterCollision.VillainGroup
+	clearance.MaxParts = 1
+	local rootHeight = home.Y - floor.Y
+
+	local function usableFallback(goal: Vector3): boolean
+		if
+			not inBounds(goal)
+			or math.abs(goal.Y - (root.Position.Y - rootHeight)) > config.GOAL_VERTICAL_TOLERANCE
+		then
+			return false
+		end
+		clearance.FilterDescendantsInstances = { model }
+		local size = Vector3.new(root.Size.X, config.AGENT_HEIGHT - config.SEARCH_FINAL_RADIUS, root.Size.X)
+		local center = goal + Vector3.new(0, size.Y / 2 + config.SEARCH_FINAL_RADIUS, 0)
+		return #Workspace:GetPartBoundsInBox(CFrame.new(center), size, clearance) == 0
+	end
+
+	local function canWalkToFallback(goal: Vector3): boolean
+		local start = root.Position
+		local travel = Vector3.new(goal.X - start.X, 0, goal.Z - start.Z)
+		local distance = travel.Magnitude
+		if distance > config.DIRECT_RANGE then
+			return false
+		end
+		local torsoSize = root.Size
+		if distance > 0 and Workspace:Blockcast(CFrame.new(start), torsoSize, travel, floorRay) then
+			return false
+		end
+		local steps = math.max(1, math.ceil(distance / config.SEARCH_FLOOR_SAMPLE_STEP))
+		for step = 1, steps do
+			local ground =
+				Navigator.Project(start + travel * (step / steps), config.GOAL_PROJECTION_DEPTH, floorRay)
+			if
+				not ground
+				or not inBounds(ground)
+				or math.abs(ground.Y - (start.Y - rootHeight)) > config.SEARCH_FINAL_RADIUS
+			then
+				return false
+			end
+		end
+		return true
+	end
+
+	local function resolveGoal(player: Player, targetRoot: BasePart): (Vector3?, Vector3, boolean, Instance?)
 		local character = targetRoot.Parent :: Model
 		floorRay.FilterDescendantsInstances = { model, character }
 		local targetHumanoid = character:FindFirstChildOfClass("Humanoid")
@@ -251,7 +304,8 @@ function VillainService.Start()
 			if previous and previous.root == targetRoot then previous.position else nil
 		)
 		local center = Vector3.new(origin.x, origin.y, origin.z)
-		return Navigator.Project(center, config.GOAL_PROJECTION_DEPTH, floorRay), center, grounded
+		local projected, support = Navigator.Project(center, config.GOAL_PROJECTION_DEPTH, floorRay)
+		return projected, center, grounded, support
 	end
 
 	local function resumeChase(id: number, now: number, goal: Vector3, points: { PathWaypoint })
@@ -267,7 +321,24 @@ function VillainService.Start()
 		players: { Player },
 		now: number
 	): boolean
-		if search.Expired(now) then
+		local arrived = fallbackGoal ~= nil
+			and navigation.AtGoal(root.Position, fallbackGoal, config.SEARCH_FINAL_RADIUS)
+		local exhausted = fallbackCenter ~= nil and not fallbackGoal and not fallbackGoals[fallbackIndex]
+		local phase = search.Update(now, arrived, exhausted)
+		local visiblePhase = if phase == "Probe" and fallbackGoal then "Approach" else phase
+		if searchPhase ~= visiblePhase then
+			searchPhase = visiblePhase
+			model:SetAttribute("SearchPhase", searchPhase)
+			if phase == "Alternate" then
+				stop()
+			end
+		end
+		if phase == "Done" then
+			interest.Ignore(id)
+			setState("Patrol", 0, now)
+			return false
+		end
+		if phase == "Alternate" then
 			-- Keep the old target excluded while finding a proven route to another carrier.
 			alternatives[id] = true
 			local candidate, player, targetRoot = findTarget(players, now, alternateId, alternatives)
@@ -306,33 +377,35 @@ function VillainService.Start()
 		end
 
 		local oldCenter = fallbackCenter
-		if not oldCenter or (center - oldCenter).Magnitude >= config.PATH_TARGET_MOVE then
+		if
+			phase == "Probe"
+			and (
+				not oldCenter
+				or (not fallbackGoal and (center - oldCenter).Magnitude >= config.PATH_TARGET_MOVE)
+			)
+		then
 			stop()
 			fallbackCenter = center
 			fallbackGoals = Navigator.Fallbacks(
-				toPosition(center),
-				root.Position.Y,
+				center,
+				root.Position,
 				config.GOAL_SAMPLE_RADII,
 				config.GOAL_PROJECTION_DEPTH,
 				floorRay,
-				inBounds
+				usableFallback
 			)
 			fallbackIndex, fallbackGoal, retryGoal = 1, nil, nil
 		end
 
 		local sample = fallbackGoals[fallbackIndex]
-		local previousPrimary = lastPrimary
-		local primaryChanged = goal
-			and (not previousPrimary or (goal - previousPrimary).Magnitude >= config.GOAL_VERTICAL_TOLERANCE)
 		if
 			not retryGoal
 			and grounded
 			and goal
 			and now >= nextRecheck
 			and not navigation.AtGoal(root.Position, goal)
-			and (fallbackGoal ~= nil or sample == nil or primaryChanged)
+			and (phase == "Wait" or fallbackGoal ~= nil)
 		then
-			lastPrimary = goal
 			retryGoal = goal
 		end
 		local retry = retryGoal
@@ -340,8 +413,13 @@ function VillainService.Start()
 			local points = navigation.Probe(root.Position, retry)
 			if points then
 				retryGoal, nextRecheck = nil, now + config.SEARCH_RECHECK_SECONDS
+				local previous = failedPrimary
+				local reachableFloor = math.abs(retry.Y - (root.Position.Y - rootHeight))
+					<= config.GOAL_VERTICAL_TOLERANCE
+				local targetMoved = previous and (retry - previous).Magnitude >= config.PATH_TARGET_MOVE
 				if
 					#points > 0
+					and (reachableFloor or targetMoved)
 					and grounded
 					and goal
 					and (goal - retry).Magnitude < config.GOAL_VERTICAL_TOLERANCE
@@ -351,28 +429,26 @@ function VillainService.Start()
 					return true
 				end
 			end
-		elseif not fallbackGoal and sample then
-			-- A fallback under the NPC is already reachable, even if the solver rejects a zero-length path.
-			local points = if navigation.AtGoal(root.Position, sample)
-				then {} :: { PathWaypoint }
-				else navigation.Probe(root.Position, sample)
-			if points then
-				if #points > 0 or navigation.AtGoal(root.Position, sample) then
-					fallbackGoal = sample
-					navigation.Use(sample, points)
-				else
-					fallbackIndex += 1
+		elseif phase == "Probe" and not fallbackGoal and sample then
+			if canWalkToFallback(sample) then
+				fallbackGoal = sample
+				navigation.Use(sample, {}, config.SEARCH_FINAL_RADIUS)
+			else
+				local points = navigation.Probe(root.Position, sample)
+				if points then
+					if #points > 0 then
+						fallbackGoal = sample
+						navigation.Use(sample, points, config.SEARCH_FINAL_RADIUS)
+					else
+						fallbackIndex += 1
+					end
 				end
 			end
 		end
 
-		if fallbackGoal then
-			if navigation.Move(humanoid, root) ~= "arrived" then
-				return false
-			end
-			search.Wait(now)
-		elseif not fallbackGoals[fallbackIndex] then
-			search.Wait(now)
+		if fallbackGoal and phase == "Probe" then
+			navigation.Move(humanoid, root)
+			return false
 		end
 		return true
 	end
@@ -391,6 +467,7 @@ function VillainService.Start()
 				CharacterCollision.VillainGroup
 			)
 			model:SetAttribute("PathComputes", pathComputes)
+			model:SetAttribute("SearchPhase", "")
 			setState("Idle", 0, now)
 			returnHome()
 		end
@@ -438,23 +515,45 @@ function VillainService.Start()
 				setState("Chase", candidate.userId, now)
 			end
 			goal = targetRoot.Position
-			local hasSight = false
-			if (goal - root.Position).Magnitude <= math.max(config.DIRECT_RANGE, config.CATCH_RANGE) then
+			local projected, center, grounded, support = resolveGoal(player, targetRoot)
+			local obstruction: RaycastResult? = nil
+			local sightRange = (goal - root.Position).Magnitude <= config.DIRECT_RANGE
+			if sightRange then
 				ray.FilterDescendantsInstances = { model, targetRoot.Parent :: Instance }
-				hasSight = Workspace:Raycast(root.Position, goal - root.Position, ray) == nil
+				obstruction = Workspace:Raycast(root.Position, goal - root.Position, ray)
 			end
-
-			if
-				hasSight
-				and Policy.CanCatch(
-					round.IsRoundActive(),
-					toPosition(root.Position),
+			local hasSight = sightRange and obstruction == nil
+			local npcPosition = toPosition(root.Position)
+			local active = round.IsRoundActive()
+			local canCatch = hasSight
+				and Policy.CanCatch(active, npcPosition, candidate, config.BOUNDS, now, config.CATCH_RANGE)
+			if not canCatch and sightRange and grounded and projected and support then
+				local rise = projected.Y - (root.Position.Y - rootHeight)
+				canCatch = Policy.CanCatchLow(
+					active,
+					npcPosition,
 					candidate,
 					config.BOUNDS,
 					now,
-					config.CATCH_RANGE
+					rise,
+					not obstruction or obstruction.Instance == support,
+					config.LOW_CATCH_HORIZONTAL_RANGE,
+					config.LOW_CATCH_MAX_RISE,
+					config.LOW_CATCH_MAX_ROOT_DELTA
 				)
-			then
+				if canCatch and obstruction then
+					local lift = Vector3.new(0, goal.Y - root.Position.Y, 0)
+					local raised = root.Position + lift
+					canCatch = support:IsA("BasePart")
+						and Workspace:Raycast(root.Position, lift, ray) == nil
+						and Workspace:Raycast(raised, goal - raised, ray) == nil
+					if canCatch then
+						ray.FilterDescendantsInstances = { model, targetRoot.Parent :: Instance, support }
+						canCatch = Workspace:Raycast(root.Position, goal - root.Position, ray) == nil
+					end
+				end
+			end
+			if canCatch then
 				-- Like banking, stealing consumes server-owned records without a yield.
 				local stolen, remaining, capacity = data.StealCarried(player, config.STEAL_FRACTION)
 				if stolen > 0 then
@@ -475,11 +574,10 @@ function VillainService.Start()
 					return
 				end
 			end
-			local projected, center, grounded = resolveGoal(player, targetRoot)
 			directChase = hasSight
 				and grounded
 				and projected ~= nil
-				and math.abs(projected.Y - (root.Position.Y - (home.Y - floor.Y))) <= config.GOAL_VERTICAL_TOLERANCE
+				and math.abs(projected.Y - (root.Position.Y - rootHeight)) <= config.GOAL_VERTICAL_TOLERANCE
 				and (goal - root.Position).Magnitude <= config.DIRECT_RANGE
 			if directChase then
 				setState("Chase", candidate.userId, now)
@@ -496,6 +594,7 @@ function VillainService.Start()
 				local result = if projected then navigation.Follow(humanoid, root, projected) else "failed"
 				if result == "failed" or result == "arrived" then
 					setState("Searching", candidate.userId, now)
+					failedPrimary = projected
 					return
 				end
 			end
