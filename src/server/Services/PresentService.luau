@@ -54,7 +54,9 @@ function PresentService.Start()
 	}
 	local random = Random.new()
 	local active: { [BasePart]: Part } = {}
-	local pending = RespawnTickets.new()
+	local pending = RespawnTickets.new(os.clock, function()
+		return random:NextNumber()
+	end)
 	local activeCount = 0
 	local attempts: { [Player]: { number } } = {}
 	local rejectionTimes: { [Player]: { [string]: number } } = {}
@@ -100,12 +102,26 @@ function PresentService.Start()
 		return true
 	end
 
-	local function spawnPresent(marker: BasePart)
-		if active[marker] or activeCount >= config.MAX_ACTIVE or marker.Parent ~= markerFolder then
-			return
-		end
-		pending.Cancel(marker)
+	local function isAvailable(marker: BasePart): boolean
+		return not active[marker] and marker.Parent == markerFolder
+	end
 
+	local function nextIndex(count: number): number
+		return random:NextInteger(1, count)
+	end
+
+	local function chooseMarker(previous: BasePart?): BasePart?
+		return RespawnTickets.ChooseMarker(
+			markers,
+			isAvailable,
+			activeCount,
+			config.MAX_ACTIVE,
+			nextIndex,
+			previous
+		)
+	end
+
+	local function spawnPresent(marker: BasePart)
 		local typeId = PresentTypes.Pick(catalogue, random:NextNumber())
 		local definition = catalogue[typeId]
 		local present = Instance.new("Part")
@@ -177,7 +193,7 @@ function PresentService.Start()
 			end
 			active[marker] = nil
 			activeCount -= 1
-			local ticket = pending.Schedule(marker, os.clock() + config.RESPAWN_SECONDS)
+			local ticket = pending.Schedule(config.RESPAWN_SECONDS, config.RESPAWN_JITTER_SECONDS)
 			present:Destroy()
 			folder:SetAttribute("ActiveCount", activeCount)
 
@@ -195,8 +211,11 @@ function PresentService.Start()
 			)
 
 			task.delay(math.max(0, ticket.deadline - os.clock()), function()
-				if pending.Take(marker, ticket) and round.IsRoundActive() then
-					spawnPresent(marker)
+				if pending.Take(ticket) and round.IsRoundActive() then
+					local destination = chooseMarker(marker)
+					if destination then
+						spawnPresent(destination)
+					end
 				end
 			end)
 		end)
@@ -220,7 +239,11 @@ function PresentService.Start()
 	end
 
 	local function fillEmptyMarkers()
-		for _, marker in markers do
+		while true do
+			local marker = chooseMarker(nil)
+			if not marker then
+				return
+			end
 			spawnPresent(marker)
 		end
 	end

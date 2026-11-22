@@ -23,8 +23,9 @@ GameConfig.Round = {
 GameConfig.Hud = { NOTICE_SECONDS = 3 }
 
 GameConfig.Presents = {
-	MAX_ACTIVE = 40, -- presents in the world at once
-	RESPAWN_SECONDS = 6,
+	MAX_ACTIVE = 24, -- presents in the world at once
+	RESPAWN_SECONDS = 25,
+	RESPAWN_JITTER_SECONDS = 5,
 	PICKUP_RANGE = 10, -- studs, checked on the server
 	PICKUP_TOLERANCE = 2,
 	PICKUP_ATTEMPTS_PER_SECOND = 4,
