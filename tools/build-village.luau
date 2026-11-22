@@ -201,36 +201,39 @@ end
 
 local sleigh = Instance.new("Model")
 identify(sleigh, "Sleigh")
-local sleighBody = part(sleigh, "Body", Vector3.new(16, 3, 6), Vector3.new(0, 2, -65), red)
+-- Studio measured the villain's front approach near Z -61. The deck ends at
+-- Z -66, leaving 0.5 studs of margin within the 5.5-stud low-platform catch range.
+local maxDeckDepth = 4
+local sleighBody = part(sleigh, "Body", Vector3.new(16, 3, 4), Vector3.new(0, 2, -64), red)
 sleigh.PrimaryPart = sleighBody
 
--- Fill the wall-facing pocket up to the body deck without changing the bank approach.
+-- Extend the north wall across the former pocket so its floor cannot be occupied.
 local wallFace = northWall.Position.Z + northWall.Size.Z / 2
 local bodyRear = sleighBody.Position.Z - sleighBody.Size.Z / 2
-local bodyTop = sleighBody.Position.Y + sleighBody.Size.Y / 2
+local bodyFront = sleighBody.Position.Z + sleighBody.Size.Z / 2
 assert(bodyRear > wallFace, "[GGE:VillageBuilder] Sleigh body must sit inside the north wall.")
 local infill = part(
 	sleigh,
 	"RearInfill",
-	Vector3.new(sleighBody.Size.X, bodyTop, bodyRear - wallFace),
-	Vector3.new(sleighBody.Position.X, bodyTop / 2, (wallFace + bodyRear) / 2),
-	red
+	Vector3.new(sleighBody.Size.X, northWall.Size.Y, bodyRear - wallFace),
+	Vector3.new(sleighBody.Position.X, northWall.Position.Y, (wallFace + bodyRear) / 2),
+	ice
 )
 assert(
 	infill.CanCollide
 		and infill.Position.Z - infill.Size.Z / 2 == wallFace
 		and infill.Position.Z + infill.Size.Z / 2 == bodyRear
 		and infill.Position.Y - infill.Size.Y / 2 == 0
-		and infill.Position.Y + infill.Size.Y / 2 == bodyTop
+		and infill.Position.Y + infill.Size.Y / 2 == northWall.Position.Y + northWall.Size.Y / 2
 		and infill.Position.X == sleighBody.Position.X
 		and infill.Size.X == sleighBody.Size.X,
 	"[GGE:VillageBuilder] Sleigh rear infill must seal the north-wall pocket."
 )
-local backrest = part(sleigh, "Backrest", Vector3.new(16, 3, 1), Vector3.new(0, 5, -67.5), red)
+local backrest = part(sleigh, "Backrest", Vector3.new(16, 3, 1), Vector3.new(0, 5, bodyRear + 0.5), red)
 backrest.CanCollide = false
 for _, x in { -6, 6 } do
 	local name = if x < 0 then "LeftRunner" else "RightRunner"
-	part(sleigh, name, Vector3.new(1.5, 0.5, 8), Vector3.new(x, 0.25, -65), gold)
+	part(sleigh, name, Vector3.new(1.5, 0.5, 5), Vector3.new(x, 0.25, -63.5), gold)
 end
 local bankZone = part(sleigh, "BankZone", Vector3.new(14, 0.2, 6), Vector3.new(0, 0.1, -57), gold)
 bankZone.Material = Enum.Material.Neon
@@ -247,6 +250,14 @@ for _, root in { village, sleigh } do
 	for _, descendant in root:GetDescendants() do
 		if descendant:IsA("BasePart") and descendant.CanCollide then
 			local top = descendant.Position.Y + descendant.Size.Y / 2
+			if root == sleigh and top <= maxLowSurface then
+				local rear = descendant.Position.Z - descendant.Size.Z / 2
+				assert(
+					bodyFront - rear <= maxDeckDepth,
+					"[GGE:VillageBuilder] Standable sleigh surface extends beyond the catchable deck: "
+						.. descendant.Name
+				)
+			end
 			assert(
 				top <= maxLowSurface or top > maxReachableTop,
 				"[GGE:VillageBuilder] Intermediate-height foothold on " .. descendant:GetFullName()
