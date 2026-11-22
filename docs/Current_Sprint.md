@@ -37,8 +37,11 @@ source: session state + local checks
   Claude: radius 55, 7 s disengage + 4 s ignore, speed 12/14 switching, per-player cooldown, phone toast all
   PASS ([[Test_Results]] § M1-6b). MERGED (owner-approved) as `d5163e1`, 2026-11-22 01:26 UTC; issue #19 closed. Remaining balance issue: patrol
   route passes 2–8 studs from the BankZone (villain guards the bank).
-- **M1-6c Patrol clearance:** PLANNED. Issue #26 filed for Codex (owner-approved): keep the patrol ≥ 15 studs
-  from the BankZone (patrol data only); not started.
+- **M1-6c Patrol clearance:** issue #26; PR #29 (Codex, head `050ca97`) IMPLEMENTED and TESTED solo in Studio by
+  Claude: patrol min 16.2 studs from the BankZone, 0 catches near the sleigh in the bot run (was 5/5), legit
+  chases near the sleigh still work ([[Test_Results]] § M1-6c). MERGED (owner-approved) as `545b22a`, 2026-11-22 02:01 UTC; issue #26 closed.
+- **M1-8 Exploit pass + regression:** PLANNED. Issue #30 filed (owner-approved): exploit matrix, outstanding
+  multiplayer Results tests, full gameplay, mobile, Output; Codex fixes confirmed failures only.
 - **M1-7 Round reset + results:** issue #20; PR #27 (Codex, head `32e2b2e`) IMPLEMENTED and TESTED solo in Studio
   by Claude: reset, coins kept, respawns cancelled, 40 fresh presents, boundary rejection, results panel,
   phone layout PASS ([[Test_Results]] § M1-7). Multiplayer ranking/tie/leaver/late-join NOT VERIFIED in Studio
@@ -103,12 +106,12 @@ In-progress operations: none (sessions stopped; capture script and scale attribu
 Unresolved work: Studio instance's own file is places/Place1.rbxl; owner can File → Save As
                  places/GGE_Dev.rbxl so future saves go there directly. Old .rbxl files kept on request.
 
-Studio: places/GGE_Dev.rbxl (authoritative, = Place1.rbxl, SHA-256 2e7c9be3…; PlaceId 0,
-        GGE_DevPlace = true, village @ 257f00a) · 20 scripts = main @ 7bcd4fc (synced from 32e2b2e) ·
+Studio: places/GGE_Dev.rbxl (authoritative, = Place1.rbxl, SHA-256 ad1790a4…; PlaceId 0,
+        GGE_DevPlace = true, village @ 257f00a) · 20 scripts = main @ 545b22a (synced from 050ca97) ·
         6 remotes created at runtime · cloud save none ·
         published no · ASCENSION untouched
 Data: none (no DataStore in a local file; no production data accessed) · test items present no
-Git: main = origin/main = 7bcd4fc (merge of PR #27) · M1-7 evidence uncommitted on local branch claude/m1-7-test-results ·
+Git: main = origin/main = 545b22a (merge of PR #29) · M1-6c evidence uncommitted on local branch claude/m1-6c-test-results ·
      open: Codex docs drafts #18 and #24 (roadmap proposals, docs/Milestones.md only)
 Snapshot: places/backups/GGE_Dev_2026-11-21_pre-PR2.rbxl (empty baseplate),
           places/backups/GGE_Dev_2026-11-21_PR2-5bd7d5d.rbxl (first village build),
@@ -118,11 +121,12 @@ Snapshot: places/backups/GGE_Dev_2026-11-21_pre-PR2.rbxl (empty baseplate),
           places/backups/GGE_Dev_2026-11-21_pre-PR13.rbxl (M1-4 scripts = main @ c52dc39),
           places/backups/GGE_Dev_2026-11-21_pre-PR16.rbxl (M1-5 scripts = main @ 0dcd2fb),
           places/backups/GGE_Dev_2026-11-22_pre-PR22.rbxl (M1-6 scripts = main @ 73d02da),
-          places/backups/GGE_Dev_2026-11-22_pre-PR27.rbxl (M1-6b scripts = main @ d5163e1)
+          places/backups/GGE_Dev_2026-11-22_pre-PR27.rbxl (M1-6b scripts = main @ d5163e1),
+          places/backups/GGE_Dev_2026-11-22_pre-PR29.rbxl (M1-7 scripts = main @ 7bcd4fc)
 
-Evidence: [[Test_Results]] § M1-1 … § M1-7 PR #27 @ 32e2b2e
+Evidence: [[Test_Results]] § M1-1 … § M1-6c PR #29 @ 050ca97
 Load next: CLAUDE.md, AGENTS.md, this note, Milestones, Game_Design, Test_Results § M1-7
-Open items: M1-7 docs PR; M1-7 multiplayer results unverified in Studio; #26 patrol PR; #17/#23 roadmap proposals (owner)
+Open items: M1-6c docs PR; M1-8 (#30) incl. multiplayer Results tests; #17/#23 roadmap proposals (owner)
 NOT VERIFIED: literal Command Bar paste; jump over 4-stud rails; >4 players; real network latency;
               physical mobile device
 ```

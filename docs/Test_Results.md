@@ -423,3 +423,27 @@ summary). UX gaps (suggestions, not blockers): a player who banked 0 while other
 `places/GGE_Dev.rbxl` with PR #27's unmerged scripts.
 
 **Outcome:** Solo PASS; multiplayer results NOT VERIFIED in Studio. Merged (owner-approved, gap accepted) as `7bcd4fc`, 2026-11-22 01:43 UTC; issue #20 closed. Recommended: verify 2-player ranking, tie, leaver and late join during the next multiplayer session.
+
+## M1-6c — Patrol clearance from the BankZone, PR #29 @ 050ca97 (CLAUDE-RUN, 2026-11-22)
+
+Scope: PR #29 (`codex/26-patrol-bank-clearance`, issue #26, `Closes #26`): north patrol waypoints moved
+from z = −52 to z = −38, `PATROL_BANK_CLEARANCE = 15`, pure `Policy.SegmentBoxDistance` (unit-tested) and a
+startup warn. CI green (all suites incl. villain tests). Backup
+`places/backups/GGE_Dev_2026-11-22_pre-PR29.rbxl`; 3 scripts patched, 20/20 byte-exact. Scale ×0.5, solo.
+
+| # | Test | Method | Result |
+|---|---|---|---|
+| 1 | Segment clearance (data) | Offline calc vs BankZone box | PASS: min **16.0** studs (was 2.0) |
+| 2 | Startup clearance check | Output | PASS: no clearance warning |
+| 3 | Patrol in Studio, no carriers, 50 s (> 2 loops) | Server sampling | PASS: min distance to BankZone **16.2** studs; 5/5 waypoints; max stall 0.22 s; 0 samples inside cabins; path computes ≤ 1/s |
+| 4 | Reachability: § M1-6b walking bot, 55 s | Client bot + Output | IMPROVED: 2 trips banked (4 + 3 = 7 gifts, 35 coins) vs 1 trip before; 3 catches, **0 within 15 studs of the sleigh** (was 5/5) |
+| 5 | Legitimate chase near the sleigh | Villain sampling | PASS: 27 `Chase` samples within 15 studs of the BankZone — chasing there still works |
+| 6 | 3 scripted approaches (W / E / S) carrying 1 gift | Client bot | INCONCLUSIVE: the straight-line bot hit Cabin (−36,−36); the other two were chases triggered by picking up near the villain (by design, radius 55), and the run overran the round end. No catch occurred at the sleigh |
+| 7 | Regressions | Output | PASS: banking, lose interest, catches, round reset (`cleared 1 … despawned 39`), results (`#1 … 7 gifts (35 coins)`) |
+| 8 | Output | Server + client | PASS: 0 errors/warnings from game code |
+
+**Assessment:** the bank is no longer guarded by the patrol. Remaining losses come from chases triggered by
+picking up gifts near the villain (intended). **Not verified:** a human approach test (owner playtest),
+multiplayer, phone (no UI change in this PR). Saved `places/GGE_Dev.rbxl` with PR #29's unmerged scripts.
+
+**Outcome:** PASS (approach test inconclusive; owner playtest to confirm). Merged (owner-approved) as `545b22a`, 2026-11-22 02:01 UTC; issue #26 closed.
