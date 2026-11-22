@@ -82,7 +82,9 @@ local village = Instance.new("Folder")
 identify(village, "Village")
 
 local halfWidth, halfDepth = 88, 72
-local wallHeight, gateWidth = 10, 20
+-- A player can jump 7.2 studs from the 4-stud villain torso.
+local minimumPerchHeight = 14
+local wallHeight, gateWidth = minimumPerchHeight, 20
 part(village, "Snowfield", Vector3.new(2 * halfWidth, 2, 2 * halfDepth), Vector3.new(0, -1, 0), snow)
 part(
 	village,
@@ -146,8 +148,20 @@ for _, x in { -36, 36 } do
 	for _, z in { -36, 12, 36 } do
 		local name = string.format("Cabin_%d_%d", x, z)
 		local color = if x < 0 then red else green
-		part(village, name, Vector3.new(12, 9, 12), Vector3.new(x, 4.5, z), color)
-		part(village, name .. "_SnowCap", Vector3.new(13, 1, 13), Vector3.new(x, 9.5, z), snow)
+		part(
+			village,
+			name,
+			Vector3.new(12, minimumPerchHeight, 12),
+			Vector3.new(x, minimumPerchHeight / 2, z),
+			color
+		)
+		part(
+			village,
+			name .. "_SnowCap",
+			Vector3.new(13, 1, 13),
+			Vector3.new(x, minimumPerchHeight + 0.5, z),
+			snow
+		)
 	end
 end
 
@@ -173,7 +187,8 @@ end
 local sleigh = Instance.new("Model")
 identify(sleigh, "Sleigh")
 sleigh.PrimaryPart = part(sleigh, "Body", Vector3.new(16, 3, 6), Vector3.new(0, 2, -65), red)
-part(sleigh, "Backrest", Vector3.new(16, 3, 1), Vector3.new(0, 5, -67.5), red)
+local backrest = part(sleigh, "Backrest", Vector3.new(16, 3, 1), Vector3.new(0, 5, -67.5), red)
+backrest.CanCollide = false
 for _, x in { -6, 6 } do
 	local name = if x < 0 then "LeftRunner" else "RightRunner"
 	part(sleigh, name, Vector3.new(1.5, 0.5, 8), Vector3.new(x, 0.25, -65), gold)
@@ -181,6 +196,20 @@ end
 local bankZone = part(sleigh, "BankZone", Vector3.new(14, 0.2, 6), Vector3.new(0, 0.1, -57), gold)
 bankZone.Material = Enum.Material.Neon
 bankZone.CanCollide = false
+
+-- Validate the detached, axis-aligned geometry before replacing the current map.
+-- Any collidable top above the maximum step could bridge a jump to a perch.
+for _, root in { village, sleigh } do
+	for _, descendant in root:GetDescendants() do
+		if descendant:IsA("BasePart") and descendant.CanCollide then
+			local top = descendant.Position.Y + descendant.Size.Y / 2
+			assert(
+				top <= 4 or top >= minimumPerchHeight,
+				"[GGE:VillageBuilder] Intermediate-height foothold on " .. descendant:GetFullName()
+			)
+		end
+	end
+end
 
 local villainSpawn = part(nil, "VillainSpawn", Vector3.one, Vector3.new(0, 0.5, 24), snow)
 makeMarker(villainSpawn)
