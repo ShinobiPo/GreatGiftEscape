@@ -302,3 +302,53 @@ Studio scale ×0.5. Test data: none.
 `places/GGE_Dev.rbxl` (SHA-256 `1a61bba38a9ed573…`), containing PR #13's unmerged scripts.
 
 **Outcome:** PASS. Merged (owner-approved) as `0dcd2fb`, 2026-11-21 16:56 UTC; issue #11 closed. Next: M1-6 issue #14.
+
+## M1-6 — Gift Snatcher AI, PR #16 @ 44a888c (CLAUDE-RUN, 2026-11-21)
+
+Scope: PR #16 (`codex/14-villain`, issue #14, head `44a888c`, `Closes #14`): `Villain/Policy` (nearest
+eligible carrier, catch rule, path budget), `Villain/Navigator` (throttled pathfinding, out-of-bounds paths
+rejected), `Villain/Rig` (native-part R6 rig, server network owner, hidden ForceField, auto-heal),
+`VillainService` state machine (Idle/Patrol/Chase/Recover), `PlayerSessions.StealCarried`, HUD `Notice`
+toast. Preconditions: CI on `44a888c` green (5 unit-test suites incl. `Villain target, catch, steal and
+path-budget tests passed`). Backup `places/backups/GGE_Dev_2026-11-21_pre-PR16.rbxl`. 17 scripts
+byte-exact (17/17, no extras). Studio scale ×0.5. Studio was reopened mid-test (usage pause); the place
+file was unchanged.
+
+| # | Test | Method | Result |
+|---|---|---|---|
+| 1 | Rig: native parts only, server-owned, speed 14, invulnerable | Server | PASS: 8 Parts + Humanoid/Motor6D/Weld/ForceField, 0 asset refs; 0 non-server-owned parts; WalkSpeed 14; `TakeDamage(1000)` → health 100 |
+| 2 | Client teleport exploit | Client `PivotTo` vs server | PASS: server position unaffected; patrol continued |
+| 3 | Idle/round integration | Output | PASS: `Idle` in Intermission/Results, `Patrol` at Round start, `Chase -> Idle` at round end |
+| 4 | Patrol (no carriers, 20 s) | Server sampling | PASS: 5/5 waypoints, max stall 0.21 s, 0 samples in cabins or outside the village, 0.25 path computes/s |
+| 5 | Chase + catch, coins preserved | UI + Output | PASS: target on pickup (0.00 s, 41 studs), caught 2.57 s later; carry 0, coins kept at 5; toast "The Wrapscallion snatched 1 gift!" under the HUD |
+| 6 | 3 s per-player cooldown (solo) | UI + Output | PASS: re-picked +0.42 s after catch; next catch +6.02 s after the first; none inside 3 s |
+| 7 | Lobby safe zone | UI + attributes | PASS: `Chase/me` → `Patrol/0` within 4 s of entering the lobby; villain max z 31.2 (gate z 72); gift kept |
+| 8 | Escape on open ground | UI | PASS: gap 14.0 → 19.8 studs in 4 s running away (~2 studs/s); a wall turn cost ~4.5 studs; survived 7 s |
+| 9 | Pathfinding around cabin (36,12) | Server sampling | PASS: caught from 79 studs in 5.70 s, never inside the cabin, max stall 0.07 s |
+| 10 | Path budget ≤ 4/s | Attribute `PathComputes` | PASS: chasing a fleeing player [2,3,2,1,0,0,0]/s (peak 3); patrol peak 1/s |
+| 11 | Bank vs catch race (villain 6.9 studs away, RequestBank every frame) | Remote + Output | PASS: `bank +5 (total 10)`, `reject empty`, villain `Chase -> Patrol` with no steal — single consumption |
+| 12 | Steal fraction 1.0 | Output | PASS: `stole 2 (carried 0)` for a 2-gift sack |
+| 13 | 2-player nearest targeting | Server placement + attributes | PASS: nearer carrier targeted; switched to the other within 0.03 s when nearer |
+| 14 | Non-carrier ignored + independent cooldowns | Server + Output | PASS: empty Player2 beside the villain ignored; Player1 caught 1.65 s after Player2's catch (inside Player2's 3 s cooldown) |
+| 15 | Catch one, other unaffected | Output | PASS: after catching -1 the villain immediately chased -2, who still carried 1 |
+| 16 | Phone toast (Device Simulator 750×401, touch, 2-player client) | UI + layout | PASS: toast (183,95)–(567,129) under the panel, text fits, no overlap with JumpButton/thumbstick/HUD rows; auto-hid after 3.00 s |
+| 17 | Regressions | UI/Remote/Output | PASS: round phases at ×0.5, real-input pickups and HUD, banking (+5, `reject empty`), village 77 objects, presents on the snow |
+| 18 | Output | Server + clients | PASS: 0 errors/warnings from game code; no CoreGui noise this session |
+
+**Findings**
+- **Process (needs owner decision):** the PR changes `docs/Game_Design.md` and the `GameConfig` comment
+  from "working name, owner to approve" to "original character"; the villain name has not been approved.
+- **Gameplay tuning (recommended follow-up, config only):** `CHASE_RADIUS = 240` covers the whole map, so a
+  carrier is targeted instantly from anywhere. Solo: 8 catches in ~3½ half-length rounds; standing still
+  ≥ 3–6 s means a catch; escape margin ≈ 2 studs/s on straights and lost at wall turns. Multi-gift runs
+  are nearly impossible solo, flattening the risk/reward of carrying more. Suggest `CHASE_RADIUS` ≈ 50–60,
+  a lose-interest timeout (~6–8 s without closing in), and optionally `WALK_SPEED` 13 or scaling by
+  player count.
+
+**NOT VERIFIED:** physical mobile device; > 2 players; real network latency; full-length (×1.0) rounds
+with the villain.
+
+**Reproduction notes:** screenshots `places/screenshots/PR16_*`. Saved `places/Place1.rbxl` →
+`places/GGE_Dev.rbxl` (SHA-256 `2bc12f42aa35c375…`), containing PR #16's unmerged scripts.
+
+**Outcome:** PASS. Merged (owner-approved) as `73d02da`, 2026-11-22 00:55 UTC; issue #14 closed. Owner decisions 2026-11-22: "The Wrapscallion" approved as the official working villain name (resolves the process finding); difficulty balancing tracked in issue #19 (radius 55, lose interest 7 s, speed 12 solo / 14 multiplayer, cooldown 3 s).
