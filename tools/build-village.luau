@@ -85,7 +85,6 @@ local halfWidth, halfDepth = 88, 72
 local gateWidth = 20
 local wallHeight, wallOverhang = 18, 2
 local cabinEaveHeight = 17
-local railSetback = 2
 
 local function addWall(name: string, width: number, depth: number, x: number, z: number): Part
 	local wall =
@@ -111,35 +110,36 @@ end
 
 part(village, "Snowfield", Vector3.new(2 * halfWidth, 2, 2 * halfDepth), Vector3.new(0, -1, 0), snow)
 local northWall = addWall("NorthWall", 2 * halfWidth, 2, 0, -halfDepth + 1)
-local southWalls: { [string]: Part } = {}
 for _, side in { -1, 1 } do
 	local label = if side == -1 then "West" else "East"
 	addWall(label .. "Wall", 2, 2 * halfDepth, side * (halfWidth - 1), 0)
 
 	local southWidth = halfWidth - gateWidth / 2
-	southWalls[label] =
-		addWall("South" .. label .. "Wall", southWidth, 2, side * (halfWidth - southWidth / 2), halfDepth - 1)
+	addWall("South" .. label .. "Wall", southWidth, 2, side * (halfWidth - southWidth / 2), halfDepth - 1)
 end
 
-part(village, "LobbyWalkway", Vector3.new(gateWidth, 2, 24), Vector3.new(0, -1, 84), ice)
+local walkway = part(village, "LobbyWalkway", Vector3.new(gateWidth, 2, 24), Vector3.new(0, -1, 84), ice)
 part(village, "LobbyPlatform", Vector3.new(36, 2, 24), Vector3.new(0, -1, 108), snow)
 
 -- The floor is continuous from the spawn to the gate. Rails protect its exposed edges.
 for _, side in { -1, 1 } do
 	local label = if side == -1 then "West" else "East"
-	-- Set the gate end back while keeping the rail joined to the lobby shoulder.
+	local railWidth = 1
+	local walkwayEdge = walkway.Position.X + side * walkway.Size.X / 2
 	local walkwayRail = part(
 		village,
 		"LobbyWalkway" .. label .. "Rail",
-		Vector3.new(1, 4, 24 - railSetback),
-		Vector3.new(side * 9.5, 2, 84 + railSetback / 2),
+		Vector3.new(railWidth, 4, walkway.Size.Z),
+		Vector3.new(walkwayEdge - side * railWidth / 2, 2, walkway.Position.Z),
 		ice
 	)
-	local southWall = southWalls[label]
 	assert(
-		walkwayRail.Position.Z - walkwayRail.Size.Z / 2
-			>= southWall.Position.Z + southWall.Size.Z / 2 + railSetback,
-		"[GGE:VillageBuilder] Walkway rail is too close to " .. southWall.Name
+		walkwayRail.CanCollide
+			and walkwayRail.Size.Z == walkway.Size.Z
+			and walkwayRail.Position.Z == walkway.Position.Z
+			and walkwayRail.Position.X + side * walkwayRail.Size.X / 2 == walkwayEdge
+			and walkwayRail.Position.Y - walkwayRail.Size.Y / 2 == walkway.Position.Y + walkway.Size.Y / 2,
+		"[GGE:VillageBuilder] Walkway rail must cover the full " .. label .. " edge."
 	)
 	part(
 		village,
