@@ -54,6 +54,11 @@ source: session state + local checks
   gift scarcity). **Sprint 1 approved (owner, 2026-11-22).**
   - A0 reproduction done: perches via the villain's torso → cabin roof, and sleigh backrest → north wall (solo).
   - Codex issues: #36 (A1), #37 (A3), #38 (A2).
+  - **A2 (#38):** PR #42 — `9a75ba6` and `fcdd6c7` NEEDS CHANGES, `7d518de` PASS ([[Test_Results]] § Sprint 1 A2).
+    MERGED (owner-approved) as `d14904c`, 2026-11-22. #38 open until it is retested together with A1.
+  - **A1 (#36):** PR #40 @ `b891e69` NEEDS CHANGES (not posted): 14-stud walls are still climbable from 4-stud
+    steps, including the lobby walkway rail (solo); a 2-stud sleigh/north-wall gap the villain can't path into.
+  - **A3 (#37):** PR #41 open, not reviewed yet.
   - Issue #30 stays open (Controller Emulator checks outstanding).
 - **M1-7 Round reset + results:** issue #20; PR #27 (Codex, head `32e2b2e`) IMPLEMENTED and TESTED solo in Studio
   by Claude: reset, coins kept, respawns cancelled, 40 fresh presents, boundary rejection, results panel,
@@ -113,9 +118,12 @@ Phase done: PR #2 tested twice in the local GGE dev place: 5bd7d5d (superseded),
             (server-side speed sanity check, reject reason `speed`).
             PR #34 movement guard: b8a9e02 NEEDS CHANGES (lag-stall lockout); 794ccab PASS in Studio;
             merged as 9b3556b (owner-approved).
-Exact next action: owner runs Controller Emulator checks (SIM-CONTROLLER); owner playtest closes M1;
-                   then the five-player private beta checklist.
-Approval needed: commit M1-8b evidence (local branch claude/m1-8b-pr34-test-results) + docs PR. Figma is the future UI design tool; no redesign until M1 closes.
+            Sprint 1: A0 done; A2 PR #42 merged as d14904c after 3 review rounds; A1 PR #40 NEEDS CHANGES;
+            A3 PR #41 unreviewed.
+Exact next action: Codex revises PR #40 (wall overhangs or height, lobby rails, sleigh gap); Claude reviews
+                   PR #41; then a combined A1+A2+A3 Studio retest and owner playtest #2; Controller Emulator
+                   checks still outstanding (#30).
+Approval needed: post the PR #40 NEEDS CHANGES review; any PR #40/#41 merge. Figma is the future UI design tool; no redesign until M1 closes.
 
 Test kit: places/test-kit/ (git-ignored): PROCEDURE-M1-3.md, make-checks.mjs, capture.client.luau,
           analyze-round-log.client.luau, hud-layout.client.luau, make-partial-sync.mjs. Multiplayer: owner starts
@@ -127,12 +135,12 @@ Unresolved work: Studio instance's own file is places/Place1.rbxl; owner can Fil
                  places/GGE_Dev.rbxl so future saves go there directly. Old .rbxl files kept on request.
 
 Studio: places/GGE_Dev.rbxl (authoritative, = Place1.rbxl, SHA-256 ad1790a4…; PlaceId 0,
-        GGE_DevPlace = true, village @ 257f00a) · 22 scripts = main @ 9b3556b (synced from 794ccab) ·
+        GGE_DevPlace = true, village @ 257f00a) · 24 scripts = main @ d14904c (synced from 7d518de) ·
         6 remotes created at runtime · cloud save none ·
         published no · ASCENSION untouched
 Data: none (no DataStore in a local file; no production data accessed) · test items present no
-Git: main = origin/main = 9b3556b (merge of PR #34) · M1-8b evidence uncommitted on local branch claude/m1-8b-pr34-test-results ·
-     open: Codex docs drafts #18 and #24 (roadmap proposals, docs/Milestones.md only)
+Git: main = origin/main = d14904c (merge of PR #42) · A2 evidence on branch claude/a2-pr42-test-results ·
+     open: PR #40 (A1), PR #41 (A3), Codex docs drafts #18 and #24 (roadmap proposals, docs/Milestones.md only)
 Snapshot: places/backups/GGE_Dev_2026-11-21_pre-PR2.rbxl (empty baseplate),
           places/backups/GGE_Dev_2026-11-21_PR2-5bd7d5d.rbxl (first village build),
           places/backups/GGE_Dev_2026-11-21_pre-PR5.rbxl (village @ 257f00a, no scripts),
@@ -144,11 +152,14 @@ Snapshot: places/backups/GGE_Dev_2026-11-21_pre-PR2.rbxl (empty baseplate),
           places/backups/GGE_Dev_2026-11-22_pre-PR27.rbxl (M1-6b scripts = main @ d5163e1),
           places/backups/GGE_Dev_2026-11-22_pre-PR29.rbxl (M1-7 scripts = main @ 7bcd4fc),
           places/backups/GGE_Dev_2026-11-22_pre-M1-8.rbxl (scripts = main @ 545b22a),
-          places/backups/GGE_Dev_2026-11-22_pre-PR34.rbxl (scripts = main @ 817db17)
+          places/backups/GGE_Dev_2026-11-22_pre-PR34.rbxl (scripts = main @ 817db17),
+          places/backups/GGE_Dev_2026-11-22_pre-PR40.rbxl and _pre-PR42.rbxl (scripts = main @ d60d066),
+          places/backups/Place1_2026-11-22_PR40-candidate.rbxl, _PR42-9a75ba6-candidate, _PR42-fcdd6c7-candidate
 
-Evidence: [[Test_Results]] § M1-1 … § M1-8b (PR #34 @ 794ccab)
+Evidence: [[Test_Results]] § M1-1 … § Sprint 1 A2 (PR #42 @ 7d518de)
 Load next: CLAUDE.md, AGENTS.md, this note, Milestones, Game_Design, Test_Results § M1-7
-Open items: M1-8b docs PR; controller emulator checks; owner playtest; phone toast layout; real network;
+Open items: PR #40 revision; PR #41 review; combined Sprint 1 retest; owner playtest #2; controller emulator
+            checks; phone toast layout; real network;
             #17/#23 roadmap proposals (owner)
 NOT VERIFIED: literal Command Bar paste; jump over 4-stud rails; >4 players; real network latency;
               physical mobile device

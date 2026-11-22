@@ -617,3 +617,64 @@ Specific findings:
 **Outcome:** M1's mechanics are TESTED, but the owner playtest **does not pass** the design goal ("one full round is
 fun to play"). Gameplay changes are planned in [[Gameplay_Improvement_Plan]] (Sprint 1 approved 2026-11-22).
 Controller Emulator checks (#30 § G) are still to do.
+
+## Sprint 1 A2 — Villain not standable + unreachable-target fallback, PR #42 (CLAUDE-RUN, 2026-11-22)
+
+Scope: PR #42 (`codex/38-villain-unreachable`, `Refs #38`). Three review rounds:
+- `9a75ba6`: NEEDS CHANGES;
+- `fcdd6c7`: NEEDS CHANGES;
+- `7d518de`: **PASS**, merged (owner-approved) as `d14904c`.
+
+Every Studio candidate was **isolated**: `main`'s original map (walls/caps 10) plus only PR #42's scripts, with nothing from PR #40 or #41, byte-exact (23–24 scripts). Backups:
+- `places/backups/GGE_Dev_2026-11-22_pre-PR42.rbxl`;
+- `Place1_2026-11-22_PR40-candidate.rbxl`;
+- `Place1_…_PR42-9a75ba6-candidate.rbxl`;
+- `Place1_…_PR42-fcdd6c7-candidate.rbxl`.
+
+### Round 1 — `9a75ba6` (solo ×0.5): NEEDS CHANGES
+- **PASS:**
+  - collision groups (villain and players don't collide);
+  - the A0 villain-to-roof route fails;
+  - airborne carrier caught in 1.5 s;
+  - the first unreachable search approaches and waits 5 s;
+  - ≤ 4 path computes/s;
+  - Output clean.
+- **FAIL:**
+  - repeat searches (3 episodes) stood still about 23 studs away for 7–11 s;
+  - a carrier on the sleigh body (top 3.5) was not caught in 20 s.
+
+### Round 2 — `fcdd6c7` (solo ×0.5 + 3-player full length): NEEDS CHANGES
+**PASS:**
+- 5 search episodes all approach from 30–54 studs, arrive about 9 studs from the perch, and wait 5.0–5.1 s;
+- stepping down during the wait → chase → caught in 2.1 s;
+- sleigh-body carrier caught in 8.7 s;
+- catch bounds, with the villain held still and temporary parts (test harness): no catch through a thin wall on flat ground, through a wall to a 3-stud platform, on a 5-stud platform, or on the lobby walkway 3.3 studs from the gate. The positive control (the same platform without the wall) was caught;
+- collision groups survive respawn and late-added parts;
+- both `DISABLE_PLAYER_COLLISION` settings are wired (Studio-only config edit, restored byte-exact). In 3 players with the default setting, players pass through each other (drop onto a head lands on the ground; walk-through gets to 0.3 studs);
+- one perched carrier plus one reachable: the reachable carrier is caught 3.5 s after the alternate step.
+
+**FAIL:** with **two** perched carriers and one reachable, the villain ping-pongs between the perched pair. The reachable carrier is chosen as the alternate but dropped after about 0.1 s, and was never caught (5 cycles in 28 s; 8 selections in the server log).
+
+### Round 3 — `7d518de` (3-player full length): PASS
+| Case | Result |
+|---|---|
+| P1 + P3 perched; P2 picks up during the villain's Wait beside P3, then stands on open ground 50 studs away | PASS: alternate → **continuous chase of P2 for 3.4 s** → caught; then the villain reacquires perched P1 |
+| Release: P2 enters the lobby | PASS: dropped about 0.4 s after crossing, then chases P1 (this chase began directly, not through the alternate step; same eligibility rule) |
+| Release: P2 climbs onto an unreachable roof during the committed chase | PASS: released within 0.4 s; then searches P1 normally |
+| Release: catch | PASS: then re-targets P1 |
+| Reacquire a perched carrier after it steps down | PASS: caught 0.8 s later |
+| Path budget | PASS: ≤ 4 computes in any second |
+| Isolation / Output | PASS: 0 game-code errors or warnings on the server and 3 clients (the only error lines came from Claude's harness script) |
+
+**NOT VERIFIED in Studio:**
+- release on bank or respawn (same eligibility rule: carried 0, or spawn outside bounds; code review only);
+- physical player contact with `DISABLE_PLAYER_COLLISION = false` (physics settings verified, not two bodies colliding);
+- real network latency, physical devices;
+- the combination with A1 map changes (PR #40, still NEEDS CHANGES).
+
+**Harness notes:**
+- players were moved with in-budget root hops (≤ 18 studs/s), so the movement guard didn't intervene;
+- the villain was held still only for the catch-bounds tests;
+- prompts in background clients needed a scripted camera.
+
+**Outcome:** PASS at `7d518de`. Merged (owner-approved) as `d14904c`, 2026-11-22. `places/GGE_Dev.rbxl` = `main` @ `d14904c` (original map). Issue #38 stays open until A1 lands and the combination is retested.
