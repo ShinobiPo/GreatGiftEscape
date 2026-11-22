@@ -33,6 +33,27 @@ Sleigh boarding in the last 30 s, a bonus for boarding, and lost presents at 0.
 ## M2 — Progression
 DataStore (DEV) coins and a capacity-upgrade shop. Needs a saved Roblox experience (owner approval).
 
+### Proposed collector progression
+
+**First experiment (after M1).** Award one visible, session-only collector title after a configurable
+number of gifts are successfully banked. Use a text title so the experiment needs no new art,
+currency spending, or persistent storage. Show progress toward the title and reset it when the
+player leaves the server.
+
+**After M2 DataStore validation.** Base collector levels on the lifetime number of successfully
+banked gifts. Unlock cosmetic gift bags and visible titles through gameplay at configurable
+milestones. Let players spend earned coins on capacity and modest, capped movement upgrades.
+Validate persistence before implementing any permanent upgrades. Tune movement upgrades against
+the chase so the villain remains a threat.
+
+**After gift rarity ships.** Add occasional server-triggered rare-gift announcements. Use readable
+text and an icon alongside rarity color, and rate-limit announcements to keep the HUD clear.
+
+**Shared design.** Count gifts only after the server completes a successful bank. The server
+owns progress, unlocks, and coin spending. Configure thresholds, costs, movement caps, and
+announcement tiers separately from themed names and art. Use readable titles and touch-friendly
+controls that fit the mobile HUD without covering movement controls.
+
 ## M3 — Cosmetics and polish
 Part-based cosmetics, snow particles, and simple sounds made in-house or from owner-approved free sources.
 
