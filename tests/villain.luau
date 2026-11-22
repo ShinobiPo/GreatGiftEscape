@@ -53,6 +53,31 @@ local function speedFor(playerCount)
 end
 assert(speedFor(1) == 12 and speedFor(2) == 14 and speedFor(3) == 14)
 
+-- BankZone is 14 × 0.2 × 6 at (0, 0.1, -57) in tools/build-village.luau.
+local half = { x = 7, y = 0.1, z = 3 }
+local function bankLocal(x, z)
+	return { x = x, y = -0.1, z = z + 57 }
+end
+local minimum = math.huge
+for index, point in config.PATROL do
+	local following = config.PATROL[index % #config.PATROL + 1]
+	local clearance =
+		Policy.SegmentBoxDistance(bankLocal(point.x, point.z), bankLocal(following.x, following.z), half)
+	assert(clearance >= config.PATROL_BANK_CLEARANCE, "Patrol segment is too close to BankZone")
+	minimum = math.min(minimum, clearance)
+end
+assert(math.abs(minimum - 16) < 0.001)
+assert(Policy.SegmentBoxDistance(bankLocal(-20, -52), bankLocal(20, -52), half) == 2)
+assert(Policy.SegmentBoxDistance(bankLocal(-20, -57), bankLocal(20, -57), half) == 0)
+
+-- An interior point of a diagonal segment can be closest to a corner.
+local diagonal = Policy.SegmentBoxDistance(
+	{ x = 0, y = 0, z = 5 },
+	{ x = 5, y = 0, z = 0 },
+	{ x = 1, y = 1, z = 1 }
+)
+assert(math.abs(diagonal - 3 / math.sqrt(2)) < 0.001)
+
 local time = 0
 local function now()
 	return time
