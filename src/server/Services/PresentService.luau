@@ -12,6 +12,8 @@ local RespawnTickets = require(script.Parent.RespawnTickets)
 
 type DataService = typeof(require(script.Parent.DataService))
 type RoundService = typeof(require(script.Parent.RoundService))
+type MovementGuard = typeof(require(script.Parent.MovementGuard))
+local movement: MovementGuard
 local data: DataService
 local round: RoundService
 local PresentService = {}
@@ -24,6 +26,7 @@ end
 
 function PresentService.Init(services: { [string]: any })
 	data = services.DataService
+	movement = services.MovementGuard
 	round = services.RoundService
 end
 
@@ -73,7 +76,9 @@ function PresentService.Start()
 			times[reason] = now
 			Log.info(
 				"PresentService",
-				string.format("reject %s %s by %d", reason, marker.Name, player.UserId)
+				if reason == "speed"
+					then string.format("reject speed by %d", player.UserId)
+					else string.format("reject %s %s by %d", reason, marker.Name, player.UserId)
 			)
 		end
 	end
@@ -139,16 +144,23 @@ function PresentService.Start()
 			local character = player.Character
 			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 			local root = character and character:FindFirstChild("HumanoidRootPart")
-			if not humanoid or humanoid.Health <= 0 or not root or not root:IsA("BasePart") then
+			if
+				not character
+				or not humanoid
+				or humanoid.Health <= 0
+				or not root
+				or not root:IsA("BasePart")
+			then
 				reject(player, marker, "alive")
 				return
 			end
-			if
-				not (
-					(root.Position - present.Position).Magnitude
-					<= config.PICKUP_RANGE + config.PICKUP_TOLERANCE
-				)
-			then
+			local position = root.Position
+			if not movement.Observe(player, character, root) then
+				reject(player, marker, "speed")
+				return
+			end
+			local distance = (position - present.Position).Magnitude
+			if not (distance <= config.PICKUP_RANGE + config.PICKUP_TOLERANCE) then
 				reject(player, marker, "distance")
 				return
 			end

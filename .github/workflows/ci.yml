@@ -59,11 +59,14 @@ jobs:
       - name: Round reset and results unit tests
         run: luau tests/round-results.luau
 
+      - name: Movement sanity unit tests
+        run: luau tests/movement.luau
+
       - name: Versions
         run: rojo --version && selene --version && stylua --version
 
       - name: Format check (StyLua)
-        run: stylua --check src tools/build-village.luau tests/player-sessions.luau tests/round-cycle.luau tests/presents.luau tests/banking.luau tests/villain.luau tests/round-results.luau
+        run: stylua --check src tools/build-village.luau tests/player-sessions.luau tests/round-cycle.luau tests/presents.luau tests/banking.luau tests/villain.luau tests/round-results.luau tests/movement.luau
 
       - name: Lint (selene)
         run: selene src tools/build-village.luau
