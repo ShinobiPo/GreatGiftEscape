@@ -24,6 +24,7 @@ local DataService = {
 	AddPresent = sessions.AddPresent,
 	GetCarriedCount = sessions.GetCarriedCount,
 	GetCarriedValue = sessions.GetCarriedValue,
+	GetCarriedRevision = sessions.GetCarriedRevision,
 	ClearCarried = sessions.ClearCarried,
 	BankCarried = sessions.BankCarried,
 	StartRound = sessions.StartRound,
