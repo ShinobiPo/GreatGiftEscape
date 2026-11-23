@@ -42,8 +42,10 @@ end
 
 local function inArena(position: Vector3): boolean
 	local bounds = Village.BOUNDS
-	return position.X >= bounds.minX and position.X <= bounds.maxX
-		and position.Z >= bounds.minZ and position.Z <= bounds.maxZ
+	return position.X >= bounds.minX
+		and position.X <= bounds.maxX
+		and position.Z >= bounds.minZ
+		and position.Z <= bounds.maxZ
 		and not safe(position)
 end
 
@@ -117,7 +119,10 @@ function CombatService.Start()
 		prompt.Parent = bundle
 		prompt.Triggered:Connect(function(picker)
 			local now = os.clock()
-			if picker.Parent ~= Players or bundle.Parent ~= drops or not round.IsRoundActive()
+			if
+				picker.Parent ~= Players
+				or bundle.Parent ~= drops
+				or not round.IsRoundActive()
 				or now < (nextPickup[picker] or 0)
 			then
 				return
@@ -126,8 +131,14 @@ function CombatService.Start()
 			local recipient = picker.Character
 			local humanoid = recipient and recipient:FindFirstChildOfClass("Humanoid")
 			local root = recipient and recipient:FindFirstChild("HumanoidRootPart")
-			if not recipient or not humanoid or humanoid.Health <= 0 or not root or not root:IsA("BasePart")
-				or not inArena(root.Position) or (root.Position - bundle.Position).Magnitude > config.DropRange
+			if
+				not recipient
+				or not humanoid
+				or humanoid.Health <= 0
+				or not root
+				or not root:IsA("BasePart")
+				or not inArena(root.Position)
+				or (root.Position - bundle.Position).Magnitude > config.DropRange
 				or not movement.Observe(picker, recipient, root)
 			then
 				return
@@ -162,9 +173,16 @@ function CombatService.Start()
 		local root = character:WaitForChild("HumanoidRootPart", 10)
 		local humanoid = character:WaitForChild("Humanoid", 10)
 		local backpack = player:WaitForChild("Backpack", 10)
-		if not root or not root:IsA("BasePart") or not humanoid or not humanoid:IsA("Humanoid")
-			or not backpack or player.Character ~= character or player.Parent ~= Players
-			or humanoid.Health <= 0 or (loadouts[player] and loadouts[player].character == character)
+		if
+			not root
+			or not root:IsA("BasePart")
+			or not humanoid
+			or not humanoid:IsA("Humanoid")
+			or not backpack
+			or player.Character ~= character
+			or player.Parent ~= Players
+			or humanoid.Health <= 0
+			or (loadouts[player] and loadouts[player].character == character)
 		then
 			return
 		end
@@ -182,7 +200,10 @@ function CombatService.Start()
 			for _, other in Players:GetPlayers() do
 				local otherCharacter = other.Character
 				local otherRoot = otherCharacter and otherCharacter:FindFirstChild("HumanoidRootPart")
-				if other ~= player and otherRoot and otherRoot:IsA("BasePart")
+				if
+					other ~= player
+					and otherRoot
+					and otherRoot:IsA("BasePart")
 					and (otherRoot.Position - candidate).Magnitude < config.SpawnSeparation
 				then
 					available = false
@@ -194,8 +215,10 @@ function CombatService.Start()
 			end
 		end
 		movement.Rebase(player, destination)
-		character:PivotTo(CFrame.lookAt(destination, destination - Vector3.zAxis)
-			* root.CFrame:ToObjectSpace(character:GetPivot()))
+		character:PivotTo(
+			CFrame.lookAt(destination, destination - Vector3.zAxis)
+				* root.CFrame:ToObjectSpace(character:GetPivot())
+		)
 		root.AssemblyLinearVelocity = Vector3.zero
 
 		local tool = Instance.new("Tool")
@@ -283,16 +306,26 @@ function CombatService.Start()
 			return
 		end
 		local character = player.Character
-		if not character or state.character ~= character or state.tool.Parent ~= character
-			or not round.IsRoundActive() or now < state.protectedUntil or now < state.nextShot
+		if
+			not character
+			or state.character ~= character
+			or state.tool.Parent ~= character
+			or not round.IsRoundActive()
+			or now < state.protectedUntil
+			or now < state.nextShot
 			or state.reloadsAt > 0
 		then
 			return
 		end
 		local root = character:FindFirstChild("HumanoidRootPart")
 		local humanoid = character:FindFirstChildOfClass("Humanoid")
-		if not root or not root:IsA("BasePart") or not humanoid or humanoid.Health <= 0
-			or not inArena(root.Position) or not movement.Observe(player, character, root)
+		if
+			not root
+			or not root:IsA("BasePart")
+			or not humanoid
+			or humanoid.Health <= 0
+			or not inArena(root.Position)
+			or not movement.Observe(player, character, root)
 		then
 			return
 		end
@@ -318,7 +351,12 @@ function CombatService.Start()
 		local model = hit and hit.Instance:FindFirstAncestorOfClass("Model")
 		local target = model and model:FindFirstChildOfClass("Humanoid")
 		local targetRoot = model and model:FindFirstChild("HumanoidRootPart")
-		if model and target and target.Health > 0 and targetRoot and targetRoot:IsA("BasePart")
+		if
+			model
+			and target
+			and target.Health > 0
+			and targetRoot
+			and targetRoot:IsA("BasePart")
 			and inArena(targetRoot.Position)
 		then
 			local targetPlayer = Players:GetPlayerFromCharacter(model)
@@ -333,7 +371,13 @@ function CombatService.Start()
 			end
 		end
 		Noise.Emit(origin, nil, 1)
-		shot:FireAllClients(player.UserId, config.DefaultWeapon, origin, if hit then hit.Position else origin + cast, damaged)
+		shot:FireAllClients(
+			player.UserId,
+			config.DefaultWeapon,
+			origin,
+			if hit then hit.Position else origin + cast,
+			damaged
+		)
 	end)
 end
 

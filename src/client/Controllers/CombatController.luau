@@ -45,14 +45,23 @@ function CombatController.Start()
 			local ammo = tool:GetAttribute("Ammo")
 			local magazine = tool:GetAttribute("Magazine")
 			status.Text = if tool:GetAttribute("Reloading")
-				then tool.Name .. "  ·  Reloading"
-				else string.format("%s  ·  %d / %d%s", tool.Name, ammo or 0, magazine or 0,
-					if os.clock() < hitUntil then "  ·  HIT" else "")
+				then tool.Name .. "  -  Reloading"
+				else string.format(
+					"%s  -  %d / %d%s",
+					tool.Name,
+					ammo or 0,
+					magazine or 0,
+					if os.clock() < hitUntil then "  -  HIT" else ""
+				)
 		end
 	end
 
 	local function bind(tool: Instance)
-		if not tool:IsA("Tool") or tool:GetAttribute("GGEWeapon") == nil or tool:GetAttribute("GGEClientBound") then
+		if
+			not tool:IsA("Tool")
+			or tool:GetAttribute("GGEWeapon") == nil
+			or tool:GetAttribute("GGEClientBound")
+		then
 			return
 		end
 		tool:SetAttribute("GGEClientBound", true)
@@ -99,56 +108,80 @@ function CombatController.Start()
 		tool.Deactivated:Connect(function()
 			firing += 1
 		end)
+		if tool.Parent == player.Character then
+			equipped = tool
+			show()
+		end
 	end
 
-	local backpack = player:WaitForChild("Backpack")
-	backpack.ChildAdded:Connect(bind)
-	for _, item in backpack:GetChildren() do
-		bind(item)
+	local function bindBackpack(backpack: Instance)
+		if backpack:IsA("Backpack") then
+			backpack.ChildAdded:Connect(bind)
+			for _, item in backpack:GetChildren() do
+				bind(item)
+			end
+		end
+	end
+	player.ChildAdded:Connect(bindBackpack)
+	for _, child in player:GetChildren() do
+		bindBackpack(child)
 	end
 	local function onCharacter(character: Model)
 		firing += 1
 		equipped = nil
 		show()
 		character.ChildAdded:Connect(bind)
+		for _, item in character:GetChildren() do
+			bind(item)
+		end
 	end
 	player.CharacterAdded:Connect(onCharacter)
 	if player.Character then
 		onCharacter(player.Character)
 	end
 
-	shot.OnClientEvent:Connect(function(userId: number, weaponKey: string, origin: Vector3, finish: Vector3, hit: boolean)
-		local weapon = config.Weapons[weaponKey]
-		if not weapon then
-			return
+	shot.OnClientEvent:Connect(
+		function(userId: number, weaponKey: string, origin: Vector3, finish: Vector3, hit: boolean)
+			local weapon = config.Weapons[weaponKey]
+			if not weapon then
+				return
+			end
+			local distance = (finish - origin).Magnitude
+			if
+				distance > 0.1
+				and Workspace.CurrentCamera
+				and (Workspace.CurrentCamera.CFrame.Position - origin).Magnitude < 150
+			then
+				local coal = Instance.new("Part")
+				coal.Name = "StockingShot"
+				coal.Size = Vector3.new(0.19, 0.19, math.min(distance, 3))
+				local flight = CFrame.lookAt(origin, finish)
+				coal.CFrame = flight
+				coal.Anchored = true
+				coal.CanCollide = false
+				coal.CanQuery = false
+				coal.CanTouch = false
+				coal.CastShadow = false
+				coal.Material = Enum.Material.Neon
+				coal.Color = if hit
+					then Color3.fromRGB(255, 212, 112)
+					else Color3.fromRGB(table.unpack(weapon.color))
+				coal.Parent = Workspace
+				local duration = math.clamp(distance / 850, 0.035, 0.11)
+				TweenService:Create(
+					coal,
+					TweenInfo.new(duration, Enum.EasingStyle.Linear),
+					{ CFrame = flight + (finish - origin) }
+				):Play()
+				Debris:AddItem(coal, duration + 0.04)
+			end
+			if hit and userId == player.UserId then
+				hitUntil = os.clock() + 0.45
+				show()
+				task.delay(0.45, show)
+			end
 		end
-		local distance = (finish - origin).Magnitude
-		if distance > 0.1 and Workspace.CurrentCamera
-			and (Workspace.CurrentCamera.CFrame.Position - origin).Magnitude < 150
-		then
-			local coal = Instance.new("Part")
-			coal.Name = "StockingShot"
-			coal.Size = Vector3.new(0.19, 0.19, math.min(distance, 3))
-			local flight = CFrame.lookAt(origin, finish)
-			coal.CFrame = flight
-			coal.Anchored = true
-			coal.CanCollide = false
-			coal.CanQuery = false
-			coal.CanTouch = false
-			coal.CastShadow = false
-			coal.Material = Enum.Material.Neon
-			coal.Color = if hit then Color3.fromRGB(255, 212, 112) else Color3.fromRGB(table.unpack(weapon.color))
-			coal.Parent = Workspace
-			local duration = math.clamp(distance / 850, 0.035, 0.11)
-			TweenService:Create(coal, TweenInfo.new(duration, Enum.EasingStyle.Linear), { CFrame = flight + (finish - origin) }):Play()
-			Debris:AddItem(coal, duration + 0.04)
-		end
-		if hit and userId == player.UserId then
-			hitUntil = os.clock() + 0.45
-			show()
-			task.delay(0.45, show)
-		end
-	end)
+	)
 end
 
 return CombatController
