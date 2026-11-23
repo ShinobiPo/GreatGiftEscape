@@ -4,10 +4,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local config = require(Shared.Config.GameConfig).Villain
+local config = require(Shared.Config.Villain)
+local Catch = require(Shared.Config.Catch)
+local Zones = require(Shared.World.Zones)
 local Log = require(Shared.Util.Log)
 local Remotes = require(Shared.Remotes)
 local Navigator = require(script.Parent.Parent.Villain.Navigator)
+local Perception = require(script.Parent.Parent.Villain.Perception)
 local Policy = require(script.Parent.Parent.Villain.Policy)
 local CharacterCollision = require(script.Parent.CharacterCollision)
 local Rig = require(script.Parent.Parent.Villain.Rig)
@@ -23,12 +26,17 @@ function VillainService.Init(services: { [string]: any })
 	round = services.RoundService
 end
 
-local function inBounds(position: Vector3): boolean
-	return Policy.Inside(position.X, position.Z, config.BOUNDS)
-end
-
 local function toPosition(position: Vector3): Policy.Position
 	return { x = position.X, y = position.Y, z = position.Z }
+end
+
+local function inBounds(position: Vector3): boolean
+	return Policy.Inside(position.X, position.Z, config.BOUNDS)
+		and not Zones.IsInSafeZone(toPosition(position))
+end
+
+local function remember(goal: Vector3?, center: Vector3): Perception.Memory
+	return { goal = if goal then toPosition(goal) else nil, center = toPosition(center) }
 end
 
 local function checkPatrolClearance(floorY: number)
@@ -67,18 +75,17 @@ function VillainService.Start()
 	local carryChanged = folder:WaitForChild(Remotes.CARRY_CHANGED) :: RemoteEvent
 	local notice = folder:WaitForChild(Remotes.NOTICE) :: RemoteEvent
 
-	local function speedFor(playerCount: number): number
+	local function chaseSpeedFor(playerCount: number): number
 		return Policy.WalkSpeed(
 			playerCount,
 			config.MULTI_MIN_PLAYERS,
-			config.WALK_SPEED_SOLO,
-			config.WALK_SPEED_MULTI
+			config.CHASE_SPEED_SOLO,
+			config.CHASE_SPEED_MULTI
 		)
 	end
 
-	local speed = speedFor(#Players:GetPlayers())
 	local model, humanoid, root =
-		Rig.Spawn(Workspace, floor, config.DISPLAY_NAME, speed, CharacterCollision.VillainGroup)
+		Rig.Spawn(Workspace, floor, config.DISPLAY_NAME, config.PATROL_SPEED, CharacterCollision.VillainGroup)
 	local home = root.CFrame
 	local pathComputes = 0
 	model:SetAttribute("PathComputes", pathComputes)
@@ -104,12 +111,39 @@ function VillainService.Start()
 
 	local cooldowns: { [Player]: number } = {}
 	local groundedPositions: { [Player]: { root: BasePart, position: Policy.Position } } = {}
-	local interest =
-		Policy.NewInterest(os.clock, config.LOSE_INTEREST_SECONDS, config.LOSE_INTEREST_IGNORE_SECONDS)
+	local pursuit = Perception.new(
+		os.clock,
+		config.MAX_CHASE_SECONDS,
+		config.IGNORE_SECONDS,
+		config.INVESTIGATE_SECONDS,
+		config.SEARCH_SECONDS,
+		config.TELEGRAPH_SECONDS
+	)
+	local heard: { [Player]: { root: BasePart, position: Vector3 } } = {}
+	local addPresent = data.AddPresent
+	-- Observe only successful, validated server pickups at the instant they occur.
+	-- PresentService calls this shared service method after its pickup checks.
+	data.AddPresent = function(player: Player, typeId: string): boolean
+		if not addPresent(player, typeId) then
+			return false
+		end
+		local character = player.Character
+		local carrier = character and character:FindFirstChild("HumanoidRootPart")
+		if
+			carrier
+			and carrier:IsA("BasePart")
+			and inBounds(carrier.Position)
+			and (carrier.Position - root.Position).Magnitude <= config.NOISE_RADIUS
+		then
+			heard[player] = { root = carrier, position = carrier.Position }
+		end
+		return true
+	end
 	Players.PlayerRemoving:Connect(function(player)
 		cooldowns[player] = nil
 		groundedPositions[player] = nil
-		interest.Forget(player.UserId)
+		heard[player] = nil
+		pursuit.Forget(player.UserId)
 	end)
 
 	local search = Policy.NewSearch(
@@ -129,12 +163,28 @@ function VillainService.Start()
 	local alternateId: number? = nil
 	local alternateGoal: Vector3? = nil
 	local state, targetId = "Idle", 0
-	local recoverUntil, patrolUntil = 0, 0
+	local recoverUntil = 0
 	local patrolIndex = 1
 	local lastLogAt = -math.huge
 	local lastMotionAt, lastMotionPosition = os.clock(), root.Position
 	local stuckRetries = 0
 	local direct = false
+	local memoryGoals: { Vector3 }? = nil
+	local memoryIndex, visited = 1, 0
+
+	local announcedAt = 0
+	local chaseSpeed = config.PATROL_SPEED
+	local function publishPursuit(playerCount: number)
+		local phase = pursuit.Snapshot()
+		if model:GetAttribute("PursuitState") ~= phase then
+			model:SetAttribute("PursuitState", phase)
+			announcedAt = os.clock()
+			if phase == "Chase" then
+				chaseSpeed = chaseSpeedFor(playerCount)
+			end
+		end
+	end
+	publishPursuit(#Players:GetPlayers())
 
 	local function stop()
 		navigation.Reset()
@@ -148,12 +198,7 @@ function VillainService.Start()
 		end
 		local previous = state
 		state, targetId = nextState, nextTarget
-		interest.Track(if nextState == "Chase" or nextState == "Searching" then nextTarget else nil)
-		if nextState == "Searching" then
-			interest.Pause()
-		else
-			interest.Resume()
-		end
+		memoryGoals, memoryIndex, visited = nil, 1, 0
 		search.Reset(now)
 		searchPhase = if nextState == "Searching" then "Probe" else ""
 		model:SetAttribute("SearchPhase", searchPhase)
@@ -184,59 +229,106 @@ function VillainService.Start()
 		lastMotionAt, lastMotionPosition = now, root.Position
 	end
 
-	local function findTarget(
-		players: { Player },
-		now: number,
-		onlyId: number?,
-		excluded: { [number]: boolean }?
-	): (Policy.Candidate?, Player?, BasePart?)
-		local candidates: { Policy.Candidate } = {}
-		local playersById: { [number]: Player } = {}
-		local rootsById: { [number]: BasePart } = {}
+	local ray = RaycastParams.new()
+	ray.FilterType = Enum.RaycastFilterType.Exclude
+	ray.RespectCanCollide = true
+
+	local function sightObstruction(targetRoot: BasePart): RaycastResult?
+		ray.FilterDescendantsInstances = { model, targetRoot.Parent :: Instance }
+		return Workspace:Raycast(root.Position, targetRoot.Position - root.Position, ray)
+	end
+
+	type Observation = {
+		candidate: Policy.Candidate,
+		player: Player,
+		root: BasePart,
+		sight: boolean,
+		noise: Vector3?,
+		obstruction: RaycastResult?,
+	}
+
+	local function observePlayers(players: { Player }, now: number): ({ Observation }, { [number]: boolean })
+		local observations: { Observation } = {}
+		local eligible: { [number]: boolean } = {}
 		for _, player in players do
+			local pickup = heard[player]
+			heard[player] = nil
 			local carried = data.GetCarriedCount(player)
 			local character = player.Character
 			local targetRoot = character and character:FindFirstChild("HumanoidRootPart")
 			local targetHumanoid = character and character:FindFirstChildOfClass("Humanoid")
+			local cooldown = cooldowns[player] or -math.huge
 			if
-				carried > 0
-				and targetRoot
-				and targetRoot:IsA("BasePart")
-				and targetHumanoid
-				and targetHumanoid.Health > 0
+				carried <= 0
+				or not targetRoot
+				or not targetRoot:IsA("BasePart")
+				or not targetHumanoid
+				or targetHumanoid.Health <= 0
+				or Zones.IsInSafeZone(toPosition(targetRoot.Position))
+				or now < cooldown
 			then
-				local position = toPosition(targetRoot.Position)
-				if targetHumanoid.FloorMaterial ~= Enum.Material.Air then
-					groundedPositions[player] = { root = targetRoot, position = position }
-				end
-				table.insert(candidates, {
+				groundedPositions[player] = nil
+				continue
+			end
+			eligible[player.UserId] = true
+			if not inBounds(targetRoot.Position) or pursuit.IsIgnored(player.UserId) then
+				continue
+			end
+			local position = targetRoot.Position
+			local inSightRange = (position - root.Position).Magnitude <= config.CHASE_RADIUS
+			local obstruction = if inSightRange then sightObstruction(targetRoot) else nil
+			local sight = inSightRange and obstruction == nil
+			local sound = if pickup and pickup.root == targetRoot then pickup.position else nil
+			if sight and targetHumanoid.FloorMaterial ~= Enum.Material.Air then
+				groundedPositions[player] = { root = targetRoot, position = toPosition(position) }
+			end
+			table.insert(observations, {
+				candidate = {
 					userId = player.UserId,
-					position = position,
+					position = toPosition(position),
 					alive = true,
 					carried = carried,
-					cooldownUntil = cooldowns[player] or -math.huge,
-				})
-				playersById[player.UserId], rootsById[player.UserId] = player, targetRoot
-			end
+					cooldownUntil = cooldown,
+				},
+				player = player,
+				root = targetRoot,
+				sight = sight,
+				noise = sound,
+				obstruction = obstruction,
+			})
 		end
-		local target = interest.Select(
-			toPosition(root.Position),
-			candidates,
-			config.BOUNDS,
-			now,
-			config.CHASE_RADIUS,
-			onlyId,
-			excluded
-		)
-		if target then
-			return target, playersById[target.userId], rootsById[target.userId]
-		end
-		return nil, nil, nil
+		return observations, eligible
 	end
 
-	local ray = RaycastParams.new()
-	ray.FilterType = Enum.RaycastFilterType.Exclude
-	ray.RespectCanCollide = true
+	local function findTarget(
+		observations: { Observation },
+		onlyId: number?,
+		excluded: { [number]: boolean }?,
+		sightOnly: boolean
+	): Observation?
+		local best: Observation? = nil
+		local bestDistance = math.huge
+		for _, observation in observations do
+			local id = observation.candidate.userId
+			local point = if observation.sight then observation.root.Position else observation.noise
+			if
+				point
+				and (observation.sight or not sightOnly)
+				and (not onlyId or onlyId == id)
+				and (not excluded or not excluded[id])
+				and not pursuit.IsIgnored(id)
+			then
+				local distance = (point - root.Position).Magnitude
+				if
+					distance < bestDistance
+					or (distance == bestDistance and best and id < best.candidate.userId)
+				then
+					best, bestDistance = observation, distance
+				end
+			end
+		end
+		return best
+	end
 
 	local floorRay = RaycastParams.new()
 	floorRay.FilterType = Enum.RaycastFilterType.Exclude
@@ -315,7 +407,7 @@ function VillainService.Start()
 		goal: Vector3?,
 		center: Vector3,
 		grounded: boolean,
-		players: { Player },
+		observations: { Observation },
 		now: number
 	): boolean
 		local arrived = fallbackGoal ~= nil
@@ -331,26 +423,27 @@ function VillainService.Start()
 			end
 		end
 		if phase == "Done" then
-			interest.Ignore(id)
+			pursuit.Ignore(id)
 			setState("Patrol", 0, now)
 			return false
 		end
 		if phase == "Alternate" then
 			-- Keep the old target excluded while finding a proven route to another carrier.
 			alternatives[id] = true
-			local candidate, player, targetRoot = findTarget(players, now, alternateId, alternatives)
-			if not candidate or not player or not targetRoot then
+			local alternate = findTarget(observations, alternateId, alternatives, true)
+			if not alternate then
 				if alternateId then
 					alternatives[alternateId] = true
 					alternateId, alternateGoal = nil, nil
 					navigation.Reset()
 					return true
 				end
-				interest.Ignore(id)
+				pursuit.Ignore(id)
 				setState("Patrol", 0, now)
 				return false
 			end
-			local projected, _, onGround = resolveGoal(player, targetRoot)
+			local candidate = alternate.candidate
+			local projected, _, onGround = resolveGoal(alternate.player, alternate.root)
 			if not projected or not onGround then
 				alternatives[candidate.userId] = true
 				alternateId, alternateGoal = nil, nil
@@ -363,13 +456,18 @@ function VillainService.Start()
 			local points = navigation.Probe(root.Position, pending)
 			if points then
 				if #points > 0 and (projected - pending).Magnitude < config.PATH_TARGET_MOVE then
-					interest.Ignore(id)
+					pursuit.Ignore(id)
+					pursuit.Observe(
+						candidate.userId,
+						remember(projected, alternate.root.Position),
+						true,
+						false
+					)
 					resumeChase(candidate.userId, now, pending, points)
-					interest.Commit(candidate.userId)
 				else
 					-- A stale result for a moving target is not evidence that the new position is unreachable.
 					if #points == 0 and (projected - pending).Magnitude < config.PATH_TARGET_MOVE then
-						interest.Ignore(candidate.userId)
+						pursuit.Ignore(candidate.userId)
 					end
 					alternatives[candidate.userId] = true
 					alternateId, alternateGoal = nil, nil
@@ -455,9 +553,170 @@ function VillainService.Start()
 		return true
 	end
 
+	local function canCatchTarget(
+		observation: Observation,
+		projected: Vector3?,
+		grounded: boolean,
+		support: Instance?,
+		now: number
+	): boolean
+		local candidate, targetRoot = observation.candidate, observation.root
+		local goal = targetRoot.Position
+		if (goal - root.Position).Magnitude > config.DIRECT_RANGE then
+			return false
+		end
+		local hasSight = observation.sight
+		local obstruction = observation.obstruction
+		local npcPosition = toPosition(root.Position)
+		local active = round.IsRoundActive()
+		local canCatch = hasSight
+			and Policy.CanCatch(active, npcPosition, candidate, config.BOUNDS, now, config.CATCH_RANGE)
+		if not canCatch and grounded and projected and support then
+			local rise = projected.Y - (root.Position.Y - rootHeight)
+			canCatch = Policy.CanCatchLow(
+				active,
+				npcPosition,
+				candidate,
+				config.BOUNDS,
+				now,
+				rise,
+				not obstruction or obstruction.Instance == support,
+				config.LOW_CATCH_HORIZONTAL_RANGE,
+				config.LOW_CATCH_MAX_RISE,
+				config.LOW_CATCH_MAX_ROOT_DELTA
+			)
+			if canCatch and obstruction then
+				ray.FilterDescendantsInstances = { model, targetRoot.Parent :: Instance }
+				local lift = Vector3.new(0, goal.Y - root.Position.Y, 0)
+				local raised = root.Position + lift
+				canCatch = support:IsA("BasePart")
+					and Workspace:Raycast(root.Position, lift, ray) == nil
+					and Workspace:Raycast(raised, goal - raised, ray) == nil
+				if canCatch then
+					ray.FilterDescendantsInstances = { model, targetRoot.Parent :: Instance, support }
+					canCatch = Workspace:Raycast(root.Position, goal - root.Position, ray) == nil
+				end
+			end
+		end
+		return canCatch
+	end
+
+	local function takeGifts(observation: Observation, now: number): boolean
+		local player = observation.player
+		-- Like banking, stealing consumes server-owned records without a yield.
+		local stolen, remaining, capacity = data.StealCarried(player, Catch.FRACTION)
+		if stolen == 0 then
+			return false
+		end
+		cooldowns[player] = now + config.CATCH_COOLDOWN
+		recoverUntil = now + config.RECOVER_SECONDS
+		pursuit.Release()
+		setState("Recover", 0, now)
+		carryChanged:FireClient(player, remaining, capacity)
+		local noun = if stolen == 1 then "gift" else "gifts"
+		notice:FireClient(
+			player,
+			"caught",
+			string.format("%s snatched %d %s!", config.DISPLAY_NAME, stolen, noun)
+		)
+		Log.info(
+			"VillainService",
+			string.format("caught %d -> stole %d (carried %d)", player.UserId, stolen, remaining)
+		)
+		return true
+	end
+
+	local function walkMemory(phase: Perception.State, memory: Perception.Memory, now: number): boolean
+		if not memoryGoals then
+			floorRay.FilterDescendantsInstances = { model }
+			local investigating = phase == "Investigate"
+			local center = Vector3.new(memory.center.x, memory.center.y, memory.center.z)
+			local samples = Navigator.Fallbacks(
+				center,
+				root.Position,
+				if investigating then config.GOAL_SAMPLE_RADII else config.SEARCH_POINT_RADII,
+				config.GOAL_PROJECTION_DEPTH,
+				floorRay,
+				usableFallback
+			)
+			local goals: { Vector3 } = {}
+			if investigating and memory.goal then
+				local goal = Vector3.new(memory.goal.x, memory.goal.y, memory.goal.z)
+				if inBounds(goal) then
+					table.insert(goals, goal)
+				end
+			end
+			local spacing = if investigating then config.SEARCH_FINAL_RADIUS else config.SEARCH_POINT_SPACING
+			local outerRadius = config.SEARCH_POINT_RADII[#config.SEARCH_POINT_RADII]
+			for _, point in samples do
+				local distance = Navigator.HorizontalDistance(point, center)
+				local distinct = investigating
+					or (distance >= spacing and distance <= outerRadius + config.SEARCH_FINAL_RADIUS)
+				for _, previous in goals do
+					if Navigator.HorizontalDistance(point, previous) < spacing then
+						distinct = false
+						break
+					end
+				end
+				if distinct then
+					table.insert(goals, point)
+				end
+			end
+			memoryGoals = goals
+		end
+		local goal = memoryGoals[memoryIndex]
+		if not goal then
+			pursuit.Update(true, phase == "Search")
+			return false
+		end
+		local result = navigation.Follow(humanoid, root, goal)
+		if phase == "Investigate" and result == "arrived" then
+			humanoid:MoveTo(root.Position)
+			return false
+		end
+		if result == "arrived" then
+			visited += 1
+			if visited >= config.SEARCH_POINT_COUNT then
+				pursuit.Update(true, true)
+			end
+		end
+		if result ~= "moving" then
+			memoryIndex += 1
+			lastMotionAt, lastMotionPosition = now, root.Position
+			stop()
+		end
+		return result == "moving"
+	end
+
+	local function updateMotion(now: number)
+		if Navigator.HorizontalDistance(root.Position, lastMotionPosition) >= config.STUCK_DISTANCE then
+			lastMotionAt, lastMotionPosition = now, root.Position
+			stuckRetries = 0
+			return
+		end
+		if now - lastMotionAt < config.STUCK_SECONDS then
+			return
+		end
+		lastMotionAt, lastMotionPosition = now, root.Position
+		stuckRetries += 1
+		stop()
+		if state == "Searching" then
+			fallbackGoal, retryGoal = nil, nil
+			fallbackIndex += 1
+		elseif state == "Investigate" or state == "Search" then
+			memoryIndex += 1
+		elseif stuckRetries >= config.STUCK_RETRIES then
+			if state == "Chase" then
+				setState("Searching", targetId, now)
+			elseif state == "Patrol" then
+				nextPatrol(now)
+			end
+			stuckRetries = 0
+		end
+	end
+
 	local function tick(now: number)
 		local players = Players:GetPlayers()
-		local desiredSpeed = speedFor(#players)
 		if humanoid.Health <= 0 or root.Parent ~= model or model.Parent ~= Workspace then
 			Log.warn("VillainService", "Rig was lost; respawning at VillainSpawn")
 			model:Destroy()
@@ -465,188 +724,148 @@ function VillainService.Start()
 				Workspace,
 				floor,
 				config.DISPLAY_NAME,
-				desiredSpeed,
+				config.PATROL_SPEED,
 				CharacterCollision.VillainGroup
 			)
 			model:SetAttribute("PathComputes", pathComputes)
 			model:SetAttribute("SearchPhase", "")
+			table.clear(heard)
+			pursuit.Reset()
 			setState("Idle", 0, now)
 			returnHome()
 		end
-		if speed ~= desiredSpeed then
-			speed = desiredSpeed
-			humanoid.WalkSpeed = speed
-			Log.info("VillainService", string.format("WalkSpeed %g (%d connected)", speed, #players))
-		end
 		if not round.IsRoundActive() then
 			table.clear(groundedPositions)
+			table.clear(heard)
+			pursuit.Reset()
 			if state ~= "Idle" or (root.Position - home.Position).Magnitude >= config.STUCK_DISTANCE then
 				setState("Idle", 0, now)
 				returnHome()
 			end
-			recoverUntil, patrolUntil = 0, 0
-			patrolIndex = 1
+			recoverUntil, patrolIndex = 0, 1
 			return
 		end
 		if not inBounds(root.Position) then
+			pursuit.Release()
 			setState("Idle", 0, now)
 			returnHome()
-			lastMotionAt, lastMotionPosition = now, root.Position
 		end
 		if now < recoverUntil then
+			table.clear(heard)
 			return
 		end
 
-		local candidate, player, targetRoot
-		if now >= patrolUntil then
-			candidate, player, targetRoot =
-				findTarget(players, now, if state == "Searching" then targetId else nil, nil)
-			if candidate and candidate.userId == targetId then
-				local lostTarget = interest.Expire()
-				if lostTarget then
-					Log.info("VillainService", string.format("lost interest in %d", lostTarget))
-					candidate, player, targetRoot = nil, nil, nil
-				end
-			end
+		pursuit.Expire()
+		local observations, eligible = observePlayers(players, now)
+		local _, tracked = pursuit.Snapshot()
+		if tracked and not eligible[tracked] then
+			pursuit.Release()
+			tracked = nil
 		end
-		local patrolPoint = config.PATROL[patrolIndex]
-		local goal = Vector3.new(patrolPoint.x, floor.Y, patrolPoint.z)
-		local directChase = false
-		if candidate and player and targetRoot then
-			if state ~= "Searching" then
-				setState("Chase", candidate.userId, now)
+		local observation = findTarget(observations, tracked, nil, false)
+		local visible = observation and observation.sight
+		if observation then
+			local projected, center, grounded, support
+			local carrier = observation.root
+			local id = observation.candidate.userId
+			if visible then
+				projected, center, grounded, support = resolveGoal(observation.player, carrier)
+			else
+				center = observation.noise :: Vector3
+				floorRay.FilterDescendantsInstances = { model, carrier.Parent :: Instance }
+				projected = Navigator.Project(center, config.GOAL_PROJECTION_DEPTH, floorRay)
 			end
-			goal = targetRoot.Position
-			local projected, center, grounded, support = resolveGoal(player, targetRoot)
-			local obstruction: RaycastResult? = nil
-			local sightRange = (goal - root.Position).Magnitude <= config.DIRECT_RANGE
-			if sightRange then
-				ray.FilterDescendantsInstances = { model, targetRoot.Parent :: Instance }
-				obstruction = Workspace:Raycast(root.Position, goal - root.Position, ray)
-			end
-			local hasSight = sightRange and obstruction == nil
-			local npcPosition = toPosition(root.Position)
-			local active = round.IsRoundActive()
-			local canCatch = hasSight
-				and Policy.CanCatch(active, npcPosition, candidate, config.BOUNDS, now, config.CATCH_RANGE)
-			if not canCatch and sightRange and grounded and projected and support then
-				local rise = projected.Y - (root.Position.Y - rootHeight)
-				canCatch = Policy.CanCatchLow(
-					active,
-					npcPosition,
-					candidate,
-					config.BOUNDS,
-					now,
-					rise,
-					not obstruction or obstruction.Instance == support,
-					config.LOW_CATCH_HORIZONTAL_RANGE,
-					config.LOW_CATCH_MAX_RISE,
-					config.LOW_CATCH_MAX_ROOT_DELTA
-				)
-				if canCatch and obstruction then
-					local lift = Vector3.new(0, goal.Y - root.Position.Y, 0)
-					local raised = root.Position + lift
-					canCatch = support:IsA("BasePart")
-						and Workspace:Raycast(root.Position, lift, ray) == nil
-						and Workspace:Raycast(raised, goal - raised, ray) == nil
-					if canCatch then
-						ray.FilterDescendantsInstances = { model, targetRoot.Parent :: Instance, support }
-						canCatch = Workspace:Raycast(root.Position, goal - root.Position, ray) == nil
+			local memory = remember(projected, if visible then carrier.Position else center)
+			if pursuit.Observe(id, memory, observation.sight, observation.noise ~= nil) then
+				if state ~= "Searching" or targetId ~= id then
+					setState("Chase", id, now)
+				end
+				if visible and canCatchTarget(observation, projected, grounded == true, support, now) then
+					if takeGifts(observation, now) then
+						return
 					end
 				end
-			end
-			if canCatch then
-				-- Like banking, stealing consumes server-owned records without a yield.
-				local stolen, remaining, capacity = data.StealCarried(player, config.STEAL_FRACTION)
-				if stolen > 0 then
-					cooldowns[player] = now + config.CATCH_COOLDOWN
-					recoverUntil = now + config.RECOVER_SECONDS
-					setState("Recover", 0, now)
-					carryChanged:FireClient(player, remaining, capacity)
-					local noun = if stolen == 1 then "gift" else "gifts"
-					notice:FireClient(
-						player,
-						"caught",
-						string.format("%s snatched %d %s!", config.DISPLAY_NAME, stolen, noun)
-					)
-					Log.info(
-						"VillainService",
-						string.format("caught %d -> stole %d (carried %d)", player.UserId, stolen, remaining)
-					)
-					return
+
+				local directChase = visible
+					and grounded
+					and projected ~= nil
+					and math.abs(projected.Y - (root.Position.Y - rootHeight)) <= config.GOAL_VERTICAL_TOLERANCE
+					and (carrier.Position - root.Position).Magnitude <= config.DIRECT_RANGE
+				if directChase then
+					setState("Chase", id, now)
+					if not direct then
+						navigation.Reset()
+						direct = true
+					end
+					humanoid:MoveTo(carrier.Position)
+				elseif visible and state == "Searching" then
+					if updateSearch(id, projected, center, grounded == true, observations, now) then
+						lastMotionAt, lastMotionPosition = now, root.Position
+						return
+					end
+				else
+					if direct then
+						stop()
+					end
+					local result = if projected and inBounds(projected)
+						then navigation.Follow(humanoid, root, projected)
+						else "failed"
+					if visible and (result == "failed" or result == "arrived") then
+						setState("Searching", id, now)
+						failedPrimary = projected
+						return
+					end
 				end
-			end
-			directChase = hasSight
-				and grounded
-				and projected ~= nil
-				and math.abs(projected.Y - (root.Position.Y - rootHeight)) <= config.GOAL_VERTICAL_TOLERANCE
-				and (goal - root.Position).Magnitude <= config.DIRECT_RANGE
-			if directChase then
-				setState("Chase", candidate.userId, now)
-			elseif
-				state == "Searching"
-				and updateSearch(candidate.userId, projected, center, grounded, players, now)
-			then
-				lastMotionAt, lastMotionPosition = now, root.Position
+				updateMotion(now)
 				return
-			elseif state == "Chase" then
-				if direct then
-					stop()
-				end
-				local result = if projected then navigation.Follow(humanoid, root, projected) else "failed"
-				if result == "failed" or result == "arrived" then
-					setState("Searching", candidate.userId, now)
-					failedPrimary = projected
-					return
-				end
 			end
-		else
-			setState("Patrol", 0, now)
 		end
 
-		if directChase then
-			if not direct then
-				navigation.Reset()
-				direct = true
+		-- The low-platform check can establish sight along the raised route
+		-- when the carrier's own support blocks the straight torso ray.
+		for _, hidden in observations do
+			if
+				(not tracked or hidden.candidate.userId == tracked)
+				and hidden.obstruction
+				and (hidden.root.Position - root.Position).Magnitude <= config.DIRECT_RANGE
+			then
+				local projected, _, grounded, support = resolveGoal(hidden.player, hidden.root)
+				if canCatchTarget(hidden, projected, grounded, support, now) and takeGifts(hidden, now) then
+					return
+				end
 			end
-			humanoid:MoveTo(goal)
-		elseif state == "Patrol" then
-			local patrolGoal = Vector3.new(patrolPoint.x, floor.Y, patrolPoint.z)
-			local result = navigation.Follow(humanoid, root, patrolGoal)
+		end
+
+		pursuit.Update(tracked ~= nil and eligible[tracked] == true, false)
+		local phase, id, memory = pursuit.Snapshot()
+		setState(phase, id or 0, now)
+		if memory then
+			if not walkMemory(phase, memory, now) then
+				return
+			end
+		else
+			local patrolPoint = config.PATROL[patrolIndex]
+			local goal = Vector3.new(patrolPoint.x, floor.Y, patrolPoint.z)
+			local result = navigation.Follow(humanoid, root, goal)
 			if result == "failed" or result == "arrived" then
 				nextPatrol(now)
 				stuckRetries = 0
 				return
 			end
 		end
-
-		if Navigator.HorizontalDistance(root.Position, lastMotionPosition) >= config.STUCK_DISTANCE then
-			lastMotionAt, lastMotionPosition = now, root.Position
-			stuckRetries = 0
-		elseif now - lastMotionAt >= config.STUCK_SECONDS then
-			lastMotionAt, lastMotionPosition = now, root.Position
-			stuckRetries += 1
-			stop()
-			if state == "Searching" then
-				fallbackGoal, retryGoal = nil, nil
-				fallbackIndex += 1
-				return
-			end
-			if stuckRetries >= config.STUCK_RETRIES then
-				if state == "Chase" then
-					setState("Searching", targetId, now)
-					return
-				end
-				patrolUntil = now + config.STUCK_SECONDS
-				setState("Patrol", 0, now)
-				nextPatrol(now)
-				stuckRetries = 0
-			end
-		end
+		updateMotion(now)
 	end
 
 	while true do
 		tick(os.clock())
+		publishPursuit(#Players:GetPlayers())
+		local desiredSpeed = if pursuit.CanAccelerate()
+				and os.clock() - announcedAt >= config.TELEGRAPH_SECONDS
+			then chaseSpeed
+			else config.PATROL_SPEED
+		if humanoid.WalkSpeed ~= desiredSpeed then
+			humanoid.WalkSpeed = desiredSpeed
+		end
 		task.wait(config.TICK_SECONDS)
 	end
 end

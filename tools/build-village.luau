@@ -11,10 +11,24 @@ assert(
 	"[GGE:VillageBuilder] Run only in Edit mode in the marked Gift Escape dev place."
 )
 
+-- Sync the exact source revision into the dev place before running the builder.
+-- Require a fresh clone so another Edit-mode run reads the latest synced config.
+local shared = game:GetService("ReplicatedStorage"):FindFirstChild("Shared")
+local config = shared and shared:FindFirstChild("Config")
+local outpostModule = config and config:FindFirstChild("Outpost")
+assert(
+	outpostModule and outpostModule:IsA("ModuleScript"),
+	"[GGE:VillageBuilder] Sync Shared.Config.Outpost first."
+)
+local outpostConfig = outpostModule:Clone()
+local layout = require(outpostConfig)
+outpostConfig:Destroy()
+
 local OWNER_ATTRIBUTE = "GGE_GeneratedBy"
 local OWNER_VALUE = "GreatGiftEscape.VillageBuilder"
 local rootClasses: { [string]: string } = {
 	Village = "Folder",
+	Outpost = "Folder",
 	PresentSpawns = "Folder",
 	Sleigh = "Model",
 	VillainSpawn = "Part",
@@ -82,7 +96,7 @@ local village = Instance.new("Folder")
 identify(village, "Village")
 
 local halfWidth, halfDepth = 88, 72
-local gateWidth = 20
+local gateWidth = layout.WALKWAY_WIDTH
 local wallHeight, wallOverhang = 18, 2
 local cabinEaveHeight = 17
 
@@ -118,45 +132,127 @@ for _, side in { -1, 1 } do
 	addWall("South" .. label .. "Wall", southWidth, 2, side * (halfWidth - southWidth / 2), halfDepth - 1)
 end
 
-local walkway = part(village, "LobbyWalkway", Vector3.new(gateWidth, 2, 24), Vector3.new(0, -1, 84), ice)
-part(village, "LobbyPlatform", Vector3.new(36, 2, 24), Vector3.new(0, -1, 108), snow)
+-- Santa's Outpost. The short, walled village threshold seals the floor seam
+-- without putting any of the safe hub inside the villain's navigation bounds.
+local outpost = Instance.new("Folder")
+identify(outpost, "Outpost")
+local bounds = layout.BOUNDS
+local platformStart = layout.PLATFORM_START_Z
+local platformWidth = bounds.maxX - bounds.minX
+local platformCenter = (bounds.minX + bounds.maxX) / 2
+local wallThickness = layout.WALL_THICKNESS
+local wallTop = layout.WALL_HEIGHT
+local halfWalkway = gateWidth / 2
 
--- The floor is continuous from the spawn to the gate. Rails protect its exposed edges.
-for _, side in { -1, 1 } do
-	local label = if side == -1 then "West" else "East"
-	local railWidth = 1
-	local walkwayEdge = walkway.Position.X + side * walkway.Size.X / 2
-	local walkwayRail = part(
-		village,
-		"LobbyWalkway" .. label .. "Rail",
-		Vector3.new(railWidth, 4, walkway.Size.Z),
-		Vector3.new(walkwayEdge - side * railWidth / 2, 2, walkway.Position.Z),
-		ice
-	)
-	assert(
-		walkwayRail.CanCollide
-			and walkwayRail.Size.Z == walkway.Size.Z
-			and walkwayRail.Position.Z == walkway.Position.Z
-			and walkwayRail.Position.X + side * walkwayRail.Size.X / 2 == walkwayEdge
-			and walkwayRail.Position.Y - walkwayRail.Size.Y / 2 == walkway.Position.Y + walkway.Size.Y / 2,
-		"[GGE:VillageBuilder] Walkway rail must cover the full " .. label .. " edge."
-	)
+local function floor(
+	parent: Instance,
+	name: string,
+	width: number,
+	x: number,
+	front: number,
+	back: number,
+	color: Color3
+)
 	part(
-		village,
-		"LobbyPlatform" .. label .. "Rail",
-		Vector3.new(1, 4, 24),
-		Vector3.new(side * 17.5, 2, 108),
-		ice
-	)
-	part(
-		village,
-		"LobbyShoulder" .. label .. "Rail",
-		Vector3.new(8, 4, 1),
-		Vector3.new(side * 14, 2, 96.5),
-		ice
+		parent,
+		name,
+		Vector3.new(width, layout.FLOOR_THICKNESS, back - front),
+		Vector3.new(x, -layout.FLOOR_THICKNESS / 2, (front + back) / 2),
+		color
 	)
 end
-part(village, "LobbyBackRail", Vector3.new(36, 4, 1), Vector3.new(0, 2, 119.5), ice)
+
+local function barrier(
+	parent: Instance,
+	name: string,
+	width: number,
+	depth: number,
+	x: number,
+	z: number
+): Part
+	return part(parent, name, Vector3.new(width, wallTop, depth), Vector3.new(x, wallTop / 2, z), ice)
+end
+
+floor(village, "OutpostThreshold", gateWidth, 0, halfDepth, bounds.minZ, ice)
+floor(outpost, "Walkway", gateWidth, 0, bounds.minZ, platformStart, ice)
+floor(outpost, "Platform", platformWidth, platformCenter, platformStart, bounds.maxZ, snow)
+
+for _, side in { -1, 1 } do
+	local label = if side == -1 then "West" else "East"
+	local walkwayWallX = side * (halfWalkway - wallThickness / 2)
+	barrier(
+		village,
+		"OutpostThreshold" .. label,
+		wallThickness,
+		bounds.minZ - halfDepth,
+		walkwayWallX,
+		(halfDepth + bounds.minZ) / 2
+	)
+	barrier(
+		outpost,
+		"Walkway" .. label .. "Wall",
+		wallThickness,
+		platformStart - bounds.minZ,
+		walkwayWallX,
+		(bounds.minZ + platformStart) / 2
+	)
+
+	local edge = if side == -1 then bounds.minX else bounds.maxX
+	barrier(
+		outpost,
+		"Platform" .. label .. "Wall",
+		wallThickness,
+		bounds.maxZ - platformStart,
+		edge - side * wallThickness / 2,
+		(platformStart + bounds.maxZ) / 2
+	)
+	-- Extend the shoulder to the inside edge of the walkway wall to seal the corner.
+	local inner = side * (halfWalkway - wallThickness)
+	barrier(
+		outpost,
+		"Shoulder" .. label .. "Wall",
+		math.abs(edge - inner),
+		wallThickness,
+		(edge + inner) / 2,
+		platformStart + wallThickness / 2
+	)
+end
+barrier(outpost, "BackWall", platformWidth, wallThickness, platformCenter, bounds.maxZ - wallThickness / 2)
+
+local gate = barrier(
+	outpost,
+	"Gate",
+	gateWidth - 2 * wallThickness,
+	layout.GATE_DEPTH,
+	0,
+	bounds.minZ + layout.GATE_DEPTH / 2
+)
+gate.Color = red
+gate.CanTouch = false
+
+local function pad(name: string, width: number, depth: number, x: number, z: number, color: Color3)
+	local thickness = layout.PLOT_THICKNESS
+	local block =
+		part(outpost, name, Vector3.new(width, thickness, depth), Vector3.new(x, thickness / 2, z), color)
+	block.CanCollide = false
+end
+
+local plotIndex = 0
+for _, z in layout.PLOT_ROWS do
+	for _, x in layout.PLOT_COLUMNS do
+		plotIndex += 1
+		pad(string.format("TreePlot_%02d", plotIndex), layout.PLOT_WIDTH, layout.PLOT_WIDTH, x, z, green)
+	end
+end
+pad("PrepArea", layout.PREP_WIDTH, layout.PREP_DEPTH, platformCenter, layout.PREP_Z, ice)
+local board = part(
+	outpost,
+	"Leaderboard",
+	Vector3.new(layout.BOARD_WIDTH, layout.BOARD_HEIGHT, layout.BOARD_DEPTH),
+	Vector3.new(platformCenter, layout.BOARD_HEIGHT / 2, bounds.maxZ - wallThickness - layout.BOARD_DEPTH / 2),
+	gold
+)
+board.CanCollide = false
 
 -- Closed cabins sit between the marker rows, leaving streets open on all sides.
 for _, x in { -36, 36 } do
@@ -188,6 +284,10 @@ for row = 1, spawnRows do
 		local index = (row - 1) * spawnColumns + column
 		local x = (column - (spawnColumns + 1) / 2) * 18
 		local z = (row - (spawnRows + 1) / 2) * 24
+		assert(
+			x < bounds.minX or x > bounds.maxX or z < bounds.minZ or z > bounds.maxZ,
+			"[GGE:VillageBuilder] Present marker inside the Outpost."
+		)
 		local marker = part(
 			presentSpawns,
 			string.format("PresentSpawn_%02d", index),
@@ -246,7 +346,7 @@ local maxFoothold = 5.6
 local jumpHeight = 7.2
 local ledgeClimbAllowance = 3
 local maxReachableTop = maxFoothold + jumpHeight + ledgeClimbAllowance
-for _, root in { village, sleigh } do
+for _, root in { village, sleigh, outpost } do
 	for _, descendant in root:GetDescendants() do
 		if descendant:IsA("BasePart") and descendant.CanCollide then
 			local top = descendant.Position.Y + descendant.Size.Y / 2
@@ -274,8 +374,9 @@ identify(lobbySpawn, "LobbySpawn")
 lobbySpawn.Anchored = true
 lobbySpawn.Neutral = true
 lobbySpawn.Duration = 0
-lobbySpawn.Size = Vector3.new(6, 0.4, 6)
-lobbySpawn.CFrame = CFrame.lookAt(Vector3.new(0, 0.2, 108), Vector3.new(0, 0.2, 0))
+lobbySpawn.Size = Vector3.new(layout.SPAWN_WIDTH, layout.SPAWN_THICKNESS, layout.SPAWN_WIDTH)
+local spawnPosition = Vector3.new(platformCenter, layout.SPAWN_THICKNESS / 2, layout.SPAWN_Z)
+lobbySpawn.CFrame = CFrame.lookAt(spawnPosition, spawnPosition - Vector3.zAxis)
 lobbySpawn.Color = green
 
 for _, oldRoot in previous do
@@ -283,7 +384,7 @@ for _, oldRoot in previous do
 		oldRoot:Destroy()
 	end
 end
-local newRoots: { Instance } = { village, presentSpawns, sleigh, villainSpawn }
+local newRoots: { Instance } = { village, outpost, presentSpawns, sleigh, villainSpawn }
 for _, newRoot in newRoots do
 	newRoot.Parent = world
 end

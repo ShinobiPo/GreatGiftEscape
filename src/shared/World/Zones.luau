@@ -52,7 +52,9 @@ function Zones.IsInExtractionRadius(id: string, pos: Position): boolean
 	end
 
 	local center = point.position
-	return (pos.x - center.x) ^ 2 + (pos.y - center.y) ^ 2 + (pos.z - center.z) ^ 2 <= point.radius ^ 2
+	-- Horizontal radius plus a height band lets players jump at the edge.
+	return math.abs(pos.y - center.y) <= Extraction.HEIGHT_TOLERANCE
+		and (pos.x - center.x) ^ 2 + (pos.z - center.z) ^ 2 <= point.radius ^ 2
 end
 
 return Zones
