@@ -37,7 +37,7 @@ function VillageInteractionService.Start()
 		deactivate: () -> ()
 	)
 		local station = village:FindFirstChild(name)
-		assert(station and station:IsA("BasePart"))
+		assert(station and station:IsA("BasePart"), "Missing interaction station: " .. name)
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.ActionText = "Activate"
 		prompt.ObjectText = label

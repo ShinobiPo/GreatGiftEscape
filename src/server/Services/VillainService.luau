@@ -870,7 +870,7 @@ function VillainService.Start()
 		settings.NOISE_RADIUS = district.noise
 		settings.MAX_CHASE_SECONDS = district.pursuit
 		for index = 1, district.guards do
-			local spawn = assert(district.spawns[index])
+			local spawn = assert(district.spawns[index], "Missing guard spawn: " .. districtName)
 			local name = if districtName == "Neighborhood"
 				then "Villain"
 				else districtName .. "Guard" .. index

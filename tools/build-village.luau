@@ -23,7 +23,7 @@ assert(
 local outpostConfig = outpostModule:Clone()
 local layout = require(outpostConfig)
 outpostConfig:Destroy()
-local villageModule = assert(config:FindFirstChild("Village")):Clone()
+local villageModule = assert(config:FindFirstChild("Village"), "Sync Shared.Config.Village first."):Clone()
 local arena = require(villageModule)
 villageModule:Destroy()
 
@@ -100,7 +100,7 @@ identify(village, "Village")
 
 local halfWidth, halfDepth = arena.BOUNDS.maxX, arena.BOUNDS.maxZ
 local north = arena.BOUNDS.minZ
-local depth = halfDepth - north
+local villageDepth = halfDepth - north
 local centerZ = (halfDepth + north) / 2
 local gateWidth = layout.WALKWAY_WIDTH
 local wallHeight, wallOverhang = 18, 2
@@ -127,11 +127,11 @@ local function addWall(name: string, width: number, depth: number, x: number, z:
 	return wall
 end
 
-part(village, "Snowfield", Vector3.new(2 * halfWidth, 2, depth), Vector3.new(0, -1, centerZ), snow)
+part(village, "Snowfield", Vector3.new(2 * halfWidth, 2, villageDepth), Vector3.new(0, -1, centerZ), snow)
 local northWall = addWall("NorthWall", 2 * halfWidth, 2, 0, north + 1)
 for _, side in { -1, 1 } do
 	local label = if side == -1 then "West" else "East"
-	addWall(label .. "Wall", 2, depth, side * (halfWidth - 1), centerZ)
+	addWall(label .. "Wall", 2, villageDepth, side * (halfWidth - 1), centerZ)
 
 	local southWidth = halfWidth - gateWidth / 2
 	addWall("South" .. label .. "Wall", southWidth, 2, side * (halfWidth - southWidth / 2), halfDepth - 1)
