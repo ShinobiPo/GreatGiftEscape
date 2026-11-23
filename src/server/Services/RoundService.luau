@@ -3,6 +3,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared.Config.GameConfig)
@@ -13,8 +14,10 @@ local Leaderboard = require(Shared.Round.Leaderboard)
 
 type DataService = typeof(require(script.Parent.DataService))
 type PresentService = typeof(require(script.Parent.PresentService))
+type MovementGuard = typeof(require(script.Parent.MovementGuard))
 local data: DataService
 local presents: PresentService
+local movement: MovementGuard
 
 local INTERMISSION, ROUND, RESULTS = "Intermission", "Round", "Results"
 local phaseChanged = Instance.new("BindableEvent")
@@ -24,6 +27,7 @@ local cycle: RoundCycle.Cycle? = nil
 function RoundService.Init(services: { [string]: any })
 	data = services.DataService
 	presents = services.PresentService
+	movement = services.MovementGuard
 end
 
 function RoundService.GetState(): (string, number)
@@ -38,6 +42,22 @@ end
 function RoundService.IsRoundActive(): boolean
 	local phase, secondsLeft = RoundService.GetState()
 	return phase == ROUND and secondsLeft > 0
+end
+
+local function returnToOutpost(player: Player, spawn: SpawnLocation)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not character or not root or not root:IsA("BasePart") or not humanoid or humanoid.Health <= 0 then
+		return -- An incoming or respawning character uses RespawnLocation.
+	end
+
+	local height = spawn.Size.Y / 2 + GameConfig.Outpost.SPAWN_RETURN_CLEARANCE
+	local destination = spawn.CFrame + Vector3.new(0, height, 0)
+	movement.Rebase(player, destination.Position)
+	character:PivotTo(destination * root.CFrame:ToObjectSpace(character:GetPivot()))
+	root.AssemblyLinearVelocity = Vector3.zero
+	root.AssemblyAngularVelocity = Vector3.zero
 end
 
 function RoundService.Start()
@@ -99,6 +119,27 @@ function RoundService.Start()
 		return rankings
 	end
 
+	local spawn = Workspace:WaitForChild("LobbySpawn")
+	assert(spawn:IsA("SpawnLocation"), "Workspace.LobbySpawn must be a SpawnLocation")
+	local outpost = Workspace:FindFirstChild("Outpost")
+	local gate = outpost and outpost:FindFirstChild("Gate")
+	-- Older dev maps have a LobbySpawn but no gate until the builder is rerun.
+	assert(not outpost or (gate and gate:IsA("BasePart")), "Workspace.Outpost.Gate must be a BasePart")
+
+	local function applyOutpostPhase(phase: string, players: { Player })
+		local open = phase == ROUND
+		if gate and gate:IsA("BasePart") then
+			gate.CanCollide = not open
+			gate.CanQuery = not open
+			gate.Transparency = if open then GameConfig.Outpost.GATE_OPEN_TRANSPARENCY else 0
+		end
+		if not open then
+			for _, player in players do
+				returnToOutpost(player, spawn)
+			end
+		end
+	end
+
 	local currentCycle = RoundCycle.new({
 		{ name = INTERMISSION, seconds = config.INTERMISSION_SECONDS * scale },
 		{ name = ROUND, seconds = config.ROUND_SECONDS * scale },
@@ -107,6 +148,7 @@ function RoundService.Start()
 	cycle = currentCycle
 
 	local function syncPlayer(player: Player)
+		player.RespawnLocation = spawn
 		local phase, secondsLeft = RoundService.GetState()
 		event:FireClient(player, phase, secondsLeft)
 		if phase == RESULTS then
@@ -120,6 +162,7 @@ function RoundService.Start()
 	end
 
 	local lastPhase, lastSeconds, _, lastRevision, firstDuration = currentCycle.Get()
+	applyOutpostPhase(lastPhase, Players:GetPlayers())
 	Log.info("RoundService", string.format("-> %s (%gs)", lastPhase, firstDuration))
 	phaseChanged:Fire(lastPhase)
 
@@ -130,6 +173,7 @@ function RoundService.Start()
 		if revision ~= lastRevision then
 			-- Finalize synchronously before publishing the new phase or starting another round.
 			local finished = if lastPhase == ROUND then endRound(players) else nil
+			applyOutpostPhase(phase, players)
 			if phase == ROUND then
 				data.StartRound()
 			end
