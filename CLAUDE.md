@@ -5,9 +5,8 @@ placeId 70715757226964). Never open, edit, save or publish the ASCENSION place f
 use any ASCENSION DataStore.
 
 ## Roles
-- **Codex** writes code on feature branches and opens PRs to GitHub (see AGENTS.md).
-- **Claude** integrates: pulls the PR branch, syncs `src/` into the GGE dev place in Studio, playtests,
-  records evidence in `docs/Test_Results.md`, and reports PASS/FAIL on the PR (after approval to comment).
+- **Codex and Claude** can each implement, sync, and test on an assigned feature branch. Follow the
+  active-writer and exact-checkpoint procedure in `docs/Workflow_Codex_Claude.md`.
 - **Owner** approves merges, publishing, spending (budget: $0), new tools, and anything outward-facing.
 
 ## Studio safety
