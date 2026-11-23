@@ -64,6 +64,8 @@ source: session state + local checks
     Findings: the sleigh deck rear edge is slow to catch (15–50 s); scarcity doesn't reduce solo gifts/min
     (20.0 vs 19.0); multi-player present competition NOT VERIFIED. #36 / #37 / #38 still open.
   - Issue #30 stays open (Controller Emulator checks outstanding).
+  - **Owner playtest #2** (2026-11-22, `main` @ `a2b23e9`): does not pass (boring, villain too easy, no replay
+    desire); 0 catches in 2 rounds ([[Test_Results]] § Owner playtest #2). **Sprint 2:** [[Sprint2_Plan]] PROPOSED.
 - **M1-7 Round reset + results:** issue #20; PR #27 (Codex, head `32e2b2e`) IMPLEMENTED and TESTED solo in Studio
   by Claude: reset, coins kept, respawns cancelled, 40 fresh presents, boundary rejection, results panel,
   phone layout PASS ([[Test_Results]] § M1-7). Multiplayer ranking/tie/leaver/late-join NOT VERIFIED in Studio
@@ -124,10 +126,12 @@ Phase done: PR #2 tested twice in the local GGE dev place: 5bd7d5d (superseded),
             merged as 9b3556b (owner-approved).
             Sprint 1: A0 done; A2 PR #42 merged as d14904c (3 rounds); A1 PR #40 merged as 7370273
             (4 rounds); A3 PR #41 merged as a2b23e9; combined retest core PASS with 3 findings.
-Exact next action: owner playtest #2 on main @ a2b23e9 (USER-REPORTED); then Sprint 2 issues for the sleigh
-                   rear-edge catch, scarcity tuning and the outward rail fall; Controller Emulator checks still
-                   outstanding (#30).
-Approval needed: Sprint 2 issues; closing #36/#37/#38. Figma is the future UI design tool; no redesign until M1 closes.
+            Owner playtest #2 on main @ a2b23e9: boring, villain too easy (gives up out of sight), gifts not
+            engaging; 0 catches in 2 rounds (Test_Results § Owner playtest #2). Owner direction: no more
+            balance-only passes; Sprint 2 = pursuit, extraction, Santa's Outpost, rewards/trees, escalation.
+Exact next action: Command Center review of Sprint2_Plan (PROPOSED); then S2-0 scaffolding issue for Codex.
+Approval needed: Sprint2_Plan scope + lanes; extraction location; catch penalty; persistence gate timing;
+                 closing #36/#37/#38; docs PR for this branch. Figma is the future UI tool; no redesign yet.
 
 Test kit: places/test-kit/ (git-ignored): PROCEDURE-M1-3.md, make-checks.mjs, capture.client.luau,
           analyze-round-log.client.luau, hud-layout.client.luau, make-partial-sync.mjs. Multiplayer: owner starts
@@ -162,9 +166,9 @@ Snapshot: places/backups/GGE_Dev_2026-11-21_pre-PR2.rbxl (empty baseplate),
           places/backups/GGE_Dev_2026-11-22_pre-PR40-5308eac / -e3e989b / -22ab898.rbxl,
           places/backups/GGE_Dev_2026-11-22_pre-PR41.rbxl (scripts = main @ 7370273)
 
-Evidence: [[Test_Results]] § M1-1 … § Sprint 1 combined retest (main @ a2b23e9)
+Evidence: [[Test_Results]] § M1-1 … § Owner playtest #2 (main @ a2b23e9); plan: [[Sprint2_Plan]]
 Load next: CLAUDE.md, AGENTS.md, this note, Milestones, Game_Design, Test_Results § M1-7
-Open items: owner playtest #2; Sprint 2: sleigh rear-edge catch, scarcity tuning, outward rail fall;
+Open items: Sprint2_Plan review (Sprint 1 leftovers folded in, § 5);
             controller emulator checks; phone toast layout; real network;
             #17/#23 roadmap proposals (owner)
 NOT VERIFIED: literal Command Bar paste; jump over 4-stud rails; >4 players; real network latency;

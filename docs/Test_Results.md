@@ -749,3 +749,48 @@ Studio Edit and the 3-player server were both 24/24 byte-exact to `main`, with 8
 - prompts in background clients needed a scripted camera.
 
 **Outcome:** core mechanics PASS on `main` @ `a2b23e9`. Owner playtest #2 next.
+
+## Owner playtest #2, `main` @ `a2b23e9` (2026-11-22)
+
+### USER-REPORTED (owner's own words, lightly cleaned up; not Claude's assessment)
+Solo, keyboard and mouse, Studio Play, full-length timing, after all of Sprint 1 (A1 map, A2 villain, A3 scarcity).
+
+| Question | Owner verdict |
+|---|---|
+| Fun | **Boring** |
+| Villain | **Too easy; not aggressive enough** hunting the player down. It would walk away when the player was out of sight behind a building |
+| Replayability | **No**: gifts are boring and not engaging |
+| Gift scarcity | Okay, but still slightly too many; should be a bit scarcer |
+| Safe spots | Anywhere out of sight |
+| Frustrations | None |
+
+**Owner direction (2026-11-22):**
+- Stop making minor balance-only revisions to the graybox loop.
+- Plan the next sprint around:
+  1. persistent, fair pursuit;
+  2. an extraction mechanic with risk/reward;
+  3. Santa's Outpost as a safe hub;
+  4. valuable rewards, progression and player-owned Christmas trees;
+  5. escalating danger, with future support for multiple villains.
+
+The plan is in [[Sprint2_Plan]].
+
+### CLAUDE-RUN (server Output from the same session; automated, separate from the owner's verdict)
+| Metric | Round 1 | Round 2 |
+|---|---|---|
+| Gifts banked | 20 (4 banks of 5, 100 coins) | 10 (2 banks of 5, 50 coins); Results `#1 … 10 gifts (50 coins)` |
+| Catches | 0 | 0 |
+| Chases dropped | 2 × `Chase -> Patrol` without a catch | 3 × `lost interest` |
+| Other server rejections | — | 1 `reject distance`, 1 `reject capacity` (normal play) |
+| Game-code errors / warnings | 0 | 0 |
+
+Compared with playtest #1 (1 catch, 7 banks in under 3 minutes), Sprint 1 made the villain **no more threatening** to a human player: 0 catches in 2 rounds.
+
+### Root cause of "walks away when out of sight" (Claude, code reading of `main` @ `a2b23e9`)
+The villain does not track sight when deciding to give up. It drops a chase for three other reasons, and in play these look like losing sight:
+
+1. **Time limit.** `Policy.NewInterest` gives each target a fixed 7 s chase window (`LOSE_INTEREST_SECONDS`). When it expires, the villain logs `lost interest` and ignores that player for 4 s, whether or not it can see them.
+2. **No memory.** Target selection (`interest.Select`) only considers carriers inside `CHASE_RADIUS` 55 right now. Once a player leaves that radius, the villain has no last-known position, no investigation and no search: it switches straight to Patrol.
+3. **Slower than the player.** The villain moves at 12 studs/s solo (14 in multiplayer) and the player at 16. Breaking sight behind a cabin adds path detours, so the gap grows until 1 or 2 ends the chase.
+
+Line of sight is only used for direct steering and catching (`DIRECT_RANGE` 18).

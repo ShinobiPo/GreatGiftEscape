@@ -83,6 +83,8 @@ District expansion within a new builder section. Only after the owner says the c
 **Sprint 1 exit:** no rooftop safe spots; gifts are visibly scarce; the villain never gives up on a reachable
 carrier because of a path failure; § M1-8 exploit regression still PASS; owner playtest #2 recorded (USER-REPORTED).
 
+**After owner playtest #2 (2026-11-22):** Sprint 1 exit met technically, but the owner still found the game boring. A4/A5 and parts of Phase B are superseded by [[Sprint2_Plan]] (PROPOSED).
+
 ## 5. Testing plan (every milestone)
 1. **CI unit tests** for each pure rule (Policy, scarcity scheduler, event picker).
 2. **Claude Studio pass** (byte-exact sync, backup first): the milestone's acceptance table, the § M1-8 exploit
