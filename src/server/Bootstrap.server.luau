@@ -29,6 +29,7 @@ local ORDER = {
 	"ExtractionService",
 	"VillainService",
 	"VillageInteractionService",
+	"BuildingService",
 	"RoundService",
 }
 

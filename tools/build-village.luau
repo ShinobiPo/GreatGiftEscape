@@ -266,8 +266,90 @@ local function cover(name: string, x: number, z: number, width: number, length: 
 	table.insert(obstacles, block)
 end
 
+local buildings = Instance.new("Folder")
+identify(buildings, "EnterableBuildings")
+buildings.Parent = village
+
+local function building(name: string, x: number, z: number, width: number, depth: number, color: Color3)
+	local shell = Instance.new("Folder")
+	identify(shell, name)
+	shell.Parent = buildings
+	local height = 18
+	local doorWidth, doorHeight = 8, 9
+	local windowWidth, sill, lintel = 6, 3.5, 10
+	local halfX, halfZ = width / 2, depth / 2
+	local windowZ = z + 2
+	local function piece(label: string, size: Vector3, position: Vector3): Part
+		local block = part(shell, label, size, position, color)
+		table.insert(obstacles, block)
+		return block
+	end
+	piece("Roof", Vector3.new(width + 1, 1, depth + 1), Vector3.new(x, height + 0.5, z))
+	piece("WestWall", Vector3.new(1, height, depth), Vector3.new(x - halfX, height / 2, z))
+	for _, side in { -1, 1 } do
+		local edge = z + side * halfZ
+		local label = if side < 0 then "North" else "South"
+		local flank = (width - doorWidth) / 2
+		for _, sign in { -1, 1 } do
+			piece(
+				label .. "Wall" .. sign,
+				Vector3.new(flank, height, 1),
+				Vector3.new(x + sign * (doorWidth + flank) / 2, height / 2, edge)
+			)
+		end
+		piece(
+			label .. "Header",
+			Vector3.new(doorWidth, height - doorHeight, 1),
+			Vector3.new(x, (height + doorHeight) / 2, edge)
+		)
+		local door = piece(label .. "Door", Vector3.new(doorWidth, doorHeight, 0.7), Vector3.new(x, doorHeight / 2, edge))
+		door:SetAttribute("GGEDoor", true)
+		door.Color = green
+		local modifier = Instance.new("PathfindingModifier")
+		identify(modifier, "OpenableDoor")
+		modifier.PassThrough = true
+		modifier.Parent = door
+	end
+
+	local east = x + halfX
+	local lowZ, highZ = z - halfZ, z + halfZ
+	for _, edge in { lowZ, highZ } do
+		local side = if edge < windowZ then -1 else 1
+		local openingEdge = windowZ + side * windowWidth / 2
+		piece(
+			"EastWall" .. side,
+			Vector3.new(1, height, math.abs(edge - openingEdge)),
+			Vector3.new(east, height / 2, (edge + openingEdge) / 2)
+		)
+	end
+	piece("Sill", Vector3.new(1, sill, windowWidth), Vector3.new(east, sill / 2, windowZ))
+	piece(
+		"WindowHeader",
+		Vector3.new(1, height - lintel, windowWidth),
+		Vector3.new(east, (height + lintel) / 2, windowZ)
+	)
+	local panel = piece(
+		"WindowGuard",
+		Vector3.new(0.7, lintel - sill, windowWidth),
+		Vector3.new(east, (lintel + sill) / 2, windowZ)
+	)
+	panel.Transparency = 0.75
+	panel.Material = Enum.Material.Glass
+	for _, side in { -1, 1 } do
+		local label = if side < 0 then "WindowInside" else "WindowOutside"
+		makeMarker(part(shell, label, Vector3.one, Vector3.new(east + side * 3.5, 3.1, windowZ), ice))
+	end
+end
+
+building("Snowy Cabin", -83, 34, 18, 16, red)
+building("Toy Workshop", 84, 30, 20, 27, ice)
+building("Gift Warehouse", 85, -106, 29, 23, gold)
+
 for _, x in { -108, -83, -37 } do
 	for _, z in { -13, 34 } do
+		if x == -83 and z == 34 then
+			continue
+		end
 		cover(string.format("Cabin_%d_%d", x, z), x, z, 15, 16, red)
 	end
 end
@@ -277,7 +359,6 @@ cover("TreeMarketNorth", -7, -38, 10, 8, green)
 cover("WestExtractionScreen", -24, -13, 2, 11, green)
 cover("EastExtractionScreen", 24, 53, 2, 11, red)
 cover("FactoryWestWing", 34, 27, 19, 24, ice)
-cover("FactoryPress", 84, 30, 19, 27, ice)
 cover("FactoryLoading", 81, -14, 21, 18, red)
 cover("FactoryEastWing", 118, -11, 11, 36, ice)
 cover("FactoryStockroom", 35, -28, 18, 15, ice)
@@ -286,7 +367,6 @@ cover("VaultEastWall", 28, -81, 19, 7, gold)
 cover("VaultPackingWest", -27, -111, 19, 12, red)
 cover("VaultPackingEast", 29, -111, 20, 12, red)
 cover("VaultWestAnnex", -86, -110, 29, 23, ice)
-cover("VaultEastAnnex", 85, -106, 29, 23, ice)
 cover("VaultWestScreen", -88, -68, 25, 7, ice)
 cover("VaultEastScreen", 89, -67, 25, 7, ice)
 
@@ -345,6 +425,17 @@ for _, district in { "Neighborhood", "Factory", "Vault" } do
 	assert(count >= 8, "Too few clear gift markers in " .. district)
 end
 
+for _, spec in {
+	{ name = "CabinInterior", district = "Neighborhood", x = -83, z = 34 },
+	{ name = "WorkshopInterior", district = "Factory", x = 84, z = 30 },
+	{ name = "WarehouseInterior", district = "Vault", x = 85, z = -106 },
+} do
+	local marker = part(presentSpawns, spec.name, Vector3.one, Vector3.new(spec.x, 0.5, spec.z), snow)
+	marker:SetAttribute("GiftDistrict", spec.district)
+	makeMarker(marker)
+	markerCount += 1
+end
+
 local sleigh = Instance.new("Model")
 identify(sleigh, "Sleigh")
 -- Studio measured the villain's front approach near Z -61. The deck ends at
@@ -395,6 +486,9 @@ local maxReachableTop = maxFoothold + jumpHeight + ledgeClimbAllowance
 for _, root in { village, sleigh, outpost } do
 	for _, descendant in root:GetDescendants() do
 		if descendant:IsA("BasePart") and descendant.CanCollide then
+			if descendant:GetAttribute("GGEDoor") or descendant.Name == "WindowGuard" then
+				continue
+			end
 			local top = descendant.Position.Y + descendant.Size.Y / 2
 			if root == sleigh and top <= maxLowSurface then
 				local rear = descendant.Position.Z - descendant.Size.Z / 2

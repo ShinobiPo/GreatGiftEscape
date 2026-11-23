@@ -58,6 +58,16 @@ local Village = {
 			gifts = { Rare = 8, Golden = 2 },
 		},
 	},
+	BUILDINGS = {
+		DoorRange = 8,
+		DoorCooldown = 1,
+		DoorOpenTime = 5,
+		DoorPollSeconds = 0.2,
+		GuardDoorRange = 7,
+		WindowRange = 5,
+		WindowCooldown = 1.5,
+		WindowHeightTolerance = 1.5,
+	},
 	INTERACTIONS = {
 		Range = 9,
 		GateSeconds = 4,
