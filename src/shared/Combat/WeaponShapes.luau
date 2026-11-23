@@ -98,24 +98,18 @@ local gingerbread: { Piece } = {
 }
 -- GB_03 / GB_04: four candy emitters in a 2×2 grid, cream rings and warm glowing inserts.
 for _, offset in { { -0.218, 0.15 }, { -0.218, 0.56 }, { 0.218, 0.15 }, { 0.218, 0.56 } } do
-	table.insert(
-		gingerbread,
-		{
-			shape = "Cylinder",
-			size = { 0.38, 0.38, 0.38 },
-			pos = { offset[1], offset[2], -2.02 },
-			color = RUBY,
-		}
-	)
-	table.insert(
-		gingerbread,
-		{
-			shape = "Cylinder",
-			size = { 0.41, 0.41, 0.06 },
-			pos = { offset[1], offset[2], -2.17 },
-			color = CREAM,
-		}
-	)
+	table.insert(gingerbread, {
+		shape = "Cylinder",
+		size = { 0.38, 0.38, 0.38 },
+		pos = { offset[1], offset[2], -2.02 },
+		color = RUBY,
+	})
+	table.insert(gingerbread, {
+		shape = "Cylinder",
+		size = { 0.41, 0.41, 0.06 },
+		pos = { offset[1], offset[2], -2.17 },
+		color = CREAM,
+	})
 	table.insert(gingerbread, {
 		shape = "Cylinder",
 		size = { 0.2, 0.2, 0.04 },
