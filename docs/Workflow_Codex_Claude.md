@@ -20,8 +20,8 @@ Owner ──issue──▶ GitHub ──▶ Codex (cloud, connected to the repo)
 ## AI development relay
 
 Command Center assigns one active writer (Codex or Claude) per feature branch and worktree. Both
-partners can implement and test. The example below assigns Codex to implementation and Claude to
-Studio verification. GitHub holds the active code checkpoint. Record reusable lessons in the
+partners can implement and test. The diagram above assigns Codex to implementation and Claude to
+Studio verification. GitHub holds the active code checkpoint. The initial relay note can name a separate, already active PR. Record reusable lessons in the
 ASCENSION LABS Obsidian vault and keep current task state in GitHub.
 
 1. **Outgoing partner:** Commit a coherent checkpoint and run relevant checks. In a clean feature
@@ -58,7 +58,7 @@ ASCENSION LABS Obsidian vault and keep current task state in GitHub.
 - Repository setting: **delete branch on merge = on** (set 2026-11-21).
 - Branch protection and rulesets are **not available** on a private repository on GitHub Free (API answers
   "Upgrade to GitHub Pro"). Under the $0 rule, `main` is protected by convention: Codex and Claude never push
-  to it directly; the owner merges only PRs whose CI `ci / check` passed and Claude reported PASS.
+  to it directly; the owner merges only PRs whose CI `ci / check` passed and the assigned verifier reported PASS.
 - Recommended merge method: squash (one commit per PR). Not enforced; owner's choice.
 - Local clone config: `push.autoSetupRemote`, `fetch.prune`, `pull.ff=only`.
 
