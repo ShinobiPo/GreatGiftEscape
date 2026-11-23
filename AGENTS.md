@@ -13,6 +13,8 @@ Roblox game source managed as files with Rojo (`default.project.json`). Luau, `-
 4. Add every new remote name to `src/shared/Remotes.luau`; never create remotes elsewhere.
 5. Tunable numbers belong in `src/shared/Config/GameConfig.luau`.
 
+For Codex ? Claude transfers, follow the active writer and exact-checkpoint procedure in `docs/Workflow_Codex_Claude.md`.
+
 ## Hard rules
 - Server-authoritative. Validate every client argument (type, range, integer-ness, distance, rate, round state).
 - No third-party asset IDs, marketplace models, paid tools or external HTTP calls. Placeholder Parts only.
@@ -20,5 +22,5 @@ Roblox game source managed as files with Rojo (`default.project.json`). Luau, `-
 - No `loadstring`, no `getfenv`/`setfenv`, no admin/cheat commands reachable by players.
 - Code must pass `selene src` and `stylua --check src` (CI runs both, plus `rojo build`).
 
-## What you cannot verify (Claude does)
-You cannot run Roblox Studio. Describe expected in-game behaviour precisely in the PR so Claude can test it.
+## Studio verification
+Use the marked GGE development place when Studio access is available. Describe expected in-game behaviour in the PR so either partner can verify it.
