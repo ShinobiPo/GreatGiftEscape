@@ -678,3 +678,74 @@ Every Studio candidate was **isolated**: `main`'s original map (walls/caps 10) p
 - prompts in background clients needed a scripted camera.
 
 **Outcome:** PASS at `7d518de`. Merged (owner-approved) as `d14904c`, 2026-11-22. `places/GGE_Dev.rbxl` = `main` @ `d14904c` (original map). Issue #38 stays open until A1 lands and the combination is retested.
+
+## Sprint 1 A1 — Remove unreachable map perches, PR #40 (CLAUDE-RUN, 2026-11-22)
+
+Scope: PR #40 (`codex/36-unreachable-perches`, `Refs #36`), `tools/build-village.luau` only. Each candidate was this PR's map plus `main`'s scripts at the time (including the merged PR #42 villain from `5308eac` on), with nothing from PR #41. The builder was run twice in Edit mode (whitespace-compacted pastes of the exact file). Backups: `places/backups/GGE_Dev_2026-11-22_pre-PR40*.rbxl`.
+
+| Round | Verdict | Key evidence |
+|---|---|---|
+| `b891e69` (walls / cabins 14, backrest non-collidable) | NEEDS CHANGES | Cabins held 6/6 from a 4-stud step. **Walls climbable**: the humanoid steps up about 3 studs onto a ledge with no overhang. **Solo route: lobby walkway rail (top 4) → SouthWestWall top**, walked 30 studs along it. A 2-stud sleigh / north-wall pocket the villain can't path into |
+| `5308eac` (walls 18 + 2-stud overhang caps, cabins 17, rails set back 2, sleigh infill) | NEEDS CHANGES | All 11 targets held from 4- and 5.6-stud steps; rail route blocked; pocket sealed; 83 objects idempotent; paths 40/40. **New fall hazard**: the setback left a 2-stud unguarded walkway edge at the gate (walked west from (−7, 3, 73) → fell off the map) |
+| `e3e989b` (full-length rails restored) | NEEDS CHANGES | Gate edge fixed both sides; rails → wall ends peak about 16 vs 18. **Rear sleigh deck safe spot**: the infill made the 3.5-stud deck 8 studs deep. A carrier at (0 / 4, 6.6, −69) was never caught over 2 rounds; at (0, 6.6, −64) it was caught |
+| `22ab898` (deck 4 deep, pocket filled with an 18-stud wall block, deck-depth assert) | **PASS** | Deck probes caught: (0, −64) 2.3 s, (0, −65.9) 15.2 s, (±7.5, −65.9) 8.4 / 13.0 s. Old spots are inside solid geometry. Rear corners: no climb (peak 12.0) and caught 7.6 / 5.0 s. Bank +5. 83 objects ×2, 40 markers; paths 40/40 + BankZone + sleigh sides; patrol ≥ 16.3; Output clean. Merged (owner-approved) as `7370273` |
+
+**Pre-existing, not from this PR:** jumping *outward* over the 4-stud lobby walkway rails drops a player off the map. The rails are unchanged from `main`; the M1 handoff listed this as NOT VERIFIED. It needs a follow-up.
+
+## Sprint 1 A3 — Gift scarcity, PR #41 (CLAUDE-RUN, 2026-11-22)
+
+Scope: PR #41 (`codex/37-gift-scarcity`, `Refs #37`):
+- `PresentService`, `RespawnTickets`, `GameConfig.Presents` (`MAX_ACTIVE` 24, `RESPAWN_SECONDS` 25, `RESPAWN_JITTER_SECONDS` 5);
+- tests.
+
+Tested as the **merge with current `main`** (tree `3a80952` = `main` @ `7370273` + `83e76d3`). The later branch commit `40527c2` (merge of `main`) has identical `src` / `tools` / `tests`, with CI green. Backup `GGE_Dev_2026-11-22_pre-PR41.rbxl`.
+
+| Test | Result |
+|---|---|
+| Round start | 24 presents on 40 markers. The next round was also 24, no duplicates, a different random set (15 / 24 overlap) |
+| Cap | Never more than 24 present |
+| Respawn | 3 isolated pickups replaced after 22.5 / 29.3 / 28.9 s, each on a different marker (`_38` → `_08`, `_39` → `_40`, `_40` → `_04`) |
+| Pending respawn at round end | Reset despawned 23; 0 presents through Results and Intermission (no leftover refill); next round exactly 24 |
+| Full sack | 6th pickup `reject capacity`; bank +25; 10-fire burst pays once (`empty`, `rate`) |
+| Output | No game-code errors or warnings |
+
+**Outcome:** PASS (functional). Merged (owner-approved) as `a2b23e9`. The gifts-per-minute target is measured in the combined retest below.
+
+## Sprint 1 combined retest, `main` @ `a2b23e9` (CLAUDE-RUN, 2026-11-22)
+
+Studio Edit and the 3-player server were both 24/24 byte-exact to `main`, with 83 generated objects, 18-stud walls and the 4-stud sleigh deck. Rounds were full length.
+
+| Area | Result |
+|---|---|
+| Teleport-bank (lobby → sleigh) | PASS: no payout, snapped back |
+| WalkSpeed 50 for 5 s | PASS: reached z 60 only, bank `distance` |
+| Pursuit / catch | PASS: caught in 4.3 s solo; many catches in multiplayer |
+| Target switching (3 players) | PASS: caught P1, then chased and caught P2 |
+| Scarcity | PASS: 24 at round start, cap held, presents thinned to 12–16 under collection |
+| Banking / Results | PASS: banks credited; Results `#1 Player1 (you) · 3 gifts · 15 coins` |
+| Isolation | PASS: separate per-player state; 0 movement-guard notices |
+| Path budget | PASS: ≤ 3 computes per second |
+| Output | PASS: no game-code errors or warnings (server + clients) |
+
+**Findings (for Sprint 2):**
+1. **Sleigh deck rear edge is slow to catch.** A carrier at (0, 6.6, −65.9) was caught after about 50 s this run (15.2 s in the PR #40 run). The villain's Searching wait point is about 7 studs out, beyond the 5.5-stud low-platform catch range. Options: a closer fallback in front of the deck, low catch range about 6.5, or a deck about 3 deep.
+2. **Scarcity doesn't reduce solo collection.** The same bot over 60 s from round start, villain held aside:
+
+   | Config | Pickups per minute | Fewest presents in world |
+   |---|---|---|
+   | New: 24 / 25 ± 5 s | 20.0 | 14 |
+   | Old: 40 / 6 s (Studio-only config edit, restored byte-exact) | 19.0 | 36 |
+
+   The "about 50 % fewer" target is **not met solo**. Effect with several competing players: NOT VERIFIED.
+3. **Villain vs a non-evading collector:** one bot made 18 pickups, 1 bank and was caught 10 times in 90 s (3-player session). Useful balance data for owner playtest #2.
+
+**NOT VERIFIED:**
+- multi-player present competition (bots in background Studio windows barely act);
+- phone, physical devices, real network.
+
+**Test harness notes:**
+- player movement used in-budget hops (≤ 18 studs/s) with a stuck fallback;
+- the villain was held still for exploit checks and measurements;
+- prompts in background clients needed a scripted camera.
+
+**Outcome:** core mechanics PASS on `main` @ `a2b23e9`. Owner playtest #2 next.
