@@ -26,3 +26,6 @@ use any ASCENSION DataStore.
 Tests run in Studio (UI tests reported separately from direct server tests); Output checked; evidence in
 `docs/Test_Results.md`; handoff updated in `docs/AI_HANDOFF.md`; `node tools/docs-check.mjs` OK.
 No commit, push, merge or publish without owner approval.
+
+## Design guidance
+For game design/fun/level/extraction/UI feel decisions, read `.claude/skills/ascension-game-design/SKILL.md` and only its relevant reference; obey existing `AGENTS.md` and `docs/AI_HANDOFF.md`.

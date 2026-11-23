@@ -21,3 +21,7 @@ source: active Git checkpoint (PR 63), Figma handoff from PR 62
 - Components - HUD/Vitals, HUD/Extraction, HUD/Signal Chip, HUD/Loot Counter, HUD/Villain Threat, HUD/Weapon Slot, HUD/Throwable Slot, HUD/Touch Button, UI/Button / Primary, UI/Panel, and Icon/*.
 - Tokens - Ink #111C2B, panel #192A3B, snow #F5F7F2, cranberry #F16675, evergreen #4BC89C, gold #FFD27A, cyan #80EBF4. Barlow Condensed display, Inter UI (the Roblox build uses Oswald and Builder Sans), 4–48 px spacing, 12 px panel radius. Code copy: `src/client/Controllers/Hud/Theme.luau`.
 - Shield capacity and price values in the mockup are illustrative; shields, throwables and the touch Fire button await separate gameplay authorization.
+
+## Installed skills
+
+- `ascension-game-design` v1.0.0 (ASCENSION LABS Game Design Skill v1, 2026-11-23): router at `.claude/skills/ascension-game-design/SKILL.md` with 5 references. Canonical package, GGE fun audit and source ledger: LABS vault `Knowledge_Library/Game_Design/ASCENSION_GameDesign_Skill_v1/`. Design guidance only, not permission to edit or merge.
