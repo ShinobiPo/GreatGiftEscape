@@ -6,6 +6,8 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local config = require(Shared.Config.GameConfig).Presents
 local Log = require(Shared.Util.Log)
+local Noise = require(script.Parent.Parent.Villain.Noise)
+local Village = require(Shared.Config.Village)
 local Remotes = require(Shared.Remotes)
 local PresentTypes = require(Shared.Presents.PresentTypes)
 local RespawnTickets = require(script.Parent.RespawnTickets)
@@ -121,8 +123,21 @@ function PresentService.Start()
 		)
 	end
 
+	local districtCatalogues: { [string]: PresentTypes.Catalogue } = {}
+	for name, district in Village.DISTRICTS do
+		local localCatalogue: PresentTypes.Catalogue = {}
+		for typeId, weight in district.gifts do
+			local definition = table.clone(catalogue[typeId])
+			definition.spawnWeight = weight
+			localCatalogue[typeId] = definition
+		end
+		districtCatalogues[name] = localCatalogue
+	end
+
 	local function spawnPresent(marker: BasePart)
-		local typeId = PresentTypes.Pick(catalogue, random:NextNumber())
+		local district = marker:GetAttribute("GiftDistrict")
+		local pool = if typeof(district) == "string" then districtCatalogues[district] else nil
+		local typeId = PresentTypes.Pick(pool or { Standard = catalogue.Standard }, random:NextNumber())
 		local definition = catalogue[typeId]
 		local present = Instance.new("Part")
 		present.Name = "Present_" .. marker.Name
@@ -136,7 +151,7 @@ function PresentService.Start()
 
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.ActionText = "Pick up"
-		prompt.ObjectText = "Present"
+		prompt.ObjectText = string.format("%s gift ? %d coins", typeId, definition.coinValue)
 		prompt.HoldDuration = 0
 		prompt.MaxActivationDistance = config.PICKUP_RANGE
 		prompt.Parent = present
@@ -181,6 +196,15 @@ function PresentService.Start()
 				return
 			end
 
+			local ray = RaycastParams.new()
+			ray.FilterType = Enum.RaycastFilterType.Exclude
+			ray.FilterDescendantsInstances = { character, folder }
+			ray.RespectCanCollide = true
+			if Workspace:Raycast(position, present.Position - position, ray) then
+				reject(player, marker, "obstructed")
+				return
+			end
+
 			local state = data.Get(player)
 			if not state then
 				reject(player, marker, "session")
@@ -191,6 +215,7 @@ function PresentService.Start()
 				reject(player, marker, "capacity")
 				return
 			end
+			Noise.Emit(position, player)
 			active[marker] = nil
 			activeCount -= 1
 			local ticket = pending.Schedule(config.RESPAWN_SECONDS, config.RESPAWN_JITTER_SECONDS)

@@ -18,6 +18,9 @@ local presentTypes: { [string]: PresentDefinition } = {
 		color = { 184, 45, 62 },
 		size = { 2, 2, 2 },
 	},
+	Special = { coinValue = 8, spawnWeight = 1, color = { 64, 183, 219 }, size = { 2, 2, 2 } },
+	Rare = { coinValue = 13, spawnWeight = 1, color = { 165, 94, 228 }, size = { 2, 2, 2 } },
+	Golden = { coinValue = 20, spawnWeight = 1, color = { 250, 195, 55 }, size = { 2, 2, 2 } },
 }
 
 Presents.TYPES = presentTypes

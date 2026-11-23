@@ -1,5 +1,8 @@
 --!strict
 -- Danger escalation defaults will be added in S2-5.
+-- selene: allow(incorrect_standard_library_use)
+local Village = if script then require(script.Parent.Village) else require("./Village")
+
 local Villain = {
 	-- Original character; see docs/Game_Design.md.
 	DISPLAY_NAME = "The Wrapscallion",
@@ -43,7 +46,7 @@ local Villain = {
 	LOG_INTERVAL = 1,
 	AGENT_RADIUS = 2,
 	AGENT_HEIGHT = 6,
-	BOUNDS = { minX = -86, maxX = 86, minZ = -70, maxZ = 72 },
+	BOUNDS = Village.BOUNDS,
 	PATROL_BANK_CLEARANCE = 15,
 	PATROL = {
 		{ x = 0, z = 48 },

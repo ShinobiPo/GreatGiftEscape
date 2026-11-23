@@ -23,6 +23,9 @@ assert(
 local outpostConfig = outpostModule:Clone()
 local layout = require(outpostConfig)
 outpostConfig:Destroy()
+local villageModule = assert(config:FindFirstChild("Village")):Clone()
+local arena = require(villageModule)
+villageModule:Destroy()
 
 local OWNER_ATTRIBUTE = "GGE_GeneratedBy"
 local OWNER_VALUE = "GreatGiftEscape.VillageBuilder"
@@ -95,10 +98,12 @@ local gold = Color3.fromRGB(242, 191, 69)
 local village = Instance.new("Folder")
 identify(village, "Village")
 
-local halfWidth, halfDepth = 88, 72
+local halfWidth, halfDepth = arena.BOUNDS.maxX, arena.BOUNDS.maxZ
+local north = arena.BOUNDS.minZ
+local depth = halfDepth - north
+local centerZ = (halfDepth + north) / 2
 local gateWidth = layout.WALKWAY_WIDTH
 local wallHeight, wallOverhang = 18, 2
-local cabinEaveHeight = 17
 
 local function addWall(name: string, width: number, depth: number, x: number, z: number): Part
 	local wall =
@@ -122,11 +127,11 @@ local function addWall(name: string, width: number, depth: number, x: number, z:
 	return wall
 end
 
-part(village, "Snowfield", Vector3.new(2 * halfWidth, 2, 2 * halfDepth), Vector3.new(0, -1, 0), snow)
-local northWall = addWall("NorthWall", 2 * halfWidth, 2, 0, -halfDepth + 1)
+part(village, "Snowfield", Vector3.new(2 * halfWidth, 2, depth), Vector3.new(0, -1, centerZ), snow)
+local northWall = addWall("NorthWall", 2 * halfWidth, 2, 0, north + 1)
 for _, side in { -1, 1 } do
 	local label = if side == -1 then "West" else "East"
-	addWall(label .. "Wall", 2, 2 * halfDepth, side * (halfWidth - 1), 0)
+	addWall(label .. "Wall", 2, depth, side * (halfWidth - 1), centerZ)
 
 	local southWidth = halfWidth - gateWidth / 2
 	addWall("South" .. label .. "Wall", southWidth, 2, side * (halfWidth - southWidth / 2), halfDepth - 1)
@@ -254,49 +259,89 @@ local board = part(
 )
 board.CanCollide = false
 
--- Closed cabins sit between the marker rows, leaving streets open on all sides.
-for _, x in { -36, 36 } do
-	for _, z in { -36, 12, 36 } do
-		local name = string.format("Cabin_%d_%d", x, z)
-		local color = if x < 0 then red else green
-		part(
-			village,
-			name,
-			Vector3.new(12, cabinEaveHeight, 12),
-			Vector3.new(x, cabinEaveHeight / 2, z),
-			color
-		)
-		part(
-			village,
-			name .. "_SnowCap",
-			Vector3.new(13, 1, 13),
-			Vector3.new(x, cabinEaveHeight + 0.5, z),
-			snow
-		)
+-- The square connects three district loops. Open ends turn cover into alternate routes.
+local obstacles: { BasePart } = {}
+local function cover(name: string, x: number, z: number, width: number, length: number, color: Color3)
+	local block = part(village, name, Vector3.new(width, 18, length), Vector3.new(x, 9, z), color)
+	table.insert(obstacles, block)
+end
+
+for _, x in { -108, -83, -37 } do
+	for _, z in { -13, 34 } do
+		cover(string.format("Cabin_%d_%d", x, z), x, z, 15, 16, red)
 	end
 end
+cover("TreeMarketWest", -16, 21, 8, 15, green)
+cover("TreeMarketEast", 17, -5, 8, 14, green)
+cover("TreeMarketNorth", -7, -38, 10, 8, green)
+cover("WestExtractionScreen", -24, -13, 2, 11, green)
+cover("EastExtractionScreen", 24, 53, 2, 11, red)
+cover("FactoryWestWing", 34, 27, 19, 24, ice)
+cover("FactoryPress", 84, 30, 19, 27, ice)
+cover("FactoryLoading", 81, -14, 21, 18, red)
+cover("FactoryEastWing", 118, -11, 11, 36, ice)
+cover("FactoryStockroom", 35, -28, 18, 15, ice)
+cover("VaultWestWall", -32, -81, 25, 7, gold)
+cover("VaultEastWall", 28, -81, 19, 7, gold)
+cover("VaultPackingWest", -27, -111, 19, 12, red)
+cover("VaultPackingEast", 29, -111, 20, 12, red)
+cover("VaultWestAnnex", -86, -110, 29, 23, ice)
+cover("VaultEastAnnex", 85, -106, 29, 23, ice)
+cover("VaultWestScreen", -88, -68, 25, 7, ice)
+cover("VaultEastScreen", 89, -67, 25, 7, ice)
+
+local function station(name: string, x: number, z: number, color: Color3)
+	local button = part(village, name, Vector3.new(2, 3, 2), Vector3.new(x, 1.5, z), color)
+	button.CanCollide = false
+end
+
+station("CandyCaneSwitch", 56, 32, red)
+station("IcePatchSwitch", -68, 33, ice)
+station("NoiseDecoySwitch", -33, -66, gold)
+
+local gateBarrier = part(village, "CandyCaneBarrier", Vector3.new(20, 12, 1), Vector3.new(60, 6, 37), red)
+makeMarker(gateBarrier)
+local icePatch = part(village, "IcePatch", Vector3.new(15, 0.1, 14), Vector3.new(-67, 0.05, 25), ice)
+makeMarker(icePatch)
+icePatch.Material = Enum.Material.Ice
 
 local presentSpawns = Instance.new("Folder")
 identify(presentSpawns, "PresentSpawns")
-local spawnColumns, spawnRows = 8, 5
-for row = 1, spawnRows do
-	for column = 1, spawnColumns do
-		local index = (row - 1) * spawnColumns + column
-		local x = (column - (spawnColumns + 1) / 2) * 18
-		local z = (row - (spawnRows + 1) / 2) * 24
-		assert(
-			x < bounds.minX or x > bounds.maxX or z < bounds.minZ or z > bounds.maxZ,
-			"[GGE:VillageBuilder] Present marker inside the Outpost."
-		)
-		local marker = part(
-			presentSpawns,
-			string.format("PresentSpawn_%02d", index),
-			Vector3.one,
-			Vector3.new(x, 0.5, z),
-			snow
-		)
-		makeMarker(marker)
+local markerCount = 0
+for _, district in { "Neighborhood", "Factory", "Vault" } do
+	local zone = arena.DISTRICTS[district].bounds
+	local count = 0
+	local columns = if district == "Vault" then 8 else 5
+	for row = 1, 4 do
+		for column = 1, columns do
+			local x = zone.minX + (zone.maxX - zone.minX) * (column - 0.5) / columns
+			local z = zone.minZ + (zone.maxZ - zone.minZ) * (row - 0.5) / 4
+			local clear = true
+			for _, obstacle in obstacles do
+				if math.abs(x - obstacle.Position.X) < obstacle.Size.X / 2 + 5
+					and math.abs(z - obstacle.Position.Z) < obstacle.Size.Z / 2 + 5
+				then
+					clear = false
+					break
+				end
+			end
+			if not clear then
+				continue
+			end
+			count += 1
+			markerCount += 1
+			local marker = part(
+				presentSpawns,
+				string.format("%s_%02d", district, count),
+				Vector3.one,
+				Vector3.new(x, 0.5, z),
+				snow
+			)
+			marker:SetAttribute("GiftDistrict", district)
+			makeMarker(marker)
+		end
 	end
+	assert(count >= 8, "Too few clear gift markers in " .. district)
 end
 
 local sleigh = Instance.new("Model")
@@ -304,7 +349,7 @@ identify(sleigh, "Sleigh")
 -- Studio measured the villain's front approach near Z -61. The deck ends at
 -- Z -66, leaving 0.5 studs of margin within the 5.5-stud low-platform catch range.
 local maxDeckDepth = 4
-local sleighBody = part(sleigh, "Body", Vector3.new(16, 3, 4), Vector3.new(0, 2, -64), red)
+local sleighBody = part(sleigh, "Body", Vector3.new(16, 3, 4), Vector3.new(0, 2, north + 8), red)
 sleigh.PrimaryPart = sleighBody
 
 -- Extend the north wall across the former pocket so its floor cannot be occupied.
@@ -333,9 +378,9 @@ local backrest = part(sleigh, "Backrest", Vector3.new(16, 3, 1), Vector3.new(0, 
 backrest.CanCollide = false
 for _, x in { -6, 6 } do
 	local name = if x < 0 then "LeftRunner" else "RightRunner"
-	part(sleigh, name, Vector3.new(1.5, 0.5, 5), Vector3.new(x, 0.25, -63.5), gold)
+	part(sleigh, name, Vector3.new(1.5, 0.5, 5), Vector3.new(x, 0.25, north + 8.5), gold)
 end
-local bankZone = part(sleigh, "BankZone", Vector3.new(14, 0.2, 6), Vector3.new(0, 0.1, -57), gold)
+local bankZone = part(sleigh, "BankZone", Vector3.new(14, 0.2, 6), Vector3.new(0, 0.1, north + 15), gold)
 bankZone.Material = Enum.Material.Neon
 bankZone.CanCollide = false
 
@@ -366,7 +411,7 @@ for _, root in { village, sleigh, outpost } do
 	end
 end
 
-local villainSpawn = part(nil, "VillainSpawn", Vector3.one, Vector3.new(0, 0.5, 24), snow)
+local villainSpawn = part(nil, "VillainSpawn", Vector3.one, Vector3.new(-62, 0.5, 14), snow)
 makeMarker(villainSpawn)
 
 local lobbySpawn = previousLobby or Instance.new("SpawnLocation")
@@ -393,4 +438,4 @@ if not previousLobby then
 	lobbySpawn.Parent = world
 end
 
-print(string.format("[GGE:VillageBuilder] Built village with %d present markers.", spawnColumns * spawnRows))
+print(string.format("[GGE:VillageBuilder] Built village with %d present markers.", markerCount))

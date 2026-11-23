@@ -3,11 +3,15 @@
 local Extraction = {
 	-- Open side streets outside the cabin footprints and away from the central patrol loop.
 	POINTS = {
-		{ id = "west", position = { x = -50, y = 3, z = -12 }, radius = 8 },
-		{ id = "east", position = { x = 50, y = 3, z = 24 }, radius = 8 },
+		{ id = "west", position = { x = -18, y = 3, z = -13 }, radius = 8 },
+		{ id = "east", position = { x = 18, y = 3, z = 53 }, radius = 8 },
 	},
 	HEIGHT_TOLERANCE = 8,
 	BASE_SECONDS = 3,
+	ARRIVAL_SECONDS = 5,
+	ESCAPE_SECONDS = 4,
+	ACTIVATION_NOTICE_INTERVAL = 6,
+	SIGNAL_DURATION = 4,
 	PER_GIFT_SECONDS = 0.5,
 	ROTATE_SECONDS = 90,
 	REQUEST_WINDOW_SECONDS = 1,
