@@ -1,8 +1,11 @@
 --!strict
 
+-- Studio uses a ModuleScript. The relative string path is for Luau CLI.
+-- selene: allow(incorrect_standard_library_use)
 local Extraction = if script
 	then require(script.Parent.Parent.Config.Extraction)
 	else require("../Config/Extraction")
+-- selene: allow(incorrect_standard_library_use)
 local Outpost = if script then require(script.Parent.Parent.Config.Outpost) else require("../Config/Outpost")
 
 export type Position = { x: number, y: number, z: number }

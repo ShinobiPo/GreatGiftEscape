@@ -1,5 +1,7 @@
 --!strict
 
+-- Studio uses a ModuleScript. The relative string path is for Luau CLI.
+-- selene: allow(incorrect_standard_library_use)
 local ProgressionState = if script
 	then require(script.Parent.ProgressionState)
 	else require("./ProgressionState")
