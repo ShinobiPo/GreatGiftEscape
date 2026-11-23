@@ -302,7 +302,11 @@ local function building(name: string, x: number, z: number, width: number, depth
 			Vector3.new(doorWidth, height - doorHeight, 1),
 			Vector3.new(x, (height + doorHeight) / 2, edge)
 		)
-		local door = piece(label .. "Door", Vector3.new(doorWidth, doorHeight, 0.7), Vector3.new(x, doorHeight / 2, edge))
+		local door = piece(
+			label .. "Door",
+			Vector3.new(doorWidth, doorHeight, 0.7),
+			Vector3.new(x, doorHeight / 2, edge)
+		)
 		door:SetAttribute("GGEDoor", true)
 		door.Color = green
 		local modifier = Instance.new("PathfindingModifier")
@@ -425,11 +429,13 @@ for _, district in { "Neighborhood", "Factory", "Vault" } do
 	assert(count >= 8, "Too few clear gift markers in " .. district)
 end
 
-for _, spec in {
-	{ name = "CabinInterior", district = "Neighborhood", x = -83, z = 34 },
-	{ name = "WorkshopInterior", district = "Factory", x = 84, z = 30 },
-	{ name = "WarehouseInterior", district = "Vault", x = 85, z = -106 },
-} do
+for _, spec in
+	{
+		{ name = "CabinInterior", district = "Neighborhood", x = -83, z = 34 },
+		{ name = "WorkshopInterior", district = "Factory", x = 84, z = 30 },
+		{ name = "WarehouseInterior", district = "Vault", x = 85, z = -106 },
+	}
+do
 	local marker = part(presentSpawns, spec.name, Vector3.one, Vector3.new(spec.x, 0.5, spec.z), snow)
 	marker:SetAttribute("GiftDistrict", spec.district)
 	makeMarker(marker)

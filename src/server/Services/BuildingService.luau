@@ -79,7 +79,13 @@ local function doorwayClear(part: BasePart): boolean
 	return true
 end
 
-local function bindWindow(building: Instance, from: BasePart, to: BasePart, panel: BasePart, vaults: { [Player]: number })
+local function bindWindow(
+	building: Instance,
+	from: BasePart,
+	to: BasePart,
+	panel: BasePart,
+	vaults: { [Player]: number }
+)
 	local prompt = makePrompt(from, building.Name, "Vault window", config.WindowRange)
 	prompt.Triggered:Connect(function(player)
 		if os.clock() < (vaults[player] or 0) then
@@ -153,7 +159,12 @@ function BuildingService.Start()
 		local outside = building:FindFirstChild("WindowOutside")
 		local panel = building:FindFirstChild("WindowGuard")
 		assert(
-			inside and inside:IsA("BasePart") and outside and outside:IsA("BasePart") and panel and panel:IsA("BasePart"),
+			inside
+				and inside:IsA("BasePart")
+				and outside
+				and outside:IsA("BasePart")
+				and panel
+				and panel:IsA("BasePart"),
 			"Missing window geometry in " .. building.Name
 		)
 		bindWindow(building, inside, outside, panel, vaults)
