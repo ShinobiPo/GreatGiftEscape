@@ -99,7 +99,11 @@ local function runGuard(
 	local distraction: Vector3? = nil
 	local distractionUntil = 0
 	Noise.Heard:Connect(function(position: Vector3, player: Player?, duration: number?)
-		if not round.IsRoundActive() or not inBounds(position) or (position - root.Position).Magnitude > config.NOISE_RADIUS then
+		if
+			not round.IsRoundActive()
+			or not inBounds(position)
+			or (position - root.Position).Magnitude > config.NOISE_RADIUS
+		then
 			return
 		end
 		local character = player and player.Character
@@ -867,8 +871,18 @@ function VillainService.Start()
 		settings.MAX_CHASE_SECONDS = district.pursuit
 		for index = 1, district.guards do
 			local spawn = assert(district.spawns[index])
-			local name = if districtName == "Neighborhood" then "Villain" else districtName .. "Guard" .. index
-			task.spawn(runGuard, name, settings, Vector3.new(spawn.x, 0, spawn.z), index, allowPath, cooldowns)
+			local name = if districtName == "Neighborhood"
+				then "Villain"
+				else districtName .. "Guard" .. index
+			task.spawn(
+				runGuard,
+				name,
+				settings,
+				Vector3.new(spawn.x, 0, spawn.z),
+				index,
+				allowPath,
+				cooldowns
+			)
 		end
 	end
 end

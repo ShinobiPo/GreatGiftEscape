@@ -318,7 +318,8 @@ for _, district in { "Neighborhood", "Factory", "Vault" } do
 			local z = zone.minZ + (zone.maxZ - zone.minZ) * (row - 0.5) / 4
 			local clear = true
 			for _, obstacle in obstacles do
-				if math.abs(x - obstacle.Position.X) < obstacle.Size.X / 2 + 5
+				if
+					math.abs(x - obstacle.Position.X) < obstacle.Size.X / 2 + 5
 					and math.abs(z - obstacle.Position.Z) < obstacle.Size.Z / 2 + 5
 				then
 					clear = false

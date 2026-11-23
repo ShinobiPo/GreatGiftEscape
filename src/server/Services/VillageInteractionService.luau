@@ -29,7 +29,13 @@ function VillageInteractionService.Start()
 	local stopped: { () -> () } = {}
 	local refresh: { () -> () } = {}
 
-	local function bind(name: string, label: string, duration: number, activate: () -> boolean, deactivate: () -> ())
+	local function bind(
+		name: string,
+		label: string,
+		duration: number,
+		activate: () -> boolean,
+		deactivate: () -> ()
+	)
 		local station = village:FindFirstChild(name)
 		assert(station and station:IsA("BasePart"))
 		local prompt = Instance.new("ProximityPrompt")
@@ -60,7 +66,13 @@ function VillageInteractionService.Start()
 			local character = player.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart")
 			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-			if not character or not root or not root:IsA("BasePart") or not humanoid or humanoid.Health <= 0 then
+			if
+				not character
+				or not root
+				or not root:IsA("BasePart")
+				or not humanoid
+				or humanoid.Health <= 0
+			then
 				return
 			end
 			local delta = station.Position - root.Position

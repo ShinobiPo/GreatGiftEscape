@@ -165,7 +165,8 @@ function ExtractionService.Start()
 	local beacons = Instance.new("Folder")
 	beacons.Name = "ExtractionBeacons"
 	beacons.Parent = Workspace
-	local markers: { [string]: { pillar: Part, label: TextLabel, prompt: ProximityPrompt, signal: Sound } } = {}
+	local markers: { [string]: { pillar: Part, label: TextLabel, prompt: ProximityPrompt, signal: Sound } } =
+		{}
 
 	local function reject(player: Player, reason: string, now: number)
 		local times = rejectionTimes[player]
@@ -250,9 +251,16 @@ function ExtractionService.Start()
 			local marker = markers[point]
 			marker.signal:Play()
 			Noise.Emit(marker.pillar.Position, nil, config.SIGNAL_DURATION)
-			notice:FireAllClients("extraction", string.format("Extraction arriving at %s in %ds.", point, config.ARRIVAL_SECONDS))
+			notice:FireAllClients(
+				"extraction",
+				string.format("Extraction arriving at %s in %ds.", point, config.ARRIVAL_SECONDS)
+			)
 		else
-			notice:FireClient(player, "extraction", string.format("Arrival in %ds. Stay in range.", config.ARRIVAL_SECONDS))
+			notice:FireClient(
+				player,
+				"extraction",
+				string.format("Arrival in %ds. Stay in range.", config.ARRIVAL_SECONDS)
+			)
 		end
 	end
 
@@ -381,9 +389,20 @@ function ExtractionService.Start()
 			local speed = if escaping and now < escaping
 				then config.BASE_WALK_SPEED
 				else ExtractionService.GetWalkSpeed(carried)
-			if running and ice and ice:IsA("BasePart") and ice:GetAttribute("Active") and root and root:IsA("BasePart") then
+			if
+				running
+				and ice
+				and ice:IsA("BasePart")
+				and ice:GetAttribute("Active")
+				and root
+				and root:IsA("BasePart")
+			then
 				local offset = ice.CFrame:PointToObjectSpace(root.Position)
-				if math.abs(offset.X) <= ice.Size.X / 2 and math.abs(offset.Z) <= ice.Size.Z / 2 and offset.Y < 5 then
+				if
+					math.abs(offset.X) <= ice.Size.X / 2
+					and math.abs(offset.Z) <= ice.Size.Z / 2
+					and offset.Y < 5
+				then
 					speed *= Village.INTERACTIONS.IceSpeedMultiplier
 				end
 			end
@@ -439,7 +458,13 @@ function ExtractionService.Start()
 					local seconds = math.max(0, math.ceil(channel.started + config.ARRIVAL_SECONDS - now))
 					if arrivalShown[player] ~= seconds then
 						arrivalShown[player] = seconds
-						notice:FireClient(player, "extraction", if seconds > 0 then string.format("Arrival in %ds.", seconds) else "Extraction arrived. Stay in range!")
+						notice:FireClient(
+							player,
+							"extraction",
+							if seconds > 0
+								then string.format("Arrival in %ds.", seconds)
+								else "Extraction arrived. Stay in range!"
+						)
 					end
 					changed:FireClient(player, point, status, progress)
 				end
