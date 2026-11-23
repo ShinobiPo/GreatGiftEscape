@@ -17,7 +17,10 @@ local Hud = {
 	REFERENCE_SIZE = { x = 1280, y = 720 },
 	MIN_SCALE = 0.72,
 	MAX_SCALE = 1.25,
-	TOUCH_MIN_SCALE = 0.8,
+	-- Touch screens (phone landscape): larger minimum scale for readable text, and the bottom-left
+	-- vitals sit above Roblox's thumbstick instead of under it.
+	TOUCH_MIN_SCALE = 0.9,
+	TOUCH_THUMBSTICK_CLEARANCE = 110,
 }
 
 return Hud

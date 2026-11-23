@@ -115,9 +115,12 @@ function HudController.Start()
 		local ref = hudConfig.REFERENCE_SIZE
 		local value =
 			math.clamp(math.min(view.X / ref.x, view.Y / ref.y), hudConfig.MIN_SCALE, hudConfig.MAX_SCALE)
-		if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then
+		-- Studio's device emulator and touch laptops also report a keyboard, so touch alone decides.
+		local touch = UserInputService.TouchEnabled
+		if touch then
 			value = math.max(value, hudConfig.TOUCH_MIN_SCALE)
 		end
+		bottomLeft.Position = UDim2.new(0, 0, 1, if touch then -hudConfig.TOUCH_THUMBSTICK_CLEARANCE else 0)
 		for _, container in root:GetChildren() do
 			local s = container:FindFirstChildOfClass("UIScale")
 			if s and container:IsA("Frame") and container.BackgroundTransparency == 1 then
