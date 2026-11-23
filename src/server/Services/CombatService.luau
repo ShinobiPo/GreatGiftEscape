@@ -1,6 +1,7 @@
 --!strict
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -14,14 +15,17 @@ type DataService = typeof(require(script.Parent.DataService))
 type RoundService = typeof(require(script.Parent.RoundService))
 type MovementGuard = typeof(require(script.Parent.MovementGuard))
 type Weapon = typeof(config.Weapons.StockingSMG)
-type Loadout = {
-	character: Model,
+type WeaponState = {
 	tool: Tool,
 	weapon: Weapon,
 	ammo: number,
+	reloadsAt: number,
+}
+type Loadout = {
+	character: Model,
+	weapons: { [Tool]: WeaponState },
 	nextShot: number,
 	nextIntent: number,
-	reloadsAt: number,
 	protectedUntil: number,
 }
 
@@ -72,12 +76,12 @@ function CombatService.Start()
 	local nextPickup: { [Player]: number } = {}
 	local random = Random.new()
 
-	local function updateAmmo(state: Loadout)
+	local function updateAmmo(state: WeaponState)
 		state.tool:SetAttribute("Ammo", state.ammo)
 		state.tool:SetAttribute("Reloading", state.reloadsAt > 0)
 	end
 
-	local function reset(state: Loadout)
+	local function reset(state: WeaponState)
 		state.ammo = state.weapon.magazine
 		state.reloadsAt = 0
 		updateAmmo(state)
@@ -188,7 +192,9 @@ function CombatService.Start()
 		end
 		local prior = loadouts[player]
 		if prior then
-			prior.tool:Destroy()
+			for tool in prior.weapons do
+				tool:Destroy()
+			end
 		end
 		local y = lobby.Position.Y + root.Size.Y / 2 + humanoid.HipHeight
 		local destination = Vector3.new(lobby.Position.X, y, lobby.Position.Z)
@@ -221,35 +227,48 @@ function CombatService.Start()
 		)
 		root.AssemblyLinearVelocity = Vector3.zero
 
-		local tool = Instance.new("Tool")
-		local weapon = config.Weapons[config.DefaultWeapon]
-		tool.Name = weapon.label
-		tool.RequiresHandle = true
-		tool.CanBeDropped = false
-		tool:SetAttribute("GGEWeapon", config.DefaultWeapon)
-		tool:SetAttribute("Magazine", weapon.magazine)
-		local handle = Instance.new("Part")
-		handle.Name = "Handle"
-		handle.Size = Vector3.new(0.45, 0.48, 1.5)
-		handle.Color = Color3.fromRGB(176, 38, 65)
-		handle.CanCollide = false
-		handle.CanQuery = false
-		handle.CanTouch = false
-		handle.Massless = true
-		handle.Parent = tool
 		local state: Loadout = {
 			character = character,
-			tool = tool,
-			weapon = weapon,
-			ammo = weapon.magazine,
+			weapons = {},
 			nextShot = 0,
 			nextIntent = 0,
-			reloadsAt = 0,
 			protectedUntil = os.clock() + config.SpawnProtection,
 		}
 		loadouts[player] = state
-		updateAmmo(state)
-		tool.Parent = backpack
+		for _, weaponKey in config.Loadout do
+			local weapon = config.Weapons[weaponKey]
+			local templates = ServerStorage:FindFirstChild("GGEWeaponTemplates")
+			local template = templates and templates:FindFirstChild(weapon.visualId)
+			local templateHandle = template and template:FindFirstChild("Handle")
+			local tool = if template and template:IsA("Tool") and templateHandle and templateHandle:IsA("BasePart")
+				then template:Clone()
+				else Instance.new("Tool")
+			tool.Name = weapon.label
+			tool.RequiresHandle = true
+			tool.CanBeDropped = false
+			tool:SetAttribute("GGEWeapon", weaponKey)
+			tool:SetAttribute("Magazine", weapon.magazine)
+			if not tool:FindFirstChild("Handle") then
+				local handle = Instance.new("Part")
+				handle.Name = "Handle"
+				handle.Size = Vector3.new(0.45, 0.48, 1.5)
+				handle.Color = Color3.fromRGB(176, 38, 65)
+				handle.Parent = tool
+			end
+			for _, part in tool:GetDescendants() do
+				if part:IsA("BasePart") then
+					part.Anchored = false
+					part.CanCollide = false
+					part.CanQuery = false
+					part.CanTouch = false
+					part.Massless = true
+				end
+			end
+			local weaponState: WeaponState = { tool = tool, weapon = weapon, ammo = weapon.magazine, reloadsAt = 0 }
+			state.weapons[tool] = weaponState
+			updateAmmo(weaponState)
+			tool.Parent = backpack
+		end
 
 		local shield = Instance.new("ForceField")
 		shield.Name = "GGESpawnProtection"
@@ -259,7 +278,10 @@ function CombatService.Start()
 		end)
 		humanoid.Died:Once(function()
 			if loadouts[player] == state then
-				tool:Destroy()
+				loadouts[player] = nil
+				for tool in state.weapons do
+					tool:Destroy()
+				end
 				dropGifts(player, root.Position)
 			end
 		end)
@@ -286,7 +308,9 @@ function CombatService.Start()
 		if not round.IsRoundActive() then
 			drops:ClearAllChildren()
 			for _, state in loadouts do
-				reset(state)
+				for _, weaponState in state.weapons do
+					reset(weaponState)
+				end
 			end
 		end
 	end)
@@ -309,11 +333,9 @@ function CombatService.Start()
 		if
 			not character
 			or state.character ~= character
-			or state.tool.Parent ~= character
 			or not round.IsRoundActive()
 			or now < state.protectedUntil
 			or now < state.nextShot
-			or state.reloadsAt > 0
 		then
 			return
 		end
@@ -330,54 +352,67 @@ function CombatService.Start()
 			return
 		end
 
-		local weapon = state.weapon
+		local equipped = character:FindFirstChildOfClass("Tool")
+		local selected = equipped and state.weapons[equipped]
+		if not selected or selected.reloadsAt > 0 or selected.ammo <= 0 then
+			return
+		end
+		local weapon = selected.weapon
 		state.nextShot = now + weapon.interval
-		state.ammo -= 1
-		if state.ammo == 0 then
+		selected.ammo -= 1
+		if selected.ammo == 0 then
 			local deadline = now + weapon.reload
-			state.reloadsAt = deadline
+			selected.reloadsAt = deadline
 			task.delay(weapon.reload, function()
-				if loadouts[player] == state and state.reloadsAt == deadline then
-					reset(state)
+				if loadouts[player] == state and selected.reloadsAt == deadline then
+					reset(selected)
 				end
 			end)
 		end
-		updateAmmo(state)
+		updateAmmo(selected)
 
 		local origin = root.Position + Vector3.new(0, 0.5, 0)
-		local cast = direction.Unit * weapon.range
-		local hit = Workspace:Raycast(origin, cast, rayExcept({ character, drops, presentFolder }))
+		local up = if math.abs(direction.Y) > 0.99 then Vector3.zAxis else Vector3.yAxis
+		local aim = CFrame.lookAt(Vector3.zero, direction.Unit, up)
+		local rotation = random:NextNumber(0, 2 * math.pi)
+		local spread = math.tan(math.rad(weapon.spreadDegrees))
+		local ray = rayExcept({ character, drops, presentFolder })
+		local endpoints: { Vector3 } = {}
 		local damaged = false
-		local model = hit and hit.Instance:FindFirstAncestorOfClass("Model")
-		local target = model and model:FindFirstChildOfClass("Humanoid")
-		local targetRoot = model and model:FindFirstChild("HumanoidRootPart")
-		if
-			model
-			and target
-			and target.Health > 0
-			and targetRoot
-			and targetRoot:IsA("BasePart")
-			and inArena(targetRoot.Position)
-		then
-			local targetPlayer = Players:GetPlayerFromCharacter(model)
-			local targetState = targetPlayer and loadouts[targetPlayer]
-			local eligible = if targetPlayer
-				then targetPlayer ~= player and targetState ~= nil and now >= targetState.protectedUntil
-				else model.Parent == Workspace and model:GetAttribute("GGE_Villain") == true
-			if eligible then
-				local before = target.Health
-				target:TakeDamage(weapon.damage)
-				damaged = target.Health < before
+		for index = 1, weapon.projectiles do
+			local heading = aim.LookVector
+			if index > 1 then
+				local angle = rotation + 2 * math.pi * (index - 2) / (weapon.projectiles - 1)
+				heading = (heading + spread * (aim.RightVector * math.cos(angle) + aim.UpVector * math.sin(angle))).Unit
+			end
+			local cast = heading * weapon.range
+			local hit = Workspace:Raycast(origin, cast, ray)
+			endpoints[index] = if hit then hit.Position else origin + cast
+			local model = hit and hit.Instance:FindFirstAncestorOfClass("Model")
+			local target = model and model:FindFirstChildOfClass("Humanoid")
+			local targetRoot = model and model:FindFirstChild("HumanoidRootPart")
+			if
+				model
+				and target
+				and target.Health > 0
+				and targetRoot
+				and targetRoot:IsA("BasePart")
+				and inArena(targetRoot.Position)
+			then
+				local targetPlayer = Players:GetPlayerFromCharacter(model)
+				local targetState = targetPlayer and loadouts[targetPlayer]
+				local eligible = if targetPlayer
+					then targetPlayer ~= player and targetState ~= nil and now >= targetState.protectedUntil
+					else model.Parent == Workspace and model:GetAttribute("GGE_Villain") == true
+				if eligible then
+					local before = target.Health
+					target:TakeDamage(weapon.damage)
+					damaged = target.Health < before or damaged
+				end
 			end
 		end
 		Noise.Emit(origin, nil, 1)
-		shot:FireAllClients(
-			player.UserId,
-			config.DefaultWeapon,
-			origin,
-			if hit then hit.Position else origin + cast,
-			damaged
-		)
+		shot:FireAllClients(player.UserId, weapon.visualId, origin, endpoints, damaged)
 	end)
 end
 
