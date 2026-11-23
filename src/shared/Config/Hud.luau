@@ -12,12 +12,15 @@ local Hud = {
 	OPEN_GROUND_LABEL = "Village Edge",
 	-- A guard chasing someone else within this distance shows "Hunting nearby".
 	THREAT_NEARBY_STUDS = 45,
-	-- Sections for systems that are not implemented yet (shields, throwables) stay hidden unless true.
+	-- Sections for systems that are not implemented yet (throwables) stay hidden unless true.
 	SHOW_UNAVAILABLE = false,
 	REFERENCE_SIZE = { x = 1280, y = 720 },
 	MIN_SCALE = 0.72,
 	MAX_SCALE = 1.25,
-	TOUCH_MIN_SCALE = 0.8,
+	-- Touch screens (phone landscape): larger minimum scale for readable text, and the bottom-left
+	-- vitals sit above Roblox's thumbstick instead of under it.
+	TOUCH_MIN_SCALE = 0.9,
+	TOUCH_THUMBSTICK_CLEARANCE = 110,
 }
 
 return Hud

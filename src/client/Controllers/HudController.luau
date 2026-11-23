@@ -1,6 +1,7 @@
 --!strict
 -- Gameplay HUD from the Figma design (GGE / Components). Display only: it reads server events,
--- replicated Humanoid health, Tool attributes and guard attributes, and sends no new intents.
+-- replicated Humanoid health, Tool attributes and guard attributes. Its only intent is the
+-- Shield Supply purchase request, which the server validates.
 local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -17,6 +18,8 @@ local Village = require(Shared.Config.Village)
 local HudModel = require(Shared.Hud.HudModel)
 local ResultsPanel = require(script.Parent.ResultsPanel)
 local Theme = require(script.Parent.Hud.Theme)
+local ShieldShop = require(script.Parent.Hud.ShieldShop)
+local Shields = require(Shared.Config.Shields)
 
 local HudController = {}
 
@@ -64,6 +67,8 @@ function HudController.Start()
 	local shot = folder:WaitForChild(Remotes.COMBAT_SHOT) :: RemoteEvent
 	local notice = folder:WaitForChild(Remotes.NOTICE) :: RemoteEvent
 	local getPlayerState = folder:WaitForChild(Remotes.GET_PLAYER_STATE) :: RemoteFunction
+	local shieldChanged = folder:WaitForChild(Remotes.SHIELD_CHANGED) :: RemoteEvent
+	local purchaseShield = folder:WaitForChild(Remotes.PURCHASE_SHIELD) :: RemoteEvent
 
 	-- The HUD hotbar replaces Roblox's default backpack bar (same tools, same 1-3 keys).
 	pcall(function()
@@ -98,6 +103,8 @@ function HudController.Start()
 	list(topCenter, Enum.FillDirection.Vertical, Enum.HorizontalAlignment.Center)
 	list(topRight, Enum.FillDirection.Vertical, Enum.HorizontalAlignment.Right)
 	list(bottomCenter, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Center)
+	list(topLeft, Enum.FillDirection.Vertical, Enum.HorizontalAlignment.Left)
+	local shop: ShieldShop.Shop? = ShieldShop.Create(topLeft, root, purchaseShield)
 
 	local function rescale()
 		local camera = Workspace.CurrentCamera
@@ -108,19 +115,26 @@ function HudController.Start()
 		local ref = hudConfig.REFERENCE_SIZE
 		local value =
 			math.clamp(math.min(view.X / ref.x, view.Y / ref.y), hudConfig.MIN_SCALE, hudConfig.MAX_SCALE)
-		if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then
+		-- Studio's device emulator and touch laptops also report a keyboard, so touch alone decides.
+		local touch = UserInputService.TouchEnabled
+		if touch then
 			value = math.max(value, hudConfig.TOUCH_MIN_SCALE)
 		end
+		bottomLeft.Position = UDim2.new(0, 0, 1, if touch then -hudConfig.TOUCH_THUMBSTICK_CLEARANCE else 0)
 		for _, container in root:GetChildren() do
 			local s = container:FindFirstChildOfClass("UIScale")
-			if s then
+			if s and container:IsA("Frame") and container.BackgroundTransparency == 1 then
 				s.Scale = value
 			end
+		end
+		if shop then
+			shop.Fit(view)
 		end
 	end
 
 	-- HUD/Signal Chip: current risk zone.
 	local zoneChip = Theme.Panel(topLeft, "RiskZone", Vector2.new(176, 48))
+	zoneChip.LayoutOrder = 1
 	local zoneRisk = Theme.Text(
 		zoneChip,
 		"Risk",
@@ -274,9 +288,9 @@ function HudController.Start()
 		UDim2.new(1, -20, 0, 20)
 	)
 
-	-- HUD/Vitals: real Humanoid health. Shields are not implemented, so that row stays hidden.
-	local showShield = hudConfig.SHOW_UNAVAILABLE
-	local vitals = Theme.Panel(bottomLeft, "Vitals", Vector2.new(176, if showShield then 82 else 48))
+	-- HUD/Vitals: real Humanoid health plus the server-owned shield (row shown only while equipped).
+	local vitals = Theme.Panel(bottomLeft, "Vitals", Vector2.new(176, 48))
+	local vitalsStroke = vitals:FindFirstChild("Stroke") :: UIStroke
 	local healthLabel = Theme.Text(
 		vitals,
 		"HealthLabel",
@@ -310,21 +324,60 @@ function HudController.Start()
 	)
 	protected.Text = "PROTECTED"
 	protected.Visible = false
-	if showShield then
-		local shieldLabel = Theme.Text(
-			vitals,
-			"ShieldLabel",
-			Theme.UIBold,
-			11,
-			C.Cyan,
-			UDim2.fromOffset(12, 44),
-			UDim2.new(1, -24, 0, 14)
-		)
-		shieldLabel.Text = "SHIELD · NOT AVAILABLE YET"
-		local _, shieldFill =
-			Theme.Bar(vitals, "ShieldBar", C.Cyan, UDim2.fromOffset(12, 63), UDim2.new(1, -24, 0, 8))
-		shieldFill.Size = UDim2.fromScale(0, 1)
+	local shieldLabel = Theme.Text(
+		vitals,
+		"ShieldLabel",
+		Theme.UIBold,
+		11,
+		C.Cyan,
+		UDim2.fromOffset(12, 44),
+		UDim2.fromOffset(100, 14)
+	)
+	local shieldValue = Theme.Text(
+		vitals,
+		"ShieldValue",
+		Theme.UIBold,
+		11,
+		C.Cyan,
+		UDim2.new(1, -92, 0, 44),
+		UDim2.fromOffset(80, 14),
+		Enum.TextXAlignment.Right
+	)
+	local shieldTrack, shieldFill =
+		Theme.Bar(vitals, "ShieldBar", C.Cyan, UDim2.fromOffset(12, 63), UDim2.new(1, -24, 0, 8))
+	local labels: { [string]: string } = {}
+	for _, tier in Shields.TIERS do
+		labels[tier.id] = tier.label
 	end
+	local shieldVersion = 0
+	local function showShield(tierId: string?, capacity: number, maximum: number, event: string)
+		local equipped = tierId ~= nil and capacity > 0
+		shieldLabel.Visible, shieldValue.Visible, shieldTrack.Visible = equipped, equipped, equipped
+		vitals.Size = UDim2.fromOffset(176, if equipped then 82 else 48)
+		if equipped and tierId then
+			shieldLabel.Text = string.upper(labels[tierId] or tierId)
+			shieldValue.Text = string.format("%d / %d", math.ceil(capacity), maximum)
+			shieldFill.Size = UDim2.fromScale(HudModel.Fraction(capacity, maximum), 1)
+		end
+		if shop then
+			shop.SetShield(if equipped then tierId else nil, capacity)
+		end
+		-- Hit and break feedback: a short border flash (cyan on hit, cranberry on break).
+		if event == "hit" or event == "broken" then
+			shieldVersion += 1
+			local version = shieldVersion
+			vitalsStroke.Color = if event == "broken" then C.Cranberry else C.Cyan
+			vitalsStroke.Thickness = 2
+			task.delay(if event == "broken" then 0.9 else 0.25, function()
+				if shieldVersion == version then
+					vitalsStroke.Color = C.Stroke
+					vitalsStroke.Thickness = 1
+				end
+			end)
+		end
+	end
+	showShield(nil, 0, 0, "init")
+	shieldChanged.OnClientEvent:Connect(showShield)
 
 	-- HUD/Throwable Slot: throwables are not implemented; placeholder only when explicitly enabled.
 	if hudConfig.SHOW_UNAVAILABLE then
@@ -596,6 +649,9 @@ function HudController.Start()
 	local function showCoins(value: number)
 		hasCoins = true
 		secured.Text = tostring(value)
+		if shop then
+			shop.SetCoins(value)
+		end
 	end
 	local function showCarry(count: number, capacity: number)
 		hasCarry = true
@@ -725,6 +781,9 @@ function HudController.Start()
 			zoneRisk.TextColor3 = color
 			zoneBar.BackgroundColor3 = color
 			zoneName.Text = zone.label
+			if shop then
+				shop.SetInOutpost(zone.risk == "Safe")
+			end
 		end
 
 		local guards = {}
