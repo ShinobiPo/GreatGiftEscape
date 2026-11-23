@@ -66,7 +66,8 @@ local function playSound(spec: SoundSpec?, position: Vector3?)
 	local sound = Instance.new("Sound")
 	sound.SoundId = spec.id
 	sound.Volume = spec.volume
-	sound.PlaybackSpeed = spec.pitch + (if spec.jitter then random:NextNumber(-spec.jitter, spec.jitter) else 0)
+	sound.PlaybackSpeed = spec.pitch
+		+ (if spec.jitter then random:NextNumber(-spec.jitter, spec.jitter) else 0)
 	sound.RollOffMaxDistance = feedback.soundRange
 	local carrier: Instance
 	if position then
@@ -89,7 +90,14 @@ local function playSound(spec: SoundSpec?, position: Vector3?)
 end
 
 -- Short-lived burst of neon chips flying outward from a point; the shape of the burst sells the weapon.
-local function burst(position: Vector3, normal: Vector3, colors: { Color3 }, count: number, size: number, speed: number)
+local function burst(
+	position: Vector3,
+	normal: Vector3,
+	colors: { Color3 },
+	count: number,
+	size: number,
+	speed: number
+)
 	for index = 1, count do
 		local direction = (normal + random:NextUnitVector() * 0.9).Unit
 		local chip = fxPart(
@@ -128,7 +136,14 @@ local function impact(kind: string, position: Vector3, normal: Vector3, visual: 
 		ring(position, normal, rgb(visual.coal), 1.2, 0.22)
 		burst(position, normal, { Color3.new(1, 1, 1), rgb(visual.coal) }, 6, 0.16, 14)
 	elseif kind == "crumbs" then
-		burst(position, normal, { Color3.fromRGB(168, 93, 43), rgb(visual.coal), Color3.fromRGB(255, 240, 219) }, 4, 0.18, 9)
+		burst(
+			position,
+			normal,
+			{ Color3.fromRGB(168, 93, 43), rgb(visual.coal), Color3.fromRGB(255, 240, 219) },
+			4,
+			0.18,
+			9
+		)
 	else
 		burst(position, normal, { rgb(visual.coal), rgb(visual.glint) }, 3, 0.12, 7)
 	end
@@ -238,7 +253,8 @@ function WeaponFX.Shot(
 		for _, point in flashPoints do
 			local size = visual.flashSize / (if #flashPoints > 1 then 1.6 else 1)
 			local flash = fxPart(Enum.PartType.Ball, Vector3.one * size, glint, CFrame.new(point))
-			TweenService:Create(flash, TweenInfo.new(0.07), { Size = Vector3.one * size * 0.3, Transparency = 1 })
+			TweenService
+				:Create(flash, TweenInfo.new(0.07), { Size = Vector3.one * size * 0.3, Transparency = 1 })
 				:Play()
 			Debris:AddItem(flash, 0.09)
 		end
@@ -258,7 +274,11 @@ function WeaponFX.Shot(
 				local flight = CFrame.lookAt(emitter, finish)
 				local coal = fxPart(
 					Enum.PartType.Block,
-					Vector3.new(visual.tracerWidth, visual.tracerWidth, math.min(distance, visual.tracerLength)),
+					Vector3.new(
+						visual.tracerWidth,
+						visual.tracerWidth,
+						math.min(distance, visual.tracerLength)
+					),
 					if hit then Color3.fromRGB(255, 212, 112) else rgb(visual.coal),
 					flight
 				)
@@ -277,8 +297,11 @@ function WeaponFX.Shot(
 						CFrame.lookAt(emitter:Lerp(finish, 0.5), finish)
 					)
 					bolt.Transparency = 0.35
-					TweenService:Create(bolt, TweenInfo.new(0.16), { Transparency = 1, Size = Vector3.new(0.02, 0.02, distance) })
-						:Play()
+					TweenService:Create(
+						bolt,
+						TweenInfo.new(0.16),
+						{ Transparency = 1, Size = Vector3.new(0.02, 0.02, distance) }
+					):Play()
 					Debris:AddItem(bolt, 0.18)
 				end
 				local normal = (emitter - finish).Unit
@@ -321,7 +344,11 @@ function WeaponFX.Start()
 
 	-- Equip / reload feedback for the local player's own blasters.
 	local function bind(tool: Instance)
-		if not tool:IsA("Tool") or tool:GetAttribute("GGEWeapon") == nil or tool:GetAttribute("GGEFxBound") then
+		if
+			not tool:IsA("Tool")
+			or tool:GetAttribute("GGEWeapon") == nil
+			or tool:GetAttribute("GGEFxBound")
+		then
 			return
 		end
 		tool:SetAttribute("GGEFxBound", true)
@@ -384,7 +411,9 @@ function WeaponFX.Start()
 		end
 		local now = os.clock()
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-		local moving = humanoid and humanoid.MoveDirection.Magnitude > 0.1 and humanoid.FloorMaterial ~= Enum.Material.Air
+		local moving = humanoid
+			and humanoid.MoveDirection.Magnitude > 0.1
+			and humanoid.FloorMaterial ~= Enum.Material.Air
 		bobTime += if moving then dt * 9 else 0
 		local bob = if moving then feedback.bobAmplitude else 0
 		local offset = CFrame.new(math.sin(bobTime) * bob * 0.5, math.abs(math.cos(bobTime)) * bob, 0)
@@ -403,7 +432,11 @@ function WeaponFX.Start()
 		-- Equip: a short raise from below.
 		local equipT = (now - motion.equipAt) / 0.22
 		if equipT < 1 then
-			offset *= CFrame.new(0, 0, (1 - equipT) * 0.35) * CFrame.Angles(math.rad(-20 * (1 - equipT)), 0, 0)
+			offset *= CFrame.new(0, 0, (1 - equipT) * 0.35) * CFrame.Angles(
+				math.rad(-20 * (1 - equipT)),
+				0,
+				0
+			)
 		end
 		grip.C1 = original * offset
 	end)

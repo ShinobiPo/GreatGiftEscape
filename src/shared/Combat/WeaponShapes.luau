@@ -48,7 +48,13 @@ local northStar: { Piece } = {
 	{ shape = "Block", size = { 0.66, 0.18, 1.4 }, pos = { 0, 0.12, -0.23 }, color = PINE }, -- NS_01 guard
 	{ shape = "Block", size = { 0.68, 0.31, 0.34 }, pos = { 0, 0.3, -0.4 }, color = SNOW }, -- NS_11
 	{ shape = "Cylinder", size = { 0.51, 0.51, 0.27 }, pos = { 0, 0.32, -2.57 }, color = GOLD }, -- NS_03
-	{ shape = "Cylinder", size = { 0.3, 0.3, 0.06 }, pos = { 0, 0.32, -2.71 }, color = BULB_WARM, neon = true },
+	{
+		shape = "Cylinder",
+		size = { 0.3, 0.3, 0.06 },
+		pos = { 0, 0.32, -2.71 },
+		color = BULB_WARM,
+		neon = true,
+	},
 	{ shape = "Cylinder", size = { 0.61, 0.61, 1.67 }, pos = { 0, 0.95, -0.17 }, color = RUBY }, -- NS_04
 	{ shape = "Cylinder", size = { 0.66, 0.66, 0.18 }, pos = { 0, 0.95, -0.92 }, color = GOLD },
 	{ shape = "Cylinder", size = { 0.66, 0.66, 0.18 }, pos = { 0, 0.95, 0.58 }, color = GOLD },
@@ -75,7 +81,13 @@ local gingerbread: { Piece } = {
 	{ shape = "Block", size = { 0.99, 0.5, 0.28 }, pos = { 0, 0.32, 0.65 }, color = CREAM }, -- GB_07
 	{ shape = "Block", size = { 0.26, 0.33, 0.72 }, pos = { 0.48, 0.32, -0.62 }, color = RUBY }, -- GB_05
 	{ shape = "Ball", size = { 0.24, 0.24, 0.24 }, pos = { 0, 0.85, -1.03 }, color = BULB_RED, neon = true }, -- GB_06
-	{ shape = "Ball", size = { 0.24, 0.24, 0.24 }, pos = { 0, 0.85, -0.43 }, color = BULB_GREEN, neon = true },
+	{
+		shape = "Ball",
+		size = { 0.24, 0.24, 0.24 },
+		pos = { 0, 0.85, -0.43 },
+		color = BULB_GREEN,
+		neon = true,
+	},
 	{ shape = "Ball", size = { 0.24, 0.24, 0.24 }, pos = { 0, 0.85, 0.17 }, color = BULB_WARM, neon = true },
 	{ shape = "Block", size = { 0.43, 0.8, 0.68 }, pos = { 0, -0.31, 0.08 }, color = RUBY, tilt = 10 }, -- GB_08
 	{ shape = "Block", size = { 0.45, 0.12, 0.7 }, pos = { 0, -0.2, 0.08 }, color = CREAM, tilt = 10 },
@@ -88,11 +100,21 @@ local gingerbread: { Piece } = {
 for _, offset in { { -0.218, 0.15 }, { -0.218, 0.56 }, { 0.218, 0.15 }, { 0.218, 0.56 } } do
 	table.insert(
 		gingerbread,
-		{ shape = "Cylinder", size = { 0.38, 0.38, 0.38 }, pos = { offset[1], offset[2], -2.02 }, color = RUBY }
+		{
+			shape = "Cylinder",
+			size = { 0.38, 0.38, 0.38 },
+			pos = { offset[1], offset[2], -2.02 },
+			color = RUBY,
+		}
 	)
 	table.insert(
 		gingerbread,
-		{ shape = "Cylinder", size = { 0.41, 0.41, 0.06 }, pos = { offset[1], offset[2], -2.17 }, color = CREAM }
+		{
+			shape = "Cylinder",
+			size = { 0.41, 0.41, 0.06 },
+			pos = { offset[1], offset[2], -2.17 },
+			color = CREAM,
+		}
 	)
 	table.insert(gingerbread, {
 		shape = "Cylinder",
@@ -107,7 +129,13 @@ local jingle: { Piece } = {
 	{ shape = "Block", size = { 0.65, 0.57, 1.63 }, pos = { 0, 0.34, -0.49 }, color = PINE }, -- JB_01
 	{ shape = "Cylinder", size = { 0.47, 0.47, 0.48 }, pos = { 0, 0.35, -1.51 }, color = RUBY }, -- JB_02
 	{ shape = "Cylinder", size = { 0.5, 0.5, 0.08 }, pos = { 0, 0.35, -1.72 }, color = GOLD },
-	{ shape = "Cylinder", size = { 0.25, 0.25, 0.04 }, pos = { 0, 0.35, -1.76 }, color = BULB_GREEN, neon = true },
+	{
+		shape = "Cylinder",
+		size = { 0.25, 0.25, 0.04 },
+		pos = { 0, 0.35, -1.76 },
+		color = BULB_GREEN,
+		neon = true,
+	},
 	{ shape = "Block", size = { 0.46, 0.71, 1.49 }, pos = { 0, 0.05, 0.94 }, color = RUBY }, -- JB_03
 	{ shape = "Block", size = { 0.48, 0.3, 1.2 }, pos = { 0, -0.05, 0.94 }, color = PINE },
 	{ shape = "Block", size = { 0.32, 0.2, 0.72 }, pos = { 0, 0.71, 0.1 }, color = RUBY }, -- JB_04

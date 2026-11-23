@@ -22,7 +22,8 @@ for _, key in Combat.Loadout do
 		assert(piece.color:match("^%x%x%x%x%x%x$"), "hex colour")
 		local half = piece.size[3] / 2
 		minZ, maxZ = math.min(minZ, piece.pos[3] - half), math.max(maxZ, piece.pos[3] + half)
-		minY, maxY = math.min(minY, piece.pos[2] - piece.size[2] / 2), math.max(maxY, piece.pos[2] + piece.size[2] / 2)
+		minY, maxY =
+			math.min(minY, piece.pos[2] - piece.size[2] / 2), math.max(maxY, piece.pos[2] + piece.size[2] / 2)
 		if piece.neon then
 			neon += 1
 		end

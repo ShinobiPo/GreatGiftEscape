@@ -96,7 +96,12 @@ local Combat = {
 		reloadSound = { id = "rbxasset://sounds/action_get_up.mp3", volume = 0.5, pitch = 1.35 },
 		equipSound = { id = "rbxasset://sounds/volume_slider.ogg", volume = 0.45, pitch = 0.85 },
 		shieldSound = { id = "rbxasset://sounds/impact_water.mp3", volume = 0.45, pitch = 2.2, length = 0.3 },
-		breakSound = { id = "rbxasset://sounds/impact_explosion_03.mp3", volume = 0.4, pitch = 2.4, length = 0.4 },
+		breakSound = {
+			id = "rbxasset://sounds/impact_explosion_03.mp3",
+			volume = 0.4,
+			pitch = 2.4,
+			length = 0.4,
+		},
 		hitSound = { id = "rbxasset://sounds/volume_slider.ogg", volume = 0.7, pitch = 2.6 },
 		soundRange = 120,
 		effectRange = 150,
