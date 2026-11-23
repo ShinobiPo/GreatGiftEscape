@@ -240,7 +240,10 @@ function CombatService.Start()
 			local templates = ServerStorage:FindFirstChild("GGEWeaponTemplates")
 			local template = templates and templates:FindFirstChild(weapon.visualId)
 			local templateHandle = template and template:FindFirstChild("Handle")
-			local tool = if template and template:IsA("Tool") and templateHandle and templateHandle:IsA("BasePart")
+			local tool = if template
+					and template:IsA("Tool")
+					and templateHandle
+					and templateHandle:IsA("BasePart")
 				then template:Clone()
 				else Instance.new("Tool")
 			tool.Name = weapon.label
@@ -264,7 +267,8 @@ function CombatService.Start()
 					part.Massless = true
 				end
 			end
-			local weaponState: WeaponState = { tool = tool, weapon = weapon, ammo = weapon.magazine, reloadsAt = 0 }
+			local weaponState: WeaponState =
+				{ tool = tool, weapon = weapon, ammo = weapon.magazine, reloadsAt = 0 }
 			state.weapons[tool] = weaponState
 			updateAmmo(weaponState)
 			tool.Parent = backpack
@@ -383,7 +387,9 @@ function CombatService.Start()
 			local heading = aim.LookVector
 			if index > 1 then
 				local angle = rotation + 2 * math.pi * (index - 2) / (weapon.projectiles - 1)
-				heading = (heading + spread * (aim.RightVector * math.cos(angle) + aim.UpVector * math.sin(angle))).Unit
+				heading = (heading + spread * (aim.RightVector * math.cos(angle) + aim.UpVector * math.sin(
+					angle
+				))).Unit
 			end
 			local cast = heading * weapon.range
 			local hit = Workspace:Raycast(origin, cast, ray)
