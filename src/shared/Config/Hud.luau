@@ -12,7 +12,7 @@ local Hud = {
 	OPEN_GROUND_LABEL = "Village Edge",
 	-- A guard chasing someone else within this distance shows "Hunting nearby".
 	THREAT_NEARBY_STUDS = 45,
-	-- Sections for systems that are not implemented yet (shields, throwables) stay hidden unless true.
+	-- Sections for systems that are not implemented yet (throwables) stay hidden unless true.
 	SHOW_UNAVAILABLE = false,
 	REFERENCE_SIZE = { x = 1280, y = 720 },
 	MIN_SCALE = 0.72,

@@ -24,6 +24,7 @@ local Services = script.Parent:WaitForChild("Services")
 local ORDER = {
 	"DataService",
 	"MovementGuard",
+	"ShieldService",
 	"CharacterCollision",
 	"PresentService",
 	"ExtractionService",

@@ -15,6 +15,8 @@ Remotes.COMBAT_FIRE = "CombatFire"
 Remotes.COMBAT_SHOT = "CombatShot"
 Remotes.REQUEST_BANK = "RequestBank"
 Remotes.REQUEST_EXTRACT = "RequestExtract"
+Remotes.PURCHASE_SHIELD = "PurchaseShield"
+Remotes.SHIELD_CHANGED = "ShieldChanged"
 
 Remotes.EXTRACTION_CHANGED = "ExtractionChanged"
 Remotes.DANGER_CHANGED = "DangerChanged"
@@ -31,6 +33,8 @@ Remotes.Events = {
 	Remotes.NOTICE, -- server -> client: (kind: string, text: string)
 	Remotes.REQUEST_BANK, -- client -> server: () intent to bank at the sleigh
 	Remotes.REQUEST_EXTRACT, -- client -> server: () intent to start extraction
+	Remotes.PURCHASE_SHIELD, -- client -> server: (tierId: string) intent to buy a shield at the Outpost
+	Remotes.SHIELD_CHANGED, -- server -> client: (tierId: string?, capacity: number, max: number, event: string)
 	Remotes.EXTRACTION_CHANGED, -- server -> client: (activePointId: string?, state: string, progress: number?)
 	Remotes.DANGER_CHANGED, -- server -> client: (level: string)
 	Remotes.REWARD_GRANTED, -- server -> client: (tier: string, coins: number, ornaments: number)
