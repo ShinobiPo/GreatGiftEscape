@@ -30,6 +30,7 @@ local DataService = {
 	StartRound = sessions.StartRound,
 	FinishRound = sessions.FinishRound,
 	StealCarried = sessions.StealCarried,
+	SpendCoins = sessions.SpendCoins,
 }
 
 export type PlayerState = PlayerSessions.PlayerState

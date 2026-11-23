@@ -29,12 +29,15 @@ type Loadout = {
 	protectedUntil: number,
 }
 
+type ShieldService = typeof(require(script.Parent.ShieldService))
 local data: DataService
 local round: RoundService
 local movement: MovementGuard
+local shields: ShieldService?
 local CombatService = {}
 
 function CombatService.Init(services: { [string]: any })
+	shields = services.ShieldService
 	data = services.DataService
 	round = services.RoundService
 	movement = services.MovementGuard
@@ -411,9 +414,16 @@ function CombatService.Start()
 					then targetPlayer ~= player and targetState ~= nil and now >= targetState.protectedUntil
 					else model.Parent == Workspace and model:GetAttribute("GGE_Villain") == true
 				if eligible then
+					-- Player shields absorb damage before health.
+					local amount, absorbed = weapon.damage, 0
+					if targetPlayer and shields then
+						amount, absorbed = shields.Absorb(targetPlayer, amount)
+					end
 					local before = target.Health
-					target:TakeDamage(weapon.damage)
-					damaged = target.Health < before or damaged
+					if amount > 0 then
+						target:TakeDamage(amount)
+					end
+					damaged = absorbed > 0 or target.Health < before or damaged
 				end
 			end
 		end

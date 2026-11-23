@@ -118,14 +118,17 @@ end
 type DataService = typeof(require(script.Parent.DataService))
 type RoundService = typeof(require(script.Parent.RoundService))
 type MovementGuard = typeof(require(script.Parent.MovementGuard))
+type ShieldService = typeof(require(script.Parent.ShieldService))
 local data: DataService
 local round: RoundService
 local movement: MovementGuard
+local shields: ShieldService?
 
 function ExtractionService.Init(services: { [string]: any })
 	data = services.DataService
 	round = services.RoundService
 	movement = services.MovementGuard
+	shields = services.ShieldService
 end
 
 function ExtractionService.Start()
@@ -389,6 +392,8 @@ function ExtractionService.Start()
 			local speed = if escaping and now < escaping
 				then config.BASE_WALK_SPEED
 				else ExtractionService.GetWalkSpeed(carried)
+			-- Equipped shields add a modest slow-down (never a speed-up, so MovementGuard is unaffected).
+			speed *= if shields then shields.GetSpeedMultiplier(player) else 1
 			if
 				running
 				and ice

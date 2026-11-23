@@ -155,6 +155,21 @@ function PlayerSessions.new(
 		return count, value, state.coins, state.capacity
 	end
 
+	-- Deducts secured coins only when the whole price is available, without yielding.
+	-- Returns whether it was spent and the balance afterwards.
+	function store.SpendCoins(player: Player, amount: number): (boolean, number)
+		local session = sessions[player]
+		if not session then
+			return false, 0
+		end
+		local state = session.state
+		if amount <= 0 or amount % 1 ~= 0 or state.coins < amount then
+			return false, state.coins
+		end
+		state.coins -= amount
+		return true, state.coins
+	end
+
 	function store.StealCarried(player: Player, fraction: number): (number, number, number)
 		local session = sessions[player]
 		if not session then
