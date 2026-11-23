@@ -570,7 +570,7 @@ Edit and on the multiplayer server.
 - WalkSpeed in background client windows is throttled, so M2 / M3 used deterministic root steps.
 - 2 pickups were refused as `distance` during the high-lag window. That's the existing range check under lag, not the guard.
 
-**NOT VERIFIED** (Device Simulator check skipped by the owner, 2026-11-23):
+**NOT VERIFIED:**
 - phone layout of the toast (same toast as the verified catch notice, similar length);
 - a late joiner (spawn rebase is covered by S6 and the session start);
 - a real network or physical device;
@@ -739,7 +739,7 @@ Studio Edit and the 3-player server were both 24/24 byte-exact to `main`, with 8
    The "about 50 % fewer" target is **not met solo**. Effect with several competing players: NOT VERIFIED.
 3. **Villain vs a non-evading collector:** one bot made 18 pickups, 1 bank and was caught 10 times in 90 s (3-player session). Useful balance data for owner playtest #2.
 
-**NOT VERIFIED** (Device Simulator check skipped by the owner, 2026-11-23):
+**NOT VERIFIED:**
 - multi-player present competition (bots in background Studio windows barely act);
 - phone, physical devices, real network.
 
@@ -831,7 +831,7 @@ Exact head: `b404af4869fe5d4ac754b628f4b93e99b1e99f8f` (CI green). Issue #46.
 | Round end | Server log | PASS: reset despawned 24 presents; `results: #1 ShinobiPo1998 1 gifts (5 coins)` |
 | Output | Server + client | PASS: no game-code errors or warnings |
 
-**NOT VERIFIED** (Device Simulator check skipped by the owner, 2026-11-23):
+**NOT VERIFIED:**
 - **3-player isolation and villain target switching:** the owner skipped the 3-player session (2026-11-22). The PR changes no server or client logic, and these were PASS in the § Sprint 1 combined retest.
 - **Path computes per second:** not re-measured. Villain code is byte-identical and its config equal.
 
