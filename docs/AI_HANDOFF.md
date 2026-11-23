@@ -2,15 +2,15 @@
 title: AI development handoff
 status: implemented
 last_verified: 2026-11-23
-source: Initial cross-branch handoff for draft PR 58
+source: active Git checkpoint
 ---
 
 # AI handoff
 
-- Objective — Finish the Christmas Village v2 friends-playtest candidate.
-- Branch / code checkpoint — `codex/christmas-village-v2` at `1db01a2de3657d55087ab3e8abb183c85311f70a` (draft PR #58).
-- Completed — Expanded map, three risk districts, four guards, sabotage stations, announced extraction, and three enterable buildings.
-- Remaining — Focused three-player Studio verification.
-- Last tests — CI #91 passed. Studio verified doors, all three window vaults, all six doorway paths, and a live cabin pursuit.
-- Blockers — The three-player session needs to be started from the Studio UI.
-- Next — Claim the work in Command Center, fetch PR #58, verify the exact head, and run one three-client check in the saved GGE dev place.
+- Objective - Implement the GGE gameplay HUD from the Figma design (GGE / Components) on desktop and mobile.
+- Branch / code checkpoint - `claude/gge-hud` at `d6d2a04f54fa86b9d601579d8d040bb5e2dd3146`.
+- Completed - Risk-zone chip, round/extraction panel with Santa arrival countdown, loot counter, villain threat, health vitals and a three-slot weapon hotbar (1-3 keys, L1/R1, tap) replacing the default backpack and the old combat ammo label; shields and throwables hidden until implemented.
+- Remaining - Mobile / landscape check in the Device Simulator or a phone, gamepad hotbar cycle, multiplayer HUD check, and owner review against Figma.
+- Last tests - CI green at 8555851 (tests/hud.luau, StyLua, selene, Rojo, docs). Studio 51/51 byte-exact; solo UI checks PASS (Test_Results, Gameplay HUD section).
+- Blockers - None. Mobile and multiplayer checks need the Studio UI (Device Simulator / Start Test Session).
+- Next - Command Center reviews PR #63; run the Device Simulator landscape check; merge only with owner approval.
