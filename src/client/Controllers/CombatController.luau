@@ -141,39 +141,70 @@ function CombatController.Start()
 	end
 
 	shot.OnClientEvent:Connect(
-		function(userId: number, weaponKey: string, origin: Vector3, finish: Vector3, hit: boolean)
-			local weapon = config.Weapons[weaponKey]
-			if not weapon then
+		function(userId: number, visualId: string, origin: Vector3, endpoints: { Vector3 }, hit: boolean)
+			local visual = config.Visuals[visualId]
+			if not visual then
 				return
 			end
-			local distance = (finish - origin).Magnitude
-			if
-				distance > 0.1
-				and Workspace.CurrentCamera
-				and (Workspace.CurrentCamera.CFrame.Position - origin).Magnitude < 150
-			then
-				local coal = Instance.new("Part")
-				coal.Name = "StockingShot"
-				coal.Size = Vector3.new(0.19, 0.19, math.min(distance, 3))
-				local flight = CFrame.lookAt(origin, finish)
-				coal.CFrame = flight
-				coal.Anchored = true
-				coal.CanCollide = false
-				coal.CanQuery = false
-				coal.CanTouch = false
-				coal.CastShadow = false
-				coal.Material = Enum.Material.Neon
-				coal.Color = if hit
-					then Color3.fromRGB(255, 212, 112)
-					else Color3.fromRGB(table.unpack(weapon.color))
-				coal.Parent = Workspace
-				local duration = math.clamp(distance / 850, 0.035, 0.11)
-				TweenService:Create(
-					coal,
-					TweenInfo.new(duration, Enum.EasingStyle.Linear),
-					{ CFrame = flight + (finish - origin) }
-				):Play()
-				Debris:AddItem(coal, duration + 0.04)
+			local emitter = origin
+			local shooter = Players:GetPlayerByUserId(userId)
+			local character = shooter and shooter.Character
+			local tool = character and character:FindFirstChildOfClass("Tool")
+			local handle = tool and tool:FindFirstChild("Handle")
+			local muzzle = handle and handle:FindFirstChild("MuzzleFX")
+			if character and muzzle and muzzle:IsA("Attachment") then
+				local offset = muzzle.WorldPosition - origin
+				local ray = RaycastParams.new()
+				ray.FilterType = Enum.RaycastFilterType.Exclude
+				ray.FilterDescendantsInstances = { character }
+				ray.RespectCanCollide = true
+				if offset.Magnitude < 4 and not Workspace:Raycast(origin, offset, ray) then
+					emitter = muzzle.WorldPosition
+				end
+			end
+			local camera = Workspace.CurrentCamera
+			if camera and (camera.CFrame.Position - origin).Magnitude < 150 then
+				for _, finish in endpoints do
+					local distance = (finish - emitter).Magnitude
+					if distance > 0.1 then
+						local coal = Instance.new("Part")
+						coal.Name = "StockingShot"
+						coal.Size = Vector3.new(0.19, 0.19, math.min(distance, 3))
+						local flight = CFrame.lookAt(emitter, finish)
+						coal.CFrame = flight
+						coal.Anchored = true
+						coal.CanCollide = false
+						coal.CanQuery = false
+						coal.CanTouch = false
+						coal.CastShadow = false
+						coal.Material = Enum.Material.Neon
+						coal.Color = if hit
+							then Color3.fromRGB(255, 212, 112)
+							else Color3.fromRGB(table.unpack(visual.coal))
+						coal.Parent = Workspace
+						local duration = math.clamp(distance / 850, 0.035, 0.11)
+						TweenService:Create(
+							coal,
+							TweenInfo.new(duration, Enum.EasingStyle.Linear),
+							{ CFrame = flight + (finish - emitter) }
+						):Play()
+						Debris:AddItem(coal, duration + 0.04)
+					end
+				end
+				local sparkle = Instance.new("Part")
+				sparkle.Name = "CoalMuzzleGlint"
+				sparkle.Shape = Enum.PartType.Ball
+				sparkle.Anchored = true
+				sparkle.CanCollide = false
+				sparkle.CanTouch = false
+				sparkle.CanQuery = false
+				sparkle.CastShadow = false
+				sparkle.Material = Enum.Material.Neon
+				sparkle.Size = Vector3.one * 0.23
+				sparkle.Color = Color3.fromRGB(table.unpack(visual.glint))
+				sparkle.CFrame = CFrame.new(emitter)
+				sparkle.Parent = Workspace
+				Debris:AddItem(sparkle, 0.07)
 			end
 			if hit and userId == player.UserId then
 				hitUntil = os.clock() + 0.45
