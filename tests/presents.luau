@@ -5,11 +5,17 @@ local GameConfig = require("../src/shared/Config/GameConfig")
 
 local catalogue = GameConfig.Presents.TYPES
 assert(catalogue.Standard.coinValue == 5 and catalogue.Standard.spawnWeight == 1)
-for typeId in catalogue do
-	assert(typeId == "Standard", "M1 ships only Standard presents")
+local Village = require("../src/shared/Config/Village")
+local expectedValues = { Neighborhood = 5.3, Factory = 7.9, Vault = 14.4 }
+for name, district in Village.DISTRICTS do
+	local weighted, total = 0, 0
+	for typeId, weight in district.gifts do
+		weighted += assert(catalogue[typeId]).coinValue * weight
+		total += weight
+	end
+	assert(math.abs(weighted / total - expectedValues[name]) < 0.001)
+	assert(district.guards == #district.spawns)
 end
-assert(PresentTypes.Pick(catalogue, 0) == "Standard")
-assert(PresentTypes.Pick(catalogue, 0.999999) == "Standard")
 
 local mixed: PresentTypes.Catalogue = {
 	Standard = catalogue.Standard,

@@ -47,7 +47,8 @@ function ExtractionService.NewChannels<Key>()
 		point: string,
 		carried: number,
 		revision: number,
-		now: number
+		now: number,
+		arrivalSeconds: number?
 	): boolean
 		if channels[player] or carried <= 0 then
 			return false
@@ -58,7 +59,7 @@ function ExtractionService.NewChannels<Key>()
 			carried = carried,
 			revision = revision,
 			started = now,
-			duration = config.BASE_SECONDS + config.PER_GIFT_SECONDS * carried,
+			duration = (arrivalSeconds or 0) + config.BASE_SECONDS + config.PER_GIFT_SECONDS * carried,
 		}
 		return true
 	end
@@ -136,6 +137,8 @@ function ExtractionService.Start()
 	local Shared = ReplicatedStorage:WaitForChild("Shared")
 	local Remotes = require(Shared.Remotes)
 	local Zones = require(Shared.World.Zones)
+	local Village = require(Shared.Config.Village)
+	local Noise = require(script.Parent.Parent.Villain.Noise)
 	local Log = require(Shared.Util.Log)
 	local roundConfig = require(Shared.Config.Round)
 	local folder = ReplicatedStorage:WaitForChild(Remotes.FOLDER_NAME)
@@ -150,6 +153,11 @@ function ExtractionService.Start()
 	local rejectionTimes: { [Player]: { [string]: number } } = {}
 	local slowed: { [Player]: Humanoid } = {}
 	local nextProgress: { [Player]: number } = {}
+	local arrivalShown: { [Player]: number } = {}
+	local escapeUntil: { [Player]: number } = {}
+	local nextSignal = 0
+	local village = Workspace:WaitForChild("Village")
+	local ice = village:FindFirstChild("IcePatch")
 	local activePoint: string? = nil
 	local rotateAt = math.huge
 	local points = Zones.ListExtractionPoints()
@@ -157,7 +165,8 @@ function ExtractionService.Start()
 	local beacons = Instance.new("Folder")
 	beacons.Name = "ExtractionBeacons"
 	beacons.Parent = Workspace
-	local markers: { [string]: { pillar: Part, label: TextLabel, prompt: ProximityPrompt } } = {}
+	local markers: { [string]: { pillar: Part, label: TextLabel, prompt: ProximityPrompt, signal: Sound } } =
+		{}
 
 	local function reject(player: Player, reason: string, now: number)
 		local times = rejectionTimes[player]
@@ -227,7 +236,8 @@ function ExtractionService.Start()
 				point,
 				data.GetCarriedCount(player),
 				data.GetCarriedRevision(player),
-				now
+				now,
+				config.ARRIVAL_SECONDS
 			)
 		then
 			reject(player, "empty", now)
@@ -235,7 +245,23 @@ function ExtractionService.Start()
 		end
 		nextProgress[player] = now + config.PROGRESS_INTERVAL
 		changed:FireClient(player, point, "channeling", 0)
-		notice:FireClient(player, "extraction", "Extracting. Stay inside the beacon radius.")
+		arrivalShown[player] = config.ARRIVAL_SECONDS
+		if now >= nextSignal then
+			nextSignal = now + config.ACTIVATION_NOTICE_INTERVAL
+			local marker = markers[point]
+			marker.signal:Play()
+			Noise.Emit(marker.pillar.Position, nil, config.SIGNAL_DURATION)
+			notice:FireAllClients(
+				"extraction",
+				string.format("Extraction arriving at %s in %ds.", point, config.ARRIVAL_SECONDS)
+			)
+		else
+			notice:FireClient(
+				player,
+				"extraction",
+				string.format("Arrival in %ds. Stay in range.", config.ARRIVAL_SECONDS)
+			)
+		end
 	end
 
 	for _, point in points do
@@ -276,12 +302,19 @@ function ExtractionService.Start()
 		end)
 		prompt.Parent = pillar
 
-		markers[point.id] = { pillar = pillar, label = label, prompt = prompt }
+		local signal = Instance.new("Sound")
+		signal.SoundId = "rbxasset://sounds/electronicpingshort.wav"
+		signal.RollOffMaxDistance = 90
+		signal.Volume = 0.65
+		signal.Parent = pillar
+		markers[point.id] = { pillar = pillar, label = label, prompt = prompt, signal = signal }
 		pillar.Parent = beacons
 	end
 
 	local function setPoint(point: string?)
 		activePoint = point
+		nextSignal = 0
+		table.clear(arrivalShown)
 		for id, marker in markers do
 			local active = id == point
 			marker.pillar.Material = if active then Enum.Material.Neon else Enum.Material.SmoothPlastic
@@ -310,6 +343,7 @@ function ExtractionService.Start()
 			setPoint(points[random:NextInteger(1, #points)].id)
 		else
 			setPoint(nil)
+			table.clear(escapeUntil)
 			for player in slowed do
 				restore(player)
 			end
@@ -321,6 +355,8 @@ function ExtractionService.Start()
 		restore(player)
 		rejectionTimes[player] = nil
 		nextProgress[player] = nil
+		arrivalShown[player] = nil
+		escapeUntil[player] = nil
 	end)
 	request.OnServerEvent:Connect(begin)
 	retired.OnServerEvent:Connect(function(player)
@@ -345,11 +381,35 @@ function ExtractionService.Start()
 			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 			local alive = humanoid and humanoid.Health > 0
 			local carried = if running then data.GetCarriedCount(player) else 0
-			if slowed[player] ~= humanoid or not alive or carried == 0 then
+			local escaping = escapeUntil[player]
+			if escaping and now >= escaping then
+				escapeUntil[player] = nil
+			end
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			local speed = if escaping and now < escaping
+				then config.BASE_WALK_SPEED
+				else ExtractionService.GetWalkSpeed(carried)
+			if
+				running
+				and ice
+				and ice:IsA("BasePart")
+				and ice:GetAttribute("Active")
+				and root
+				and root:IsA("BasePart")
+			then
+				local offset = ice.CFrame:PointToObjectSpace(root.Position)
+				if
+					math.abs(offset.X) <= ice.Size.X / 2
+					and math.abs(offset.Z) <= ice.Size.Z / 2
+					and offset.Y < 5
+				then
+					speed *= Village.INTERACTIONS.IceSpeedMultiplier
+				end
+			end
+			if slowed[player] ~= humanoid or not alive or speed == config.BASE_WALK_SPEED then
 				restore(player)
 			end
-			if humanoid and alive and carried > 0 then
-				local speed = ExtractionService.GetWalkSpeed(carried)
+			if humanoid and alive and speed ~= config.BASE_WALK_SPEED then
 				if humanoid.WalkSpeed ~= speed then
 					humanoid.WalkSpeed = speed
 				end
@@ -357,7 +417,6 @@ function ExtractionService.Start()
 			end
 			local channel = state.Get(player)
 			if channel then
-				local root = character and character:FindFirstChild("HumanoidRootPart")
 				local eligible = point ~= nil
 					and alive == true
 					and character ~= nil
@@ -372,6 +431,8 @@ function ExtractionService.Start()
 				if status == "completed" then
 					nextProgress[player] = nil
 					local count, value, coins, capacity = data.BankCarried(player)
+					arrivalShown[player] = nil
+					escapeUntil[player] = now + config.ESCAPE_SECONDS
 					restore(player)
 					coinsChanged:FireClient(player, coins)
 					carryChanged:FireClient(player, 0, capacity)
@@ -379,13 +440,14 @@ function ExtractionService.Start()
 					notice:FireClient(
 						player,
 						"extraction",
-						string.format("Extracted %d gifts. +%d coins.", count, value)
+						string.format("Extracted %d gifts. +%d coins. Get to cover!", count, value)
 					)
 					Log.info(
 						"ExtractionService",
 						string.format("extracted by %d -> %d gifts, +%d coins", player.UserId, count, value)
 					)
 				elseif status == "cancelled" then
+					arrivalShown[player] = nil
 					nextProgress[player] = nil
 					changed:FireClient(player, point, status)
 					if running and alive and carried >= channel.carried then
@@ -393,6 +455,17 @@ function ExtractionService.Start()
 					end
 				elseif status and now >= (nextProgress[player] or 0) then
 					nextProgress[player] = now + config.PROGRESS_INTERVAL
+					local seconds = math.max(0, math.ceil(channel.started + config.ARRIVAL_SECONDS - now))
+					if arrivalShown[player] ~= seconds then
+						arrivalShown[player] = seconds
+						notice:FireClient(
+							player,
+							"extraction",
+							if seconds > 0
+								then string.format("Arrival in %ds.", seconds)
+								else "Extraction arrived. Stay in range!"
+						)
+					end
 					changed:FireClient(player, point, status, progress)
 				end
 			end

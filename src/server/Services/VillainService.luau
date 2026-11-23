@@ -4,7 +4,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local config = require(Shared.Config.Villain)
+local defaults = require(Shared.Config.Villain)
+local Village = require(Shared.Config.Village)
+local Noise = require(script.Parent.Parent.Villain.Noise)
 local Catch = require(Shared.Config.Catch)
 local Zones = require(Shared.World.Zones)
 local Log = require(Shared.Util.Log)
@@ -30,47 +32,22 @@ local function toPosition(position: Vector3): Policy.Position
 	return { x = position.X, y = position.Y, z = position.Z }
 end
 
-local function inBounds(position: Vector3): boolean
-	return Policy.Inside(position.X, position.Z, config.BOUNDS)
-		and not Zones.IsInSafeZone(toPosition(position))
-end
-
 local function remember(goal: Vector3?, center: Vector3): Perception.Memory
 	return { goal = if goal then toPosition(goal) else nil, center = toPosition(center) }
 end
 
-local function checkPatrolClearance(floorY: number)
-	local sleigh = Workspace:FindFirstChild("Sleigh")
-	local zone = sleigh and sleigh:FindFirstChild("BankZone")
-	if not zone or not zone:IsA("BasePart") then
-		return
+local function runGuard(
+	name: string,
+	config: typeof(defaults),
+	floor: Vector3,
+	startIndex: number,
+	allowPath: () -> boolean,
+	cooldowns: { [Player]: number }
+)
+	local function inBounds(position: Vector3): boolean
+		return Policy.Inside(position.X, position.Z, config.BOUNDS)
+			and not Zones.IsInSafeZone(toPosition(position))
 	end
-
-	local half = toPosition(zone.Size / 2)
-	local closest = math.huge
-	for index, point in config.PATROL do
-		local following = config.PATROL[index % #config.PATROL + 1]
-		local start = zone.CFrame:PointToObjectSpace(Vector3.new(point.x, floorY, point.z))
-		local finish = zone.CFrame:PointToObjectSpace(Vector3.new(following.x, floorY, following.z))
-		closest = math.min(closest, Policy.SegmentBoxDistance(toPosition(start), toPosition(finish), half))
-	end
-	if closest < config.PATROL_BANK_CLEARANCE then
-		Log.warn(
-			"VillainService",
-			string.format(
-				"patrol comes within %.2f studs of BankZone (configured minimum %g)",
-				closest,
-				config.PATROL_BANK_CLEARANCE
-			)
-		)
-	end
-end
-
-function VillainService.Start()
-	local spawn = Workspace:WaitForChild("VillainSpawn")
-	assert(spawn:IsA("BasePart"), "Workspace.VillainSpawn must be a BasePart")
-	local floor = spawn.Position - Vector3.new(0, spawn.Size.Y / 2, 0)
-	checkPatrolClearance(floor.Y)
 	local folder = ReplicatedStorage:WaitForChild(Remotes.FOLDER_NAME)
 	local carryChanged = folder:WaitForChild(Remotes.CARRY_CHANGED) :: RemoteEvent
 	local notice = folder:WaitForChild(Remotes.NOTICE) :: RemoteEvent
@@ -86,11 +63,11 @@ function VillainService.Start()
 
 	local model, humanoid, root =
 		Rig.Spawn(Workspace, floor, config.DISPLAY_NAME, config.PATROL_SPEED, CharacterCollision.VillainGroup)
+	model.Name = name
 	local home = root.CFrame
 	local pathComputes = 0
 	model:SetAttribute("PathComputes", pathComputes)
 	model:SetAttribute("SearchPhase", "")
-	local allowPath = Policy.NewPathBudget(os.clock, config.PATH_RECOMPUTE_PER_SECOND)
 	local navigation = Navigator.new(
 		function()
 			if not allowPath() then
@@ -109,7 +86,6 @@ function VillainService.Start()
 		config.GOAL_VERTICAL_TOLERANCE
 	)
 
-	local cooldowns: { [Player]: number } = {}
 	local groundedPositions: { [Player]: { root: BasePart, position: Policy.Position } } = {}
 	local pursuit = Perception.new(
 		os.clock,
@@ -120,25 +96,25 @@ function VillainService.Start()
 		config.TELEGRAPH_SECONDS
 	)
 	local heard: { [Player]: { root: BasePart, position: Vector3 } } = {}
-	local addPresent = data.AddPresent
-	-- Observe only successful, validated server pickups at the instant they occur.
-	-- PresentService calls this shared service method after its pickup checks.
-	data.AddPresent = function(player: Player, typeId: string): boolean
-		if not addPresent(player, typeId) then
-			return false
-		end
-		local character = player.Character
-		local carrier = character and character:FindFirstChild("HumanoidRootPart")
+	local distraction: Vector3? = nil
+	local distractionUntil = 0
+	Noise.Heard:Connect(function(position: Vector3, player: Player?, duration: number?)
 		if
-			carrier
-			and carrier:IsA("BasePart")
-			and inBounds(carrier.Position)
-			and (carrier.Position - root.Position).Magnitude <= config.NOISE_RADIUS
+			not round.IsRoundActive()
+			or not inBounds(position)
+			or (position - root.Position).Magnitude > config.NOISE_RADIUS
 		then
-			heard[player] = { root = carrier, position = carrier.Position }
+			return
 		end
-		return true
-	end
+		local character = player and player.Character
+		local carrier = character and character:FindFirstChild("HumanoidRootPart")
+		if player and carrier and carrier:IsA("BasePart") then
+			heard[player] = { root = carrier, position = position }
+		elseif duration then
+			distraction = position
+			distractionUntil = os.clock() + duration
+		end
+	end)
 	Players.PlayerRemoving:Connect(function(player)
 		cooldowns[player] = nil
 		groundedPositions[player] = nil
@@ -164,7 +140,7 @@ function VillainService.Start()
 	local alternateGoal: Vector3? = nil
 	local state, targetId = "Idle", 0
 	local recoverUntil = 0
-	local patrolIndex = 1
+	local patrolIndex = startIndex
 	local lastLogAt = -math.huge
 	local lastMotionAt, lastMotionPosition = os.clock(), root.Position
 	local stuckRetries = 0
@@ -218,9 +194,11 @@ function VillainService.Start()
 
 	local function returnHome()
 		stop()
-		model:PivotTo(home)
-		root.AssemblyLinearVelocity = Vector3.zero
-		root.AssemblyAngularVelocity = Vector3.zero
+		if inBounds(root.Position) then
+			navigation.Follow(humanoid, root, floor)
+		else
+			humanoid:MoveTo(home.Position)
+		end
 	end
 
 	local function nextPatrol(now: number)
@@ -727,6 +705,7 @@ function VillainService.Start()
 				config.PATROL_SPEED,
 				CharacterCollision.VillainGroup
 			)
+			model.Name = name
 			model:SetAttribute("PathComputes", pathComputes)
 			model:SetAttribute("SearchPhase", "")
 			table.clear(heard)
@@ -738,11 +717,14 @@ function VillainService.Start()
 			table.clear(groundedPositions)
 			table.clear(heard)
 			pursuit.Reset()
-			if state ~= "Idle" or (root.Position - home.Position).Magnitude >= config.STUCK_DISTANCE then
+			if state ~= "Idle" then
 				setState("Idle", 0, now)
-				returnHome()
 			end
-			recoverUntil, patrolIndex = 0, 1
+			if Navigator.HorizontalDistance(root.Position, home.Position) >= config.STUCK_DISTANCE then
+				navigation.Follow(humanoid, root, floor)
+			end
+			distraction = nil
+			recoverUntil, patrolIndex = 0, startIndex
 			return
 		end
 		if not inBounds(root.Position) then
@@ -838,12 +820,16 @@ function VillainService.Start()
 
 		pursuit.Update(tracked ~= nil and eligible[tracked] == true, false)
 		local phase, id, memory = pursuit.Snapshot()
-		setState(phase, id or 0, now)
 		if memory then
+			setState(phase, id or 0, now)
 			if not walkMemory(phase, memory, now) then
 				return
 			end
+		elseif distraction and now < distractionUntil then
+			setState("Investigate", 0, now)
+			navigation.Follow(humanoid, root, Vector3.new(distraction.X, floor.Y, distraction.Z))
 		else
+			setState(phase, id or 0, now)
 			local patrolPoint = config.PATROL[patrolIndex]
 			local goal = Vector3.new(patrolPoint.x, floor.Y, patrolPoint.z)
 			local result = navigation.Follow(humanoid, root, goal)
@@ -867,6 +853,37 @@ function VillainService.Start()
 			humanoid.WalkSpeed = desiredSpeed
 		end
 		task.wait(config.TICK_SECONDS)
+	end
+end
+
+function VillainService.Start()
+	local allowPath = Policy.NewPathBudget(os.clock, defaults.PATH_RECOMPUTE_PER_SECOND)
+	local cooldowns: { [Player]: number } = {}
+	for districtName, district in Village.DISTRICTS do
+		local settings = table.clone(defaults)
+		settings.BOUNDS = district.bounds
+		settings.PATROL = district.patrol
+		settings.PATROL_SPEED = district.patrolSpeed
+		settings.CHASE_SPEED_SOLO = district.chaseSpeed
+		settings.CHASE_SPEED_MULTI = district.chaseSpeed
+		settings.CHASE_RADIUS = district.sight
+		settings.NOISE_RADIUS = district.noise
+		settings.MAX_CHASE_SECONDS = district.pursuit
+		for index = 1, district.guards do
+			local spawn = assert(district.spawns[index], "Missing guard spawn: " .. districtName)
+			local name = if districtName == "Neighborhood"
+				then "Villain"
+				else districtName .. "Guard" .. index
+			task.spawn(
+				runGuard,
+				name,
+				settings,
+				Vector3.new(spawn.x, 0, spawn.z),
+				index,
+				allowPath,
+				cooldowns
+			)
+		end
 	end
 end
 
