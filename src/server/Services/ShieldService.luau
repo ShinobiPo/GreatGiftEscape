@@ -106,13 +106,7 @@ function ShieldService.Start()
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-		if
-			not character
-			or not root
-			or not root:IsA("BasePart")
-			or not humanoid
-			or humanoid.Health <= 0
-		then
+		if not character or not root or not root:IsA("BasePart") or not humanoid or humanoid.Health <= 0 then
 			reject(player, "alive", now)
 			return
 		end
@@ -134,7 +128,11 @@ function ShieldService.Start()
 		local spent, balance = data.SpendCoins(player, tier.price)
 		if not spent then
 			reject(player, "coins", now)
-			noticeRemote:FireClient(player, "shield", string.format("Not enough coins for the %s.", tier.label))
+			noticeRemote:FireClient(
+				player,
+				"shield",
+				string.format("Not enough coins for the %s.", tier.label)
+			)
 			return
 		end
 		shields.Equip(player, tier)
@@ -143,7 +141,13 @@ function ShieldService.Start()
 		noticeRemote:FireClient(player, "shield", string.format("%s equipped.", tier.label))
 		Log.info(
 			"ShieldService",
-			string.format("bought %s by %d -> -%d coins (left %d)", tier.id, player.UserId, tier.price, balance)
+			string.format(
+				"bought %s by %d -> -%d coins (left %d)",
+				tier.id,
+				player.UserId,
+				tier.price,
+				balance
+			)
 		)
 	end)
 

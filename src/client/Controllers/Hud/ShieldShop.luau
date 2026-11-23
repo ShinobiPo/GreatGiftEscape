@@ -88,21 +88,20 @@ function ShieldShop.Create(openParent: Instance, overlayParent: Instance, purcha
 	closeCorner.Parent = close
 	close.Parent = panel
 
-	local footer = Theme.Text(
-		panel,
-		"Footer",
-		Theme.UI,
-		12,
-		C.Muted,
-		UDim2.new(0, 18, 1, -30),
-		UDim2.new(1, -36, 0, 18)
-	)
+	local footer =
+		Theme.Text(panel, "Footer", Theme.UI, 12, C.Muted, UDim2.new(0, 18, 1, -30), UDim2.new(1, -36, 0, 18))
 	footer.Text = "Shields absorb damage before health. Lost on death or when broken."
 
 	local coins = 0
 	local currentTier: string? = nil
 	local currentCapacity = 0
-	type Card = { button: TextButton, stroke: UIStroke, price: TextLabel, tierCapacity: number, tierPrice: number }
+	type Card = {
+		button: TextButton,
+		stroke: UIStroke,
+		price: TextLabel,
+		tierCapacity: number,
+		tierPrice: number,
+	}
 	local cards: { [string]: Card } = {}
 
 	local function refresh()
@@ -111,7 +110,10 @@ function ShieldShop.Create(openParent: Instance, overlayParent: Instance, purcha
 			local owned = currentTier ~= nil and currentCapacity >= card.tierCapacity
 			local affordable = coins >= card.tierPrice
 			card.button.AutoButtonColor = affordable and not owned
-			card.stroke.Color = if currentTier == id then C.Cyan elseif affordable and not owned then C.Gold else C.Stroke
+			card.stroke.Color = if currentTier == id
+				then C.Cyan
+				elseif affordable and not owned then C.Gold
+				else C.Stroke
 			card.price.Text = if currentTier == id
 				then "EQUIPPED"
 				elseif owned then "OWNED"

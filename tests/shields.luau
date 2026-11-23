@@ -11,14 +11,22 @@ local previous = 1
 for _, tier in Shields.TIERS do
 	local want = assert(expected[tier.id], "unexpected tier " .. tier.id)
 	assert(tier.capacity == want[1] and tier.price == want[2], tier.id)
-	assert(tier.speedMultiplier > 0.85 and tier.speedMultiplier < previous, "heavier tiers are slightly slower")
+	assert(
+		tier.speedMultiplier > 0.85 and tier.speedMultiplier < previous,
+		"heavier tiers are slightly slower"
+	)
 	previous = tier.speedMultiplier
 end
-assert(not Shields.PURCHASE_PHASES.Results and Shields.PURCHASE_PHASES.Intermission and Shields.PURCHASE_PHASES.Round)
+assert(
+	not Shields.PURCHASE_PHASES.Results
+		and Shields.PURCHASE_PHASES.Intermission
+		and Shields.PURCHASE_PHASES.Round
+)
 
 local state = ShieldState.new(Shields.TIERS)
 local alice = {} :: any
-local light, medium, heavy = assert(state.Tier("Light")), assert(state.Tier("Medium")), assert(state.Tier("Heavy"))
+local light, medium, heavy =
+	assert(state.Tier("Light")), assert(state.Tier("Medium")), assert(state.Tier("Heavy"))
 assert(state.Tier("Mythic") == nil and state.Tier(5) == nil)
 
 -- Eligibility: unknown tiers refused; an equal or weaker tier than what is left is refused.
@@ -68,7 +76,9 @@ local _, value, coins = sessions.BankCarried(bob)
 assert(value > 0 and coins == value)
 local spent, balance = sessions.SpendCoins(bob, coins + 1)
 assert(not spent and balance == coins, "cannot overspend")
-assert(not sessions.SpendCoins(bob, 0) and not sessions.SpendCoins(bob, -5) and not sessions.SpendCoins(bob, 1.5))
+assert(
+	not sessions.SpendCoins(bob, 0) and not sessions.SpendCoins(bob, -5) and not sessions.SpendCoins(bob, 1.5)
+)
 spent, balance = sessions.SpendCoins(bob, coins)
 assert(spent and balance == 0)
 assert(assert(sessions.Get(bob)).coins == 0)
