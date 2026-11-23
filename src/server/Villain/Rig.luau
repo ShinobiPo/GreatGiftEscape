@@ -78,9 +78,6 @@ function Rig.Spawn(
 	humanoid.Health = config.VillainHealth
 	humanoid.Parent = model
 
-	local shield = Instance.new("ForceField")
-	shield.Visible = false
-	shield.Parent = model
 	model.PrimaryPart = root
 	model.Parent = parent
 	for _, child in model:GetChildren() do
