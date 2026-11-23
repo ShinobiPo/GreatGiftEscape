@@ -13,6 +13,11 @@ Remotes.COINS_CHANGED = "CoinsChanged"
 Remotes.NOTICE = "Notice"
 Remotes.REQUEST_BANK = "RequestBank"
 
+Remotes.EXTRACTION_CHANGED = "ExtractionChanged"
+Remotes.DANGER_CHANGED = "DangerChanged"
+Remotes.REWARD_GRANTED = "RewardGranted"
+Remotes.TREE_CHANGED = "TreeChanged"
+
 Remotes.Events = {
 	Remotes.ROUND_STATE_CHANGED, -- server -> client: (state: string, secondsLeft: number)
 	Remotes.ROUND_RESULTS, -- server -> client: (top: { Entry }?, own: Entry?)
@@ -20,6 +25,10 @@ Remotes.Events = {
 	Remotes.COINS_CHANGED, -- server -> client: (coins: number)
 	Remotes.NOTICE, -- server -> client: (kind: string, text: string)
 	Remotes.REQUEST_BANK, -- client -> server: () intent to bank at the sleigh
+	Remotes.EXTRACTION_CHANGED, -- server -> client: (activePointId: string?, state: string, progress: number?)
+	Remotes.DANGER_CHANGED, -- server -> client: (level: string)
+	Remotes.REWARD_GRANTED, -- server -> client: (tier: string, coins: number, ornaments: number)
+	Remotes.TREE_CHANGED, -- server -> client: (ownerUserId: number, stage: number)
 }
 
 Remotes.Functions = {
