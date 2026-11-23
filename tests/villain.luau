@@ -306,8 +306,12 @@ for carried, expected in { [0] = 0, 1, 1, 2, 2, 3 } do
 	for _ = 1, carried do
 		assert(sessions.AddPresent(player, "Standard"))
 	end
+	local revision = sessions.GetCarriedRevision(player)
+	local otherRevision = sessions.GetCarriedRevision(secondPlayer)
 	local stolen, remaining, capacity = sessions.StealCarried(player, Catch.FRACTION)
 	assert(stolen == expected and remaining == carried - expected and capacity == 5)
+	assert(sessions.GetCarriedRevision(player) == revision + (if expected > 0 then 1 else 0))
+	assert(sessions.GetCarriedRevision(secondPlayer) == otherRevision)
 	assert(assert(sessions.Get(player)).coins == 5)
 	assert(sessions.GetCarriedCount(secondPlayer) == 1)
 	sessions.ClearCarried(player)
@@ -316,7 +320,9 @@ end
 for _ = 1, 5 do
 	assert(sessions.AddPresent(player, "Standard"))
 end
+local revisionBeforeNoOp = sessions.GetCarriedRevision(player)
 assert(sessions.StealCarried(player, 0) == 0)
+assert(sessions.GetCarriedRevision(player) == revisionBeforeNoOp)
 assert(sessions.StealCarried(player, Catch.FRACTION) == 3)
 local banked, value, coins = sessions.BankCarried(player)
 assert(banked == 2 and value == 10 and coins == 15, "Bank consumes only the remainder after a catch")

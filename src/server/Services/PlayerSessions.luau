@@ -15,7 +15,12 @@ export type RoundStats = {
 
 export type CarriedPresent = { typeId: string, coinValue: number }
 type State = { coins: number, capacity: number, upgradeLevel: number }
-type Session = { state: State, requestTimes: { number }, presents: { CarriedPresent } }
+type Session = {
+	state: State,
+	requestTimes: { number },
+	presents: { CarriedPresent },
+	carriedRevision: number,
+}
 
 local function carriedValue(presents: { CarriedPresent }): number
 	local value = 0
@@ -79,6 +84,7 @@ function PlayerSessions.new(
 			state = { coins = 0, capacity = baseCapacity, upgradeLevel = 0 },
 			requestTimes = {},
 			presents = {},
+			carriedRevision = 0,
 		}
 		sessions[player] = session
 		register(player)
@@ -103,7 +109,14 @@ function PlayerSessions.new(
 			return false
 		end
 		table.insert(session.presents, { typeId = typeId, coinValue = coinValue })
+		session.carriedRevision += 1
 		return true
+	end
+
+	-- Server-only mutation counter scoped to the current player session.
+	function store.GetCarriedRevision(player: Player): number
+		local session = sessions[player]
+		return if session then session.carriedRevision else 0
 	end
 
 	function store.GetCarriedCount(player: Player): number
@@ -131,6 +144,7 @@ function PlayerSessions.new(
 		local value = carriedValue(session.presents)
 		state.coins += value
 		session.presents = {}
+		session.carriedRevision += 1
 		local stats = roundStats
 		local entry = if stats then stats[player.UserId] else nil
 		if entry then
@@ -151,16 +165,20 @@ function PlayerSessions.new(
 		for _ = 1, count do
 			table.remove(session.presents)
 		end
+		if count > 0 then
+			session.carriedRevision += 1
+		end
 		return count, #session.presents, session.state.capacity
 	end
 
 	function store.ClearCarried(player: Player): { CarriedPresent }
 		local session = sessions[player]
-		if not session then
+		if not session or #session.presents == 0 then
 			return {}
 		end
 		local presents = session.presents
 		session.presents = {}
+		session.carriedRevision += 1
 		return presents
 	end
 
