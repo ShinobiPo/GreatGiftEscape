@@ -18,43 +18,9 @@ function CombatController.Start()
 	local fire = folder:WaitForChild(Remotes.COMBAT_FIRE) :: RemoteEvent
 	local shot = folder:WaitForChild(Remotes.COMBAT_SHOT) :: RemoteEvent
 
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "GGECombat"
-	gui.ResetOnSpawn = false
-	gui.Parent = player:WaitForChild("PlayerGui")
-	local status = Instance.new("TextLabel")
-	status.AnchorPoint = Vector2.new(0.5, 1)
-	status.Size = UDim2.fromOffset(210, 32)
-	status.Position = UDim2.fromScale(0.5, 0.87)
-	status.BackgroundColor3 = Color3.fromRGB(36, 48, 55)
-	status.BackgroundTransparency = 0.2
-	status.TextColor3 = Color3.fromRGB(255, 245, 237)
-	status.Font = Enum.Font.GothamBold
-	status.TextSize = 15
-	status.Visible = false
-	status.Parent = gui
-
+	-- Weapon name, ammo, reload and hit feedback are shown by the HUD hotbar (HudController).
 	local equipped: Tool? = nil
 	local firing = 0
-	local hitUntil = 0
-
-	local function show()
-		local tool = equipped
-		status.Visible = tool ~= nil
-		if tool then
-			local ammo = tool:GetAttribute("Ammo")
-			local magazine = tool:GetAttribute("Magazine")
-			status.Text = if tool:GetAttribute("Reloading")
-				then tool.Name .. "  -  Reloading"
-				else string.format(
-					"%s  -  %d / %d%s",
-					tool.Name,
-					ammo or 0,
-					magazine or 0,
-					if os.clock() < hitUntil then "  -  HIT" else ""
-				)
-		end
-	end
 
 	local function bind(tool: Instance)
 		if
@@ -72,17 +38,13 @@ function CombatController.Start()
 		end
 		tool.Equipped:Connect(function()
 			equipped = tool
-			show()
 		end)
 		tool.Unequipped:Connect(function()
 			firing += 1
 			if equipped == tool then
 				equipped = nil
 			end
-			show()
 		end)
-		tool:GetAttributeChangedSignal("Ammo"):Connect(show)
-		tool:GetAttributeChangedSignal("Reloading"):Connect(show)
 		tool.Activated:Connect(function()
 			if equipped ~= tool then
 				return
@@ -110,7 +72,6 @@ function CombatController.Start()
 		end)
 		if tool.Parent == player.Character then
 			equipped = tool
-			show()
 		end
 	end
 
@@ -129,7 +90,6 @@ function CombatController.Start()
 	local function onCharacter(character: Model)
 		firing += 1
 		equipped = nil
-		show()
 		character.ChildAdded:Connect(bind)
 		for _, item in character:GetChildren() do
 			bind(item)
@@ -205,11 +165,6 @@ function CombatController.Start()
 				sparkle.CFrame = CFrame.new(emitter)
 				sparkle.Parent = Workspace
 				Debris:AddItem(sparkle, 0.07)
-			end
-			if hit and userId == player.UserId then
-				hitUntil = os.clock() + 0.45
-				show()
-				task.delay(0.45, show)
 			end
 		end
 	)
