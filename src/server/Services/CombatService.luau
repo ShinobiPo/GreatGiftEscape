@@ -1,0 +1,384 @@
+--!strict
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local config = require(Shared.Config.Combat)
+local Village = require(Shared.Config.Village)
+local Zones = require(Shared.World.Zones)
+local Remotes = require(Shared.Remotes)
+local Noise = require(script.Parent.Parent.Villain.Noise)
+
+type DataService = typeof(require(script.Parent.DataService))
+type RoundService = typeof(require(script.Parent.RoundService))
+type MovementGuard = typeof(require(script.Parent.MovementGuard))
+type Weapon = typeof(config.Weapons.StockingSMG)
+type Loadout = {
+	character: Model,
+	tool: Tool,
+	weapon: Weapon,
+	ammo: number,
+	nextShot: number,
+	nextIntent: number,
+	reloadsAt: number,
+	protectedUntil: number,
+}
+
+local data: DataService
+local round: RoundService
+local movement: MovementGuard
+local CombatService = {}
+
+function CombatService.Init(services: { [string]: any })
+	data = services.DataService
+	round = services.RoundService
+	movement = services.MovementGuard
+end
+
+local function safe(position: Vector3): boolean
+	return Zones.IsInSafeZone({ x = position.X, y = position.Y, z = position.Z })
+end
+
+local function inArena(position: Vector3): boolean
+	local bounds = Village.BOUNDS
+	return position.X >= bounds.minX
+		and position.X <= bounds.maxX
+		and position.Z >= bounds.minZ
+		and position.Z <= bounds.maxZ
+		and not safe(position)
+end
+
+local function rayExcept(excluded: { Instance }): RaycastParams
+	local ray = RaycastParams.new()
+	ray.FilterType = Enum.RaycastFilterType.Exclude
+	ray.FilterDescendantsInstances = excluded
+	return ray
+end
+
+function CombatService.Start()
+	local folder = ReplicatedStorage:WaitForChild(Remotes.FOLDER_NAME)
+	local shoot = folder:WaitForChild(Remotes.COMBAT_FIRE) :: RemoteEvent
+	local shot = folder:WaitForChild(Remotes.COMBAT_SHOT) :: RemoteEvent
+	local carryChanged = folder:WaitForChild(Remotes.CARRY_CHANGED) :: RemoteEvent
+	local drops = Instance.new("Folder")
+	drops.Name = "DroppedGifts"
+	drops.Parent = Workspace
+	local presentFolder = Workspace:WaitForChild("Presents")
+	local lobby = Workspace:WaitForChild("LobbySpawn")
+	assert(lobby:IsA("SpawnLocation"), "Combat requires the Outpost spawn")
+
+	local loadouts: { [Player]: Loadout } = {}
+	local nextPickup: { [Player]: number } = {}
+	local random = Random.new()
+
+	local function updateAmmo(state: Loadout)
+		state.tool:SetAttribute("Ammo", state.ammo)
+		state.tool:SetAttribute("Reloading", state.reloadsAt > 0)
+	end
+
+	local function reset(state: Loadout)
+		state.ammo = state.weapon.magazine
+		state.reloadsAt = 0
+		updateAmmo(state)
+	end
+
+	local function dropGifts(player: Player, position: Vector3)
+		local carried = data.ClearCarried(player)
+		if #carried == 0 then
+			return
+		end
+		local state = data.Get(player)
+		if state then
+			carryChanged:FireClient(player, 0, state.capacity)
+		end
+		if not round.IsRoundActive() or not inArena(position) then
+			return
+		end
+		local character = player.Character
+		local groundRay = rayExcept(if character then { character, drops } else { drops })
+		groundRay.RespectCanCollide = true
+		local ground = Workspace:Raycast(position, Vector3.new(0, -18, 0), groundRay)
+		if not ground or not inArena(ground.Position) then
+			return
+		end
+
+		local bundle = Instance.new("Part")
+		bundle.Name = "DroppedGiftBundle"
+		bundle.Size = Vector3.new(2.5, 1.8, 2)
+		bundle.Position = ground.Position + Vector3.new(0, 0.9, 0)
+		bundle.Color = Color3.fromRGB(232, 56, 77)
+		bundle.Anchored = true
+		bundle.CanCollide = false
+		bundle.CanTouch = false
+		bundle.CanQuery = false
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.ActionText = "Recover gifts"
+		prompt.ObjectText = string.format("%d dropped gifts", #carried)
+		prompt.MaxActivationDistance = config.DropRange
+		prompt.Parent = bundle
+		prompt.Triggered:Connect(function(picker)
+			local now = os.clock()
+			if
+				picker.Parent ~= Players
+				or bundle.Parent ~= drops
+				or not round.IsRoundActive()
+				or now < (nextPickup[picker] or 0)
+			then
+				return
+			end
+			nextPickup[picker] = now + config.DropCooldown
+			local recipient = picker.Character
+			local humanoid = recipient and recipient:FindFirstChildOfClass("Humanoid")
+			local root = recipient and recipient:FindFirstChild("HumanoidRootPart")
+			if
+				not recipient
+				or not humanoid
+				or humanoid.Health <= 0
+				or not root
+				or not root:IsA("BasePart")
+				or not inArena(root.Position)
+				or (root.Position - bundle.Position).Magnitude > config.DropRange
+				or not movement.Observe(picker, recipient, root)
+			then
+				return
+			end
+			local ray = rayExcept({ recipient, drops, presentFolder })
+			ray.RespectCanCollide = true
+			if Workspace:Raycast(root.Position, bundle.Position - root.Position, ray) then
+				return
+			end
+			while carried[1] and data.AddPresent(picker, carried[1].typeId) do
+				table.remove(carried, 1)
+			end
+			local inventory = data.Get(picker)
+			if inventory then
+				carryChanged:FireClient(picker, inventory.carried, inventory.capacity)
+			end
+			if #carried == 0 then
+				bundle:Destroy()
+			else
+				prompt.ObjectText = string.format("%d dropped gifts", #carried)
+			end
+		end)
+		bundle.Parent = drops
+		task.delay(config.DropLifetime, function()
+			if bundle.Parent then
+				bundle:Destroy()
+			end
+		end)
+	end
+
+	local function prepare(player: Player, character: Model)
+		local root = character:WaitForChild("HumanoidRootPart", 10)
+		local humanoid = character:WaitForChild("Humanoid", 10)
+		local backpack = player:WaitForChild("Backpack", 10)
+		if
+			not root
+			or not root:IsA("BasePart")
+			or not humanoid
+			or not humanoid:IsA("Humanoid")
+			or not backpack
+			or player.Character ~= character
+			or player.Parent ~= Players
+			or humanoid.Health <= 0
+			or (loadouts[player] and loadouts[player].character == character)
+		then
+			return
+		end
+		local prior = loadouts[player]
+		if prior then
+			prior.tool:Destroy()
+		end
+		local y = lobby.Position.Y + root.Size.Y / 2 + humanoid.HipHeight
+		local destination = Vector3.new(lobby.Position.X, y, lobby.Position.Z)
+		local first = random:NextInteger(1, #config.SpawnOffsets)
+		for index = 0, #config.SpawnOffsets - 1 do
+			local offset = config.SpawnOffsets[(first + index - 1) % #config.SpawnOffsets + 1]
+			local candidate = destination + Vector3.new(offset, 0, 0)
+			local available = safe(candidate)
+			for _, other in Players:GetPlayers() do
+				local otherCharacter = other.Character
+				local otherRoot = otherCharacter and otherCharacter:FindFirstChild("HumanoidRootPart")
+				if
+					other ~= player
+					and otherRoot
+					and otherRoot:IsA("BasePart")
+					and (otherRoot.Position - candidate).Magnitude < config.SpawnSeparation
+				then
+					available = false
+				end
+			end
+			if available then
+				destination = candidate
+				break
+			end
+		end
+		movement.Rebase(player, destination)
+		character:PivotTo(
+			CFrame.lookAt(destination, destination - Vector3.zAxis)
+				* root.CFrame:ToObjectSpace(character:GetPivot())
+		)
+		root.AssemblyLinearVelocity = Vector3.zero
+
+		local tool = Instance.new("Tool")
+		local weapon = config.Weapons[config.DefaultWeapon]
+		tool.Name = weapon.label
+		tool.RequiresHandle = true
+		tool.CanBeDropped = false
+		tool:SetAttribute("GGEWeapon", config.DefaultWeapon)
+		tool:SetAttribute("Magazine", weapon.magazine)
+		local handle = Instance.new("Part")
+		handle.Name = "Handle"
+		handle.Size = Vector3.new(0.45, 0.48, 1.5)
+		handle.Color = Color3.fromRGB(176, 38, 65)
+		handle.CanCollide = false
+		handle.CanQuery = false
+		handle.CanTouch = false
+		handle.Massless = true
+		handle.Parent = tool
+		local state: Loadout = {
+			character = character,
+			tool = tool,
+			weapon = weapon,
+			ammo = weapon.magazine,
+			nextShot = 0,
+			nextIntent = 0,
+			reloadsAt = 0,
+			protectedUntil = os.clock() + config.SpawnProtection,
+		}
+		loadouts[player] = state
+		updateAmmo(state)
+		tool.Parent = backpack
+
+		local shield = Instance.new("ForceField")
+		shield.Name = "GGESpawnProtection"
+		shield.Parent = character
+		task.delay(config.SpawnProtection, function()
+			shield:Destroy()
+		end)
+		humanoid.Died:Once(function()
+			if loadouts[player] == state then
+				tool:Destroy()
+				dropGifts(player, root.Position)
+			end
+		end)
+	end
+
+	local function bind(player: Player)
+		player.CharacterAdded:Connect(function(character)
+			prepare(player, character)
+		end)
+		if player.Character then
+			task.spawn(prepare, player, player.Character)
+		end
+	end
+
+	Players.PlayerAdded:Connect(bind)
+	Players.PlayerRemoving:Connect(function(player)
+		loadouts[player] = nil
+		nextPickup[player] = nil
+	end)
+	for _, player in Players:GetPlayers() do
+		bind(player)
+	end
+	round.PhaseChanged:Connect(function()
+		if not round.IsRoundActive() then
+			drops:ClearAllChildren()
+			for _, state in loadouts do
+				reset(state)
+			end
+		end
+	end)
+
+	shoot.OnServerEvent:Connect(function(player: Player, direction: unknown, ...: unknown)
+		local state = loadouts[player]
+		local now = os.clock()
+		if not state or now < state.nextIntent then
+			return
+		end
+		state.nextIntent = now + config.IntentInterval
+		if select("#", ...) ~= 0 or typeof(direction) ~= "Vector3" then
+			return
+		end
+		local length = direction.Magnitude
+		if not (length >= 0.99 and length <= 1.01) then
+			return
+		end
+		local character = player.Character
+		if
+			not character
+			or state.character ~= character
+			or state.tool.Parent ~= character
+			or not round.IsRoundActive()
+			or now < state.protectedUntil
+			or now < state.nextShot
+			or state.reloadsAt > 0
+		then
+			return
+		end
+		local root = character:FindFirstChild("HumanoidRootPart")
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		if
+			not root
+			or not root:IsA("BasePart")
+			or not humanoid
+			or humanoid.Health <= 0
+			or not inArena(root.Position)
+			or not movement.Observe(player, character, root)
+		then
+			return
+		end
+
+		local weapon = state.weapon
+		state.nextShot = now + weapon.interval
+		state.ammo -= 1
+		if state.ammo == 0 then
+			local deadline = now + weapon.reload
+			state.reloadsAt = deadline
+			task.delay(weapon.reload, function()
+				if loadouts[player] == state and state.reloadsAt == deadline then
+					reset(state)
+				end
+			end)
+		end
+		updateAmmo(state)
+
+		local origin = root.Position + Vector3.new(0, 0.5, 0)
+		local cast = direction.Unit * weapon.range
+		local hit = Workspace:Raycast(origin, cast, rayExcept({ character, drops, presentFolder }))
+		local damaged = false
+		local model = hit and hit.Instance:FindFirstAncestorOfClass("Model")
+		local target = model and model:FindFirstChildOfClass("Humanoid")
+		local targetRoot = model and model:FindFirstChild("HumanoidRootPart")
+		if
+			model
+			and target
+			and target.Health > 0
+			and targetRoot
+			and targetRoot:IsA("BasePart")
+			and inArena(targetRoot.Position)
+		then
+			local targetPlayer = Players:GetPlayerFromCharacter(model)
+			local targetState = targetPlayer and loadouts[targetPlayer]
+			local eligible = if targetPlayer
+				then targetPlayer ~= player and targetState ~= nil and now >= targetState.protectedUntil
+				else model.Parent == Workspace and model:GetAttribute("GGE_Villain") == true
+			if eligible then
+				local before = target.Health
+				target:TakeDamage(weapon.damage)
+				damaged = target.Health < before
+			end
+		end
+		Noise.Emit(origin, nil, 1)
+		shot:FireAllClients(
+			player.UserId,
+			config.DefaultWeapon,
+			origin,
+			if hit then hit.Position else origin + cast,
+			damaged
+		)
+	end)
+end
+
+return CombatService

@@ -1,4 +1,5 @@
 --!strict
+local config = require(game:GetService("ReplicatedStorage").Shared.Config.Combat)
 local Rig = {}
 
 function Rig.Spawn(
@@ -73,16 +74,10 @@ function Rig.Spawn(
 	humanoid.WalkSpeed = speed
 	humanoid.BreakJointsOnDeath = false
 	humanoid.RequiresNeck = false
+	humanoid.MaxHealth = config.VillainHealth
+	humanoid.Health = config.VillainHealth
 	humanoid.Parent = model
-	humanoid.HealthChanged:Connect(function(health)
-		if health > 0 and health < humanoid.MaxHealth then
-			humanoid.Health = humanoid.MaxHealth
-		end
-	end)
 
-	local shield = Instance.new("ForceField")
-	shield.Visible = false
-	shield.Parent = model
 	model.PrimaryPart = root
 	model.Parent = parent
 	for _, child in model:GetChildren() do

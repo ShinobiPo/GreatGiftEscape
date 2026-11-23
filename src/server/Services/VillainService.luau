@@ -7,6 +7,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local defaults = require(Shared.Config.Villain)
 local Village = require(Shared.Config.Village)
 local Noise = require(script.Parent.Parent.Villain.Noise)
+local Combat = require(Shared.Config.Combat)
 local Catch = require(Shared.Config.Catch)
 local Zones = require(Shared.World.Zones)
 local Log = require(Shared.Util.Log)
@@ -693,9 +694,21 @@ local function runGuard(
 		end
 	end
 
+	local defeatedUntil: number? = nil
 	local function tick(now: number)
 		local players = Players:GetPlayers()
+		if humanoid.Health <= 0 and root.Parent == model and model.Parent == Workspace then
+			if not defeatedUntil then
+				defeatedUntil = now + Combat.VillainRecovery
+				pursuit.Reset()
+				setState("Defeated", 0, now)
+			end
+			if round.IsRoundActive() and now < defeatedUntil then
+				return
+			end
+		end
 		if humanoid.Health <= 0 or root.Parent ~= model or model.Parent ~= Workspace then
+			defeatedUntil = nil
 			Log.warn("VillainService", "Rig was lost; respawning at VillainSpawn")
 			model:Destroy()
 			model, humanoid, root = Rig.Spawn(
