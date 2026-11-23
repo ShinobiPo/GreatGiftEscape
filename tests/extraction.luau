@@ -59,7 +59,16 @@ local admitted, started = 0, 0
 for _ = 1, 10 do
 	if channels.Admit(alice, 0) then
 		admitted += 1
-		if channels.Begin(alice, aliceCharacter, west.id, sessions.GetCarriedCount(alice), 0) then
+		if
+			channels.Begin(
+				alice,
+				aliceCharacter,
+				west.id,
+				sessions.GetCarriedCount(alice),
+				sessions.GetCarriedRevision(alice),
+				0
+			)
+		then
 			started += 1
 		end
 	end
@@ -67,11 +76,14 @@ end
 assert(admitted == 4 and started == 1)
 assert(not channels.Admit(alice, 0.99))
 assert(channels.Admit(alice, 1))
-assert(channels.Admit(bob, 0) and channels.Begin(bob, bobCharacter, west.id, 2, 0))
+assert(
+	channels.Admit(bob, 0)
+		and channels.Begin(bob, bobCharacter, west.id, 2, sessions.GetCarriedRevision(bob), 0)
+)
 
 local function advanceAndBank(player, character, timestamp)
 	local status, progress =
-		channels.Advance(player, character, west.id, sessions.GetCarriedCount(player), true, timestamp)
+		channels.Advance(player, character, west.id, sessions.GetCarriedRevision(player), true, timestamp)
 	if status == "completed" then
 		assert(sessions.BankCarried(player) > 0)
 	end
@@ -91,32 +103,54 @@ assert(assert(sessions.Get(alice)).coins == 134 and assert(sessions.Get(bob)).co
 for _, player in { alice, bob } do
 	local character = if player == alice then aliceCharacter else bobCharacter
 	assert(sessions.AddPresent(player, "Standard"))
-	assert(channels.Begin(player, character, east.id, 1, 5))
+	assert(channels.Begin(player, character, east.id, 1, sessions.GetCarriedRevision(player), 5))
 end
 for _, player in { alice, bob } do
 	local character = if player == alice then aliceCharacter else bobCharacter
-	assert(channels.Advance(player, character, east.id, 1, true, 8.5) == "completed")
+	assert(
+		channels.Advance(player, character, east.id, sessions.GetCarriedRevision(player), true, 8.5)
+			== "completed"
+	)
 	assert(sessions.BankCarried(player) == 1)
-	assert(channels.Advance(player, character, east.id, 0, true, 8.5) == nil)
+	assert(
+		channels.Advance(player, character, east.id, sessions.GetCarriedRevision(player), true, 8.5) == nil
+	)
 end
 assert(assert(sessions.Get(alice)).coins == 139 and assert(sessions.Get(bob)).coins == 35)
 
-local function expectCancel(character, point, carried, eligible)
-	assert(channels.Begin(alice, aliceCharacter, west.id, 2, 10))
-	assert(channels.Advance(alice, character, point, carried, eligible, 14) == "cancelled")
+local function expectCancel(character, point, revision, eligible)
+	assert(channels.Begin(alice, aliceCharacter, west.id, 2, 2, 10))
+	assert(channels.Advance(alice, character, point, revision, eligible, 14) == "cancelled")
 	assert(channels.Advance(alice, aliceCharacter, west.id, 2, true, 20) == nil)
 end
 
 expectCancel(aliceCharacter, west.id, 2, false) -- outside radius or movement rejected
-expectCancel(aliceCharacter, west.id, 1, true) -- catch
-expectCancel(aliceCharacter, west.id, 3, true) -- pickup
+expectCancel(aliceCharacter, west.id, 3, true) -- any inventory mutation
 expectCancel(nil, west.id, 2, false) -- death
 expectCancel(bobCharacter, west.id, 2, true) -- character replacement
 expectCancel(aliceCharacter, east.id, 2, true) -- rotation
 expectCancel(aliceCharacter, nil, 2, false) -- round end
-assert(channels.Begin(alice, aliceCharacter, west.id, 1, 21))
+assert(channels.Begin(alice, aliceCharacter, west.id, 1, 2, 21))
 channels.Forget(alice)
 assert(channels.Get(alice) == nil)
+
+-- A catch and identical pickup between updates leave count and value unchanged.
+assert(sessions.AddPresent(alice, "Standard") and sessions.AddPresent(alice, "Standard"))
+local beforeCount = sessions.GetCarriedCount(alice)
+local beforeValue = sessions.GetCarriedValue(alice)
+local beforeRevision = sessions.GetCarriedRevision(alice)
+local beforeCoins = assert(sessions.Get(alice)).coins
+assert(channels.Begin(alice, aliceCharacter, west.id, beforeCount, beforeRevision, 30))
+assert(advanceAndBank(alice, aliceCharacter, 33) == "channeling")
+assert(sessions.StealCarried(alice, 0.5) == 1)
+assert(sessions.AddPresent(alice, "Standard"))
+assert(sessions.GetCarriedCount(alice) == beforeCount)
+assert(sessions.GetCarriedValue(alice) == beforeValue)
+assert(sessions.GetCarriedRevision(alice) == beforeRevision + 2)
+assert(advanceAndBank(alice, aliceCharacter, 34) == "cancelled")
+assert(advanceAndBank(alice, aliceCharacter, 35) == nil)
+assert(assert(sessions.Get(alice)).coins == beforeCoins)
+assert(sessions.GetCarriedCount(alice) == beforeCount)
 
 local edge = { x = west.position.x + west.radius, y = west.position.y + 7.2, z = west.position.z }
 assert(Zones.IsInExtractionRadius(west.id, edge), "A normal jump at the edge stays in range")

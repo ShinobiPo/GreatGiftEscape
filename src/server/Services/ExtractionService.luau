@@ -8,6 +8,7 @@ type Channel = {
 	point: string,
 	character: Model,
 	carried: number,
+	revision: number,
 	started: number,
 	duration: number,
 }
@@ -40,7 +41,14 @@ function ExtractionService.NewChannels<Key>()
 		return channels[player]
 	end
 
-	function state.Begin(player: Key, character: Model, point: string, carried: number, now: number): boolean
+	function state.Begin(
+		player: Key,
+		character: Model,
+		point: string,
+		carried: number,
+		revision: number,
+		now: number
+	): boolean
 		if channels[player] or carried <= 0 then
 			return false
 		end
@@ -48,6 +56,7 @@ function ExtractionService.NewChannels<Key>()
 			point = point,
 			character = character,
 			carried = carried,
+			revision = revision,
 			started = now,
 			duration = config.BASE_SECONDS + config.PER_GIFT_SECONDS * carried,
 		}
@@ -69,7 +78,7 @@ function ExtractionService.NewChannels<Key>()
 		player: Key,
 		character: Model?,
 		point: string?,
-		carried: number,
+		revision: number,
 		eligible: boolean,
 		now: number
 	): (string?, number?)
@@ -81,7 +90,7 @@ function ExtractionService.NewChannels<Key>()
 			not eligible
 			or character ~= channel.character
 			or point ~= channel.point
-			or carried ~= channel.carried
+			or revision ~= channel.revision
 		then
 			state.Cancel(player)
 			return "cancelled"
@@ -211,7 +220,16 @@ function ExtractionService.Start()
 			reject(player, "distance", now)
 			return
 		end
-		if not state.Begin(player, character, point, data.GetCarriedCount(player), now) then
+		if
+			not state.Begin(
+				player,
+				character,
+				point,
+				data.GetCarriedCount(player),
+				data.GetCarriedRevision(player),
+				now
+			)
+		then
 			reject(player, "empty", now)
 			return
 		end
@@ -347,7 +365,10 @@ function ExtractionService.Start()
 					and root:IsA("BasePart")
 					and inPoint(point, root.Position)
 					and movement.Observe(player, character, root)
-				local status, progress = state.Advance(player, character, point, carried, eligible, now)
+				-- Read the revision after movement validation. Advance checks it and consumes
+				-- the channel, then BankCarried runs in the same non-yielding path.
+				local revision = data.GetCarriedRevision(player)
+				local status, progress = state.Advance(player, character, point, revision, eligible, now)
 				if status == "completed" then
 					nextProgress[player] = nil
 					local count, value, coins, capacity = data.BankCarried(player)
