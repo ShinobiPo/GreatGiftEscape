@@ -67,6 +67,9 @@ source: session state + local checks
   - **Owner playtest #2** (2026-11-22, `main` @ `a2b23e9`): does not pass (boring, villain too easy, no replay
     desire); 0 catches in 2 rounds ([[Test_Results]] § Owner playtest #2). **Sprint 2:** [[Sprint2_Plan]] APPROVED
     (Command Center, 2026-11-22); #36/#37/#38 closed; S2-0 filed as #46.
+  - **S2-0 (#46):** PR #48 @ `b404af4` IMPLEMENTED and TESTED in Studio by Claude: PASS solo + server tests
+    (3-player skipped by owner, NOT VERIFIED) ([[Test_Results]] § Sprint 2 S2-0). MERGED (Command Center
+    approved) as `a1bcc5d`, 2026-11-22. Owed: 3-player regression + path-compute re-measure.
 - **M1-7 Round reset + results:** issue #20; PR #27 (Codex, head `32e2b2e`) IMPLEMENTED and TESTED solo in Studio
   by Claude: reset, coins kept, respawns cancelled, 40 fresh presents, boundary rejection, results panel,
   phone layout PASS ([[Test_Results]] § M1-7). Multiplayer ranking/tie/leaver/late-join NOT VERIFIED in Studio
@@ -132,9 +135,13 @@ Phase done: PR #2 tested twice in the local GGE dev place: 5bd7d5d (superseded),
             balance-only passes; Sprint 2 = pursuit, extraction, Santa's Outpost, rewards/trees, escalation.
             Sprint2_Plan approved by Command Center (2026-11-22); #36/#37/#38 closed with evidence;
             S2-0 shared scaffolding filed as #46 for browser Codex.
-Exact next action: wait for the Codex S2-0 PR (#46); validate it in Studio (config equivalence, remotes,
-                   Sprint 1 combined retest); then prepare the lane A–E issues.
-Approval needed: S2-0 merge (after validation); lane issues. No DataStore (S2-8 gated until after playtest #3).
+            S2-0 PR #48 @ b404af4: synced 41/41 byte-exact, config identical, 11 remotes, solo Sprint 1
+            regression PASS; 3-player skipped by owner (NOT VERIFIED). Verdict PASS (Test_Results § S2-0).
+            Merged (Command Center approved) as a1bcc5d. Lane issues posted: S2-1 #49, S2-2 #50, S2-3 #51.
+Exact next action: browser Codex implements S2-1 / S2-2 / S2-3 in parallel (one PR per lane); Claude reviews
+                   and validates each at its exact head. Owed: 3-player regression + path-compute
+                   re-measure on main @ a1bcc5d (Test_Results § S2-0, outstanding validation).
+Approval needed: each lane PR merge (no auto-merge). No DataStore (S2-8 gated), no publishing.
 
 Test kit: places/test-kit/ (git-ignored): PROCEDURE-M1-3.md, make-checks.mjs, capture.client.luau,
           analyze-round-log.client.luau, hud-layout.client.luau, make-partial-sync.mjs. Multiplayer: owner starts
@@ -169,9 +176,9 @@ Snapshot: places/backups/GGE_Dev_2026-11-21_pre-PR2.rbxl (empty baseplate),
           places/backups/GGE_Dev_2026-11-22_pre-PR40-5308eac / -e3e989b / -22ab898.rbxl,
           places/backups/GGE_Dev_2026-11-22_pre-PR41.rbxl (scripts = main @ 7370273)
 
-Evidence: [[Test_Results]] § M1-1 … § Owner playtest #2 (main @ a2b23e9); plan: [[Sprint2_Plan]]
+Evidence: [[Test_Results]] § M1-1 … § Sprint 2 S2-0 (PR #48 @ b404af4); plan: [[Sprint2_Plan]]
 Load next: CLAUDE.md, AGENTS.md, this note, Milestones, Game_Design, Test_Results § M1-7
-Open items: S2-0 (#46), then lanes A–E (Sprint2_Plan § 2–3);
+Open items: lane PRs S2-1/S2-2/S2-3; 3-player regression + path re-measure on a1bcc5d;
             controller emulator checks; phone toast layout; real network;
             #17/#23 roadmap proposals (owner)
 NOT VERIFIED: literal Command Bar paste; jump over 4-stud rails; >4 players; real network latency;
