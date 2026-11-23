@@ -886,3 +886,29 @@ Design: [Figma gameplay UI](https://www.figma.com/design/vHpGlYYxeGqWIfccfgECsd)
 **Notes:**
 - Firing is blocked inside the Outpost by `CombatService` (expected).
 - The guards were anchored for the extraction check and released afterwards.
+
+## Shield Economy v1 + phone landscape HUD, PR #64 @ `7c3aaa5` (CLAUDE-RUN, 2026-11-23)
+
+- **Base:** `main` @ `b6c60c6`.
+- **CI:** green, including `tests/shields.luau` (tiers, eligibility, absorb/break, all-or-nothing `SpendCoins`).
+- **Studio dev place:**
+  - backup `places/backups/Place1_2026-11-23_pre-shields.rbxl`;
+  - **55/55 byte-exact** to `e12c877`, then the two layout files byte-exact to `7c3aaa5`.
+- **Coins:** earned through real pickups and extractions, with guards anchored on the server for the test and released after.
+
+| Check | Method | Result |
+|---|---|---|
+| Startup | Server | PASS: `ShieldService` started; 16 remotes (+`PurchaseShield`, +`ShieldChanged`); Output clean |
+| Rejections | Remote | PASS: `coins` (0 coins), `tier` ("Mythic"), `args` (42 / extra arg), `round` (Results phase), `location` (village at z = 60), `owned` (Light while Medium is equipped). None equipped a shield or moved coins |
+| Duplicate purchase | Remote (two `PurchaseShield("Medium")` in one frame) | PASS: charged once (144 → 54), second one `rate` |
+| Purchase | UI + Remote | PASS: Medium equipped; HUD "MEDIUM SHIELD 100 / 100"; SECURED 54; shop button opens the panel (click); cards show EQUIPPED / OWNED / 160 COINS (unaffordable) |
+| Mobility | Server-set WalkSpeed | PASS: Light 15.52, Medium 15.04 (16 × multiplier); back to 16 when the shield is gone. Lower only, so the MovementGuard budget is unchanged |
+| PvP damage (2 players) | Real `CombatFire` from Player2 (Jingle Blitz, 20 per hit) at Player1 with a Light shield | PASS: health 100, 100, 90, 70. ShieldChanged events: equipped 50/50 → hit 30/50 → hit 10/50 → broken. "Your shield broke!" notice; the shield row hides |
+| Death | Server (Health = 0) | PASS: `cleared` event; secured coins kept (54) |
+| Phone landscape (Device emulator, 750 × 381, touch) | UI | **FAIL → fixed:** the thumbstick covered the vitals and the smallest text was 7 px (the emulator also reports a keyboard, so the touch scale never applied). Fix in `7c3aaa5`: touch scale ≥ 0.9 and vitals lifted 110 px. Re-measured with the same values applied to the live HUD: 0 overlaps, nothing off-screen, smallest text 9 px, weapon slots 86 × 57 px |
+
+**NOT VERIFIED:**
+- the fixed layout from a fresh session start (it was checked by applying the same values to the running HUD);
+- a physical phone;
+- the gamepad hotbar;
+- "Gingerbread Breaker" truncates at the phone scale (cosmetic).
