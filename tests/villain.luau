@@ -1,4 +1,6 @@
 local CollisionBinding = require("../src/server/Services/CharacterCollisionBinding")
+local Catch = require("../src/shared/Config/Catch")
+local Perception = require("../src/server/Villain/Perception")
 local Policy = require("../src/server/Villain/Policy")
 local PlayerSessions = require("../src/server/Services/PlayerSessions")
 local GameConfig = require("../src/shared/Config/GameConfig")
@@ -59,11 +61,12 @@ local function speedFor(playerCount)
 	return Policy.WalkSpeed(
 		playerCount,
 		config.MULTI_MIN_PLAYERS,
-		config.WALK_SPEED_SOLO,
-		config.WALK_SPEED_MULTI
+		config.CHASE_SPEED_SOLO,
+		config.CHASE_SPEED_MULTI
 	)
 end
-assert(speedFor(1) == 12 and speedFor(2) == 14 and speedFor(3) == 14)
+assert(speedFor(1) == 15 and speedFor(2) == 16 and speedFor(3) == 16)
+assert(config.PATROL_SPEED < speedFor(1))
 
 -- BankZone is 14 × 0.2 × 6 at (0, 0.1, -57) in tools/build-village.luau.
 local half = { x = 7, y = 0.1, z = 3 }
@@ -94,33 +97,61 @@ local time = 0
 local function now()
 	return time
 end
-local interest = Policy.NewInterest(now, config.LOSE_INTEREST_SECONDS, config.LOSE_INTEREST_IGNORE_SECONDS)
-interest.Track(1)
-time = 6.99
-interest.Track(1)
-assert(interest.Expire() == nil, "Repeated selection of the same target preserves its deadline")
-time = 7
-assert(interest.Expire() == 1 and interest.IsIgnored(1) and not interest.IsIgnored(2))
-time = 10.99
-assert(interest.IsIgnored(1))
-time = 11
-assert(not interest.IsIgnored(1))
+local function newPursuit()
+	return Perception.new(
+		now,
+		config.MAX_CHASE_SECONDS,
+		config.IGNORE_SECONDS,
+		config.INVESTIGATE_SECONDS,
+		config.SEARCH_SECONDS,
+		config.TELEGRAPH_SECONDS
+	)
+end
 
-interest.Track(1)
-time = 16
-interest.Track(2)
-time = 18
-assert(interest.Expire() == nil, "A target switch restarts the chase timer")
-interest.Track(nil) -- Catch, end of Round, or return to patrol.
-time = 24
-assert(interest.Expire() == nil and not interest.IsIgnored(2))
-interest.Track(2)
-time = 30.99
-assert(interest.Expire() == nil, "Reacquisition after a catch or round end gets a fresh timer")
-time = 31
-assert(interest.Expire() == 2)
-interest.Forget(2)
-assert(not interest.IsIgnored(2), "Departed players do not retain an ignore entry")
+local lastSeen = { center = { x = 1, y = 3, z = 5 } }
+local hidden = { center = { x = 5, y = 3, z = 7 } }
+local pickup = { center = { x = 9, y = 3, z = 9 } }
+
+local pursuit = newPursuit()
+local secondVillain = newPursuit()
+assert(not pursuit.Observe(1, hidden, false, false))
+assert(pursuit.Snapshot() == "Patrol")
+assert(pursuit.Observe(1, lastSeen, true, false))
+assert(pursuit.Snapshot() == "Chase" and not pursuit.CanAccelerate())
+assert(secondVillain.Snapshot() == "Patrol", "Pursuit state belongs to each villain")
+time = config.TELEGRAPH_SECONDS - 0.01
+assert(not pursuit.CanAccelerate())
+time = config.TELEGRAPH_SECONDS
+assert(pursuit.CanAccelerate())
+
+time = 1
+pursuit.Update(true, false)
+local state, target, point = pursuit.Snapshot()
+assert(state == "Investigate" and target == 1 and point == lastSeen)
+assert(not pursuit.CanAccelerate())
+assert(not pursuit.Observe(1, hidden, false, false))
+time = 1 + config.INVESTIGATE_SECONDS - 0.01
+pursuit.Update(true, false)
+assert(pursuit.Snapshot() == "Investigate")
+time = 1 + config.INVESTIGATE_SECONDS
+pursuit.Update(true, false)
+state, target, point = pursuit.Snapshot()
+assert(state == "Search" and target == 1 and point == lastSeen)
+assert(not pursuit.CanAccelerate() and not pursuit.Observe(1, hidden, false, false))
+time = 1 + config.INVESTIGATE_SECONDS + config.SEARCH_SECONDS
+pursuit.Update(true, false)
+assert(pursuit.Snapshot() == "Patrol" and pursuit.IsIgnored(1))
+time += config.IGNORE_SECONDS
+assert(not pursuit.Observe(1, hidden, false, false))
+assert(pursuit.Observe(1, pickup, false, true))
+state, target, point = pursuit.Snapshot()
+assert(state == "Chase" and target == 1 and point == pickup)
+pursuit.Update(true, false)
+time += 1
+assert(pursuit.Observe(1, lastSeen, true, false))
+assert(pursuit.Snapshot() == "Chase" and not pursuit.CanAccelerate())
+pursuit.Update(false, false)
+assert(pursuit.Snapshot() == "Patrol", "Safe zone or lost eligibility ends pursuit")
 
 time = 0
 local admit = Policy.NewPathBudget(now, config.PATH_RECOMPUTE_PER_SECOND)
@@ -233,117 +264,66 @@ assert(
 )
 
 time = 0
-local pursuit = Policy.NewInterest(now, config.LOSE_INTEREST_SECONDS, config.LOSE_INTEREST_IGNORE_SECONDS)
-pursuit.Track(1)
-time = 6
-pursuit.Pause()
-time = 11
-assert(pursuit.Expire() == nil, "Searching cannot be interrupted by the normal chase deadline")
-pursuit.Resume()
-time = 11.99
-assert(pursuit.Expire() == nil)
-time = 12
-assert(pursuit.Expire() == 1 and pursuit.IsIgnored(1) and not pursuit.IsIgnored(2))
-pursuit.Track(2)
-pursuit.Ignore(2)
-assert(pursuit.IsIgnored(2) and pursuit.Expire() == nil)
-time = 16
-assert(not pursuit.IsIgnored(1) and not pursuit.IsIgnored(2))
+pursuit.Reset()
+assert(pursuit.Observe(101, lastSeen, true, false))
+time = config.MAX_CHASE_SECONDS - 1
+pursuit.Update(true, false)
+assert(pursuit.Observe(101, lastSeen, true, false))
+time += 1
+assert(pursuit.Expire(), "Reacquisition does not restart the fairness cap")
+assert(pursuit.Snapshot() == "Patrol" and pursuit.IsIgnored(101))
+assert(not pursuit.Observe(101, lastSeen, true, false))
+assert(not pursuit.Observe(103, hidden, false, false))
+assert(pursuit.Observe(102, lastSeen, true, false))
+state, target = pursuit.Snapshot()
+assert(state == "Chase" and target == 102 and not pursuit.CanAccelerate())
+pursuit.Forget(102)
+assert(pursuit.Snapshot() == "Patrol")
+
+assert(pursuit.Observe(103, lastSeen, true, false))
+pursuit.Update(true, false)
+time += config.INVESTIGATE_SECONDS
+pursuit.Update(true, false)
+assert(pursuit.Snapshot() == "Search")
+pursuit.Update(true, true)
+assert(pursuit.Snapshot() == "Patrol" and pursuit.IsIgnored(103))
+pursuit.Reset()
+assert(not pursuit.IsIgnored(103), "Round reset clears the ignore window")
 assert(GameConfig.CharacterCollision.DISABLE_PLAYER_COLLISION == true)
-
--- Exercise the same selection policy used by each server tick after an alternate probe.
-time = 0
-local targeting = Policy.NewInterest(now, config.LOSE_INTEREST_SECONDS, config.LOSE_INTEREST_IGNORE_SECONDS)
-local p1 = candidate(101, -25, 1, true, 0)
-local p3 = candidate(103, -20, 1, true, 0)
-local p2 = candidate(102, 3, 1, true, 0)
-p1.position.y, p3.position.y = 13, 13
-local carriers = { p3, p2, p1 }
-local npc = { x = 0, y = 3, z = -30 }
-local function selectTarget(onlyId, excluded)
-	return targeting.Select(npc, carriers, config.BOUNDS, time, config.CHASE_RADIUS, onlyId, excluded)
-end
-
-assert(selectTarget() == p1)
-targeting.Track(p1.userId)
-targeting.Pause()
-local excludeP1 = { [p1.userId] = true }
-assert(selectTarget(nil, excludeP1) == p3)
-targeting.Ignore(p3.userId) -- No route to the closer alternate.
-assert(selectTarget(nil, excludeP1) == p2)
-targeting.Ignore(p1.userId)
-targeting.Commit(p2.userId) -- Route to P2 confirmed.
-
-local caught = false
-for tick = 1, 65 do
-	time = tick / 10
-	-- Keep both perches nearer than P2 as the NPC pursues. The ground carrier runs at 8 studs/s.
-	p1.position.z, p3.position.z = npc.z + 2, npc.z + 4
-	p2.position.z = 3 + time * 8
-	npc.z = -30 + time * 14
-	assert(
-		selectTarget() == p2,
-		"A confirmed alternate must survive every tick, even after exclusions expire"
-	)
-	assert(targeting.Expire() == nil)
-	if Policy.CanCatch(true, npc, p2, config.BOUNDS, time, config.CATCH_RANGE) then
-		caught = true
-		break
-	end
-end
-assert(caught and time > config.LOSE_INTEREST_IGNORE_SECONDS)
-p2.carried = 0
-targeting.Track(nil)
-p1.position.y = 3 -- Returned to accessible ground after the temporary exclusion expired.
-assert(selectTarget() == p1)
-assert(Policy.CanCatch(true, npc, p1, config.BOUNDS, time, config.CATCH_RANGE))
-assert(not Policy.CanCatch(true, npc, p3, config.BOUNDS, time, config.CATCH_RANGE))
-
--- Commitment only applies while the carrier is independently eligible.
-p2.carried = 1
-targeting.Commit(p2.userId)
-p2.position.z = config.BOUNDS.maxZ + 1
-assert(selectTarget() == p1, "A committed carrier entering the lobby can be replaced")
-p2.position.z = npc.z + 8
-p2.alive = false
-assert(selectTarget() == p1)
-p2.alive = true
-p2.carried = 0
-assert(selectTarget() == p1)
-p2.carried = 1
-assert(selectTarget() == p2)
-targeting.Pause() -- The committed route became unreachable and the search took over.
-assert(selectTarget(p2.userId) == p2)
-assert(selectTarget(nil, { [p2.userId] = true }) == p1)
-targeting.Ignore(p2.userId)
-targeting.Ignore(p1.userId)
-targeting.Ignore(p3.userId)
-assert(selectTarget() == nil, "Known unreachable carriers cannot immediately restart the same cycle")
-time += config.LOSE_INTEREST_IGNORE_SECONDS
-p3.position.y = 3
-assert(selectTarget(p3.userId) == p3, "A previous failed probe cannot permanently exclude a carrier")
 
 local sessions = PlayerSessions.new(5, 2, now, function(id)
 	return if id == "Standard" then 5 else nil
 end)
-local player, secondPlayer = {} :: any, {} :: any
+local player = { UserId = 1, Name = "First" } :: any
+local secondPlayer = { UserId = 2, Name = "Second" } :: any
 sessions.Join(player)
 sessions.Join(secondPlayer)
 assert(sessions.AddPresent(player, "Standard"))
 assert(sessions.BankCarried(player) == 1)
+assert(sessions.AddPresent(secondPlayer, "Standard"))
+sessions.StartRound()
+for carried, expected in { [0] = 0, 1, 1, 2, 2, 3 } do
+	for _ = 1, carried do
+		assert(sessions.AddPresent(player, "Standard"))
+	end
+	local stolen, remaining, capacity = sessions.StealCarried(player, Catch.FRACTION)
+	assert(stolen == expected and remaining == carried - expected and capacity == 5)
+	assert(assert(sessions.Get(player)).coins == 5)
+	assert(sessions.GetCarriedCount(secondPlayer) == 1)
+	sessions.ClearCarried(player)
+end
+
 for _ = 1, 5 do
 	assert(sessions.AddPresent(player, "Standard"))
 end
-assert(sessions.AddPresent(secondPlayer, "Standard"))
 assert(sessions.StealCarried(player, 0) == 0)
-local stolen, remaining, capacity = sessions.StealCarried(player, 0.5)
-assert(stolen == 2 and remaining == 3 and capacity == 5)
-assert(sessions.StealCarried(player, 0.01) == 1)
-assert(sessions.StealCarried(player, config.STEAL_FRACTION) == 2)
-assert(sessions.BankCarried(player) == 0, "A bank after a full catch must see an empty sack")
-assert(assert(sessions.Get(player)).coins == 5 and sessions.GetCarriedCount(secondPlayer) == 1)
-assert(sessions.BankCarried(secondPlayer) == 1)
-assert(sessions.StealCarried(secondPlayer, 1) == 0, "A catch after banking must see an empty sack")
+assert(sessions.StealCarried(player, Catch.FRACTION) == 3)
+local banked, value, coins = sessions.BankCarried(player)
+assert(banked == 2 and value == 10 and coins == 15, "Bank consumes only the remainder after a catch")
+assert(sessions.StealCarried(player, Catch.FRACTION) == 0, "A catch after banking sees an empty sack")
+assert(assert(sessions.Get(player)).coins == 15)
+local results = sessions.FinishRound()
+assert(results[player.UserId].giftsBanked == 2 and results[player.UserId].coinsBanked == 10)
 
 -- Run the production collision binding against deterministic player/character signals.
 local function signal()

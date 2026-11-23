@@ -147,9 +147,7 @@ function PlayerSessions.new(
 			return 0, 0, 0
 		end
 		local carried = #session.presents
-		local count = if fraction > 0
-			then math.min(carried, math.max(1, math.floor(carried * fraction)))
-			else 0
+		local count = math.clamp(math.ceil(carried * fraction), 0, carried)
 		for _ = 1, count do
 			table.remove(session.presents)
 		end
