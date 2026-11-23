@@ -11,6 +11,8 @@ Remotes.GET_PLAYER_STATE = "GetPlayerState"
 Remotes.CARRY_CHANGED = "CarryChanged"
 Remotes.COINS_CHANGED = "CoinsChanged"
 Remotes.NOTICE = "Notice"
+Remotes.COMBAT_FIRE = "CombatFire"
+Remotes.COMBAT_SHOT = "CombatShot"
 Remotes.REQUEST_BANK = "RequestBank"
 Remotes.REQUEST_EXTRACT = "RequestExtract"
 
@@ -20,6 +22,8 @@ Remotes.REWARD_GRANTED = "RewardGranted"
 Remotes.TREE_CHANGED = "TreeChanged"
 
 Remotes.Events = {
+	Remotes.COMBAT_FIRE, -- client -> server: (unit direction: Vector3)
+	Remotes.COMBAT_SHOT, -- server -> client: shooter, origin, impact, confirmed hit
 	Remotes.ROUND_STATE_CHANGED, -- server -> client: (state: string, secondsLeft: number)
 	Remotes.ROUND_RESULTS, -- server -> client: (top: { Entry }?, own: Entry?)
 	Remotes.CARRY_CHANGED, -- server -> client: (carried: number, capacity: number)

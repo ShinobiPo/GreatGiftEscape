@@ -10,5 +10,7 @@ ReplicatedStorage:WaitForChild(Remotes.FOLDER_NAME)
 
 local HudController = require(script.Parent:WaitForChild("Controllers"):WaitForChild("HudController"))
 HudController.Start()
+local CombatController = require(script.Parent.Controllers.CombatController)
+CombatController.Start()
 
 Log.info("Client", "started")
