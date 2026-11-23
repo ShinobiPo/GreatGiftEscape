@@ -50,8 +50,8 @@ jobs:
       - name: Present inventory and spawn type tests
         run: luau tests/presents.luau
 
-      - name: Banking unit tests
-        run: luau tests/banking.luau
+      - name: Extraction unit tests
+        run: luau tests/extraction.luau
 
       - name: Villain unit tests
         run: luau tests/villain.luau
@@ -72,7 +72,7 @@ jobs:
         run: rojo --version && selene --version && stylua --version
 
       - name: Format check (StyLua)
-        run: stylua --check src tools/build-village.luau tests/player-sessions.luau tests/round-cycle.luau tests/presents.luau tests/banking.luau tests/villain.luau tests/round-results.luau tests/movement.luau tests/zones.luau tests/progression.luau
+        run: stylua --check src tools/build-village.luau tests/player-sessions.luau tests/round-cycle.luau tests/presents.luau tests/extraction.luau tests/villain.luau tests/round-results.luau tests/movement.luau tests/zones.luau tests/progression.luau
 
       - name: Lint (selene)
         run: selene src tools/build-village.luau

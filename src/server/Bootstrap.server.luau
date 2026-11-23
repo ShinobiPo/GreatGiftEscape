@@ -26,7 +26,7 @@ local ORDER = {
 	"MovementGuard",
 	"CharacterCollision",
 	"PresentService",
-	"BankService",
+	"ExtractionService",
 	"VillainService",
 	"RoundService",
 }

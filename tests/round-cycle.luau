@@ -1,5 +1,7 @@
 local RoundCycle = require("../src/shared/Round/RoundCycle")
 local GameConfig = require("../src/shared/Config/GameConfig")
+local Zones = require("../src/shared/World/Zones")
+local VillainPolicy = require("../src/server/Villain/Policy")
 
 local config = GameConfig.Round
 local phases = {
@@ -61,5 +63,33 @@ check("Waiting", 1, 45, 3)
 time = 45
 cycle.Step(true)
 check("Playing", 180, 225, 4)
+
+local outpost = GameConfig.Outpost
+local bounds = outpost.BOUNDS
+local village = GameConfig.Villain.BOUNDS
+assert(bounds.minZ > village.maxZ, "Safe zone must start beyond the villain's inclusive bounds")
+assert(Zones.IsInSafeZone({ x = 0, y = 3, z = bounds.minZ }), "Walkway entrance must be safe")
+assert(
+	not Zones.IsInSafeZone({ x = 0, y = 3, z = village.maxZ }),
+	"Village approach must stay outside the safe zone"
+)
+assert(Zones.IsInSafeZone({ x = 0, y = 3, z = outpost.SPAWN_Z }), "LobbySpawn must be inside the safe zone")
+assert(
+	not VillainPolicy.Inside(0, bounds.minZ, village),
+	"Villain waypoint filter must reject the Outpost entrance"
+)
+
+local plots = 0
+for _, z in outpost.PLOT_ROWS do
+	for _, x in outpost.PLOT_COLUMNS do
+		plots += 1
+		local half = outpost.PLOT_WIDTH / 2
+		assert(x - half >= bounds.minX + outpost.WALL_THICKNESS)
+		assert(x + half <= bounds.maxX - outpost.WALL_THICKNESS)
+		assert(z - half >= outpost.PLATFORM_START_Z)
+		assert(z + half <= bounds.maxZ - outpost.WALL_THICKNESS)
+	end
+end
+assert(plots == 8, "Outpost must have eight tree plots")
 
 print("Round cycle tests passed")
