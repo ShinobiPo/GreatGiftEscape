@@ -36,7 +36,8 @@ local near = { x = 10, y = 3, z = 10 }
 local far = { x = 200, y = 3, z = 0 }
 assert(HudModel.ThreatFor(me, here, {}, 45) == nil)
 assert(HudModel.ThreatFor(me, here, { { position = far, pursuit = "Chase", targetUserId = 9 } }, 45) == nil)
-local nearby = assert(HudModel.ThreatFor(me, here, { { position = near, pursuit = "Chase", targetUserId = 9 } }, 45))
+local nearby =
+	assert(HudModel.ThreatFor(me, here, { { position = near, pursuit = "Chase", targetUserId = 9 } }, 45))
 assert(nearby.text == "Hunting nearby" and nearby.level == "medium")
 local search = assert(HudModel.ThreatFor(me, here, {
 	{ position = near, pursuit = "Chase", targetUserId = 9 },
@@ -63,6 +64,8 @@ seconds = HudModel.ExtractionCountdown(4, 2, arrival, base, per)
 assert(seconds == 0)
 
 assert(HudModel.Clock(18) == "00:18" and HudModel.Clock(185) == "03:05" and HudModel.Clock(-3) == "00:00")
-assert(HudModel.Fraction(78, 100) == 0.78 and HudModel.Fraction(5, 0) == 0 and HudModel.Fraction(150, 100) == 1)
+assert(
+	HudModel.Fraction(78, 100) == 0.78 and HudModel.Fraction(5, 0) == 0 and HudModel.Fraction(150, 100) == 1
+)
 
 print("hud tests passed")

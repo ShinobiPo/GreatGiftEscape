@@ -33,7 +33,9 @@ function HudModel.ZoneAt(
 	for _, name in names do
 		if inside(districts[name].bounds, pos) then
 			local zone = labels[name]
-			return if zone then { label = zone.label, risk = zone.risk } else { label = name, risk = "Unknown" }
+			return if zone
+				then { label = zone.label, risk = zone.risk }
+				else { label = name, risk = "Unknown" }
 		end
 	end
 	return { label = openLabel, risk = "Low" }
@@ -45,7 +47,9 @@ function HudModel.ThreatFor(userId: number, pos: Position, guards: { Guard }, ne
 	for _, guard in guards do
 		if guard.targetUserId == userId and guard.pursuit == "Chase" then
 			return { level = "high", text = "Hunting you" }
-		elseif guard.targetUserId == userId and (guard.pursuit == "Investigate" or guard.pursuit == "Search") then
+		elseif
+			guard.targetUserId == userId and (guard.pursuit == "Investigate" or guard.pursuit == "Search")
+		then
 			searching = true
 		elseif guard.pursuit == "Chase" then
 			local dx, dz = guard.position.x - pos.x, guard.position.z - pos.z

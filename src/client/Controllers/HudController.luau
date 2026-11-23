@@ -106,7 +106,8 @@ function HudController.Start()
 		end
 		local view = camera.ViewportSize
 		local ref = hudConfig.REFERENCE_SIZE
-		local value = math.clamp(math.min(view.X / ref.x, view.Y / ref.y), hudConfig.MIN_SCALE, hudConfig.MAX_SCALE)
+		local value =
+			math.clamp(math.min(view.X / ref.x, view.Y / ref.y), hudConfig.MIN_SCALE, hudConfig.MAX_SCALE)
 		if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then
 			value = math.max(value, hudConfig.TOUCH_MIN_SCALE)
 		end
@@ -211,7 +212,15 @@ function HudController.Start()
 		UDim2.fromOffset(70, 12)
 	)
 	giftsLabel.Text = "GIFTS"
-	local gifts = Theme.Text(loot, "Gifts", Theme.Display, 20, C.Snow, UDim2.fromOffset(12, 18), UDim2.fromOffset(70, 24))
+	local gifts = Theme.Text(
+		loot,
+		"Gifts",
+		Theme.Display,
+		20,
+		C.Snow,
+		UDim2.fromOffset(12, 18),
+		UDim2.fromOffset(70, 24)
+	)
 	local divider = Instance.new("Frame")
 	divider.Name = "Divider"
 	divider.BorderSizePixel = 0
@@ -288,7 +297,8 @@ function HudController.Start()
 		UDim2.fromOffset(80, 14),
 		Enum.TextXAlignment.Right
 	)
-	local _, healthFill = Theme.Bar(vitals, "HealthBar", C.Cranberry, UDim2.fromOffset(12, 27), UDim2.new(1, -24, 0, 8))
+	local _, healthFill =
+		Theme.Bar(vitals, "HealthBar", C.Cranberry, UDim2.fromOffset(12, 27), UDim2.new(1, -24, 0, 8))
 	local protected = Theme.Text(
 		vitals,
 		"Protected",
@@ -356,8 +366,15 @@ function HudController.Start()
 		stroke.Color = C.Stroke
 		stroke.Thickness = 1
 		stroke.Parent = button
-		local keyLabel =
-			Theme.Text(button, "Key", Theme.UIBold, 10, C.Muted, UDim2.fromOffset(8, 4), UDim2.fromOffset(20, 12))
+		local keyLabel = Theme.Text(
+			button,
+			"Key",
+			Theme.UIBold,
+			10,
+			C.Muted,
+			UDim2.fromOffset(8, 4),
+			UDim2.fromOffset(20, 12)
+		)
 		keyLabel.Text = tostring(index)
 		local name = Theme.Text(
 			button,
@@ -375,8 +392,15 @@ function HudController.Start()
 		fit.MaxTextSize = 13
 		fit.MinTextSize = 9
 		fit.Parent = name
-		local ammo =
-			Theme.Text(button, "Ammo", Theme.UIBold, 12, C.Muted, UDim2.fromOffset(8, 40), UDim2.new(1, -14, 0, 16))
+		local ammo = Theme.Text(
+			button,
+			"Ammo",
+			Theme.UIBold,
+			12,
+			C.Muted,
+			UDim2.fromOffset(8, 40),
+			UDim2.new(1, -14, 0, 16)
+		)
 		ammo.Text = "– / –"
 		button.Visible = false
 		button.Parent = bottomCenter
@@ -472,22 +496,31 @@ function HudController.Start()
 		end)
 	end
 	local keys = { Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three }
-	ContextActionService:BindAction("GGEHotbar", function(_, inputState, input)
-		if inputState ~= Enum.UserInputState.Begin then
-			return Enum.ContextActionResult.Pass
-		end
-		if input.KeyCode == Enum.KeyCode.ButtonL1 then
-			cycle(-1)
-		elseif input.KeyCode == Enum.KeyCode.ButtonR1 then
-			cycle(1)
-		else
-			local index = table.find(keys, input.KeyCode)
-			if index then
-				equip(index)
+	ContextActionService:BindAction(
+		"GGEHotbar",
+		function(_, inputState, input)
+			if inputState ~= Enum.UserInputState.Begin then
+				return Enum.ContextActionResult.Pass
 			end
-		end
-		return Enum.ContextActionResult.Sink
-	end, false, Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three, Enum.KeyCode.ButtonL1, Enum.KeyCode.ButtonR1)
+			if input.KeyCode == Enum.KeyCode.ButtonL1 then
+				cycle(-1)
+			elseif input.KeyCode == Enum.KeyCode.ButtonR1 then
+				cycle(1)
+			else
+				local index = table.find(keys, input.KeyCode)
+				if index then
+					equip(index)
+				end
+			end
+			return Enum.ContextActionResult.Sink
+		end,
+		false,
+		Enum.KeyCode.One,
+		Enum.KeyCode.Two,
+		Enum.KeyCode.Three,
+		Enum.KeyCode.ButtonL1,
+		Enum.KeyCode.ButtonR1
+	)
 
 	local function watchContainer(container: Instance)
 		container.ChildAdded:Connect(track)
@@ -505,13 +538,15 @@ function HudController.Start()
 		watchContainer(backpack)
 	end
 
-	shot.OnClientEvent:Connect(function(userId: number, _visual: string, _origin: Vector3, _ends: { Vector3 }, hit: boolean)
-		if hit and userId == player.UserId then
-			hitUntil = os.clock() + 0.45
-			refreshSlots()
-			task.delay(0.46, refreshSlots)
+	shot.OnClientEvent:Connect(
+		function(userId: number, _visual: string, _origin: Vector3, _ends: { Vector3 }, hit: boolean)
+			if hit and userId == player.UserId then
+				hitUntil = os.clock() + 0.45
+				refreshSlots()
+				task.delay(0.46, refreshSlots)
+			end
 		end
-	end)
+	)
 
 	-- Health and spawn protection from the replicated Humanoid.
 	local healthConnections: { RBXScriptConnection } = {}

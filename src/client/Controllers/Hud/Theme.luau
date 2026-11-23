@@ -81,7 +81,13 @@ function Theme.Text(
 end
 
 -- A rounded progress bar; returns the track and the fill (size the fill's X scale).
-function Theme.Bar(parent: Instance, name: string, color: Color3, position: UDim2, size: UDim2): (Frame, Frame)
+function Theme.Bar(
+	parent: Instance,
+	name: string,
+	color: Color3,
+	position: UDim2,
+	size: UDim2
+): (Frame, Frame)
 	local track = Instance.new("Frame")
 	track.Name = name
 	track.BackgroundColor3 = Theme.Colors.Track
