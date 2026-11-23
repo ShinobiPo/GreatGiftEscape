@@ -104,4 +104,4 @@ Rules:
 7. **Villains:** multi-villain architecture is prepared in S2-5; one active villain for the alpha. Frostbite and Toy Taker are future tasks.
 8. **Art:** no production art, lighting, animation or VFX in these gameplay PRs. The ASCENSION LABS asset pipeline runs separately.
 
-**S2-0 issue:** #46 (browser Codex). The lanes start after S2-0 is validated in Studio and merged with owner approval.
+**S2-0 issue:** #46, PR #48 merged as `a1bcc5d` (2026-11-22). **Lane issues (browser Codex, parallel):** S2-1 #49 (Lane A), S2-2 #50 (Lane B), S2-3 #51 (Lane C).

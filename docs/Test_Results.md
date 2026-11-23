@@ -794,3 +794,59 @@ The villain does not track sight when deciding to give up. It drops a chase for 
 3. **Slower than the player.** The villain moves at 12 studs/s solo (14 in multiplayer) and the player at 16. Breaking sight behind a cabin adds path detours, so the gap grows until 1 or 2 ends the chase.
 
 Line of sight is only used for direct steering and catching (`DIRECT_RANGE` 18).
+
+## Sprint 2 S2-0 — Shared scaffolding, PR #48 @ `b404af4` (CLAUDE-RUN, 2026-11-22)
+
+Exact head: `b404af4869fe5d4ac754b628f4b93e99b1e99f8f` (CI green). Issue #46.
+
+**Code review: PASS.**
+- **Scope matches #46:**
+  - config split into `src/shared/Config/*` with `GameConfig` re-exporting every section;
+  - 4 new server → client remotes;
+  - `World/Zones` and `Progression/ProgressionState` + `ProgressionStore` (in-memory);
+  - `tests/zones.luau` and `tests/progression.luau`;
+  - CI steps.
+- **Nothing else changed:**
+  - no `src/server`, `src/client` or `tools/` changes;
+  - no DataStore code;
+  - no client → server remote.
+- **Input checking:** `ProgressionState.Validate` rejects negative, fractional, infinite and NaN values, extra or missing fields, metatables and unknown versions.
+
+**Studio (dev place, `GGE_DevPlace = true`, PlaceId 0):**
+- Backups before sync: `places/backups/GGE_Dev_2026-11-22_pre-PR48.rbxl` and `Place1_2026-11-22_pre-PR48.rbxl`.
+- Baseline 24/24 byte-exact to `main` @ `6d23151`.
+- The 19 changed files were synced, giving **41/41 byte-exact** to `b404af4`.
+
+| Check | Method | Result |
+|---|---|---|
+| Config equivalence | Server: deep, sorted serialization of the old `GameConfig` (captured before the sync) vs the new one, restricted to the 12 pre-existing top-level keys | PASS: identical, 2,495 / 2,495 characters |
+| Startup | Server | PASS: all 7 services started; Output clean |
+| Remotes | Server | PASS: exactly 11 (10 RemoteEvents + `GetPlayerState`). New: `ExtractionChanged`, `DangerChanged`, `RewardGranted`, `TreeChanged`. No new client → server remote |
+| New modules in Roblox runtime | Server: `Zones`, `ProgressionState`, in-memory store | PASS: Outpost in and out, 2 extraction points, radius hit, per-user isolation, negative coins rejected |
+| Scarcity | Server | PASS: 24 presents at round start |
+| Pursuit / catch | UI (real pickup prompt) | PASS: caught 3.5 s after pickup (`stole 1`) |
+| A12 teleport-bank | Remote (client teleport + `RequestBank`) | PASS: coins 0 → 0, snapped back, `reject distance` |
+| A13 speed hack, WalkSpeed 50 for 5 s | UI | PASS: about 26 studs moved (unguarded about 250); 1 movement notice; bank refused |
+| Normal banking | UI (walk to the sleigh) | PASS: +5 coins |
+| Round end | Server log | PASS: reset despawned 24 presents; `results: #1 ShinobiPo1998 1 gifts (5 coins)` |
+| Output | Server + client | PASS: no game-code errors or warnings |
+
+**NOT VERIFIED:**
+- **3-player isolation and villain target switching:** the owner skipped the 3-player session (2026-11-22). The PR changes no server or client logic, and these were PASS in the § Sprint 1 combined retest.
+- **Path computes per second:** not re-measured. Villain code is byte-identical and its config equal.
+
+**Risks for later lanes (not blocking):**
+- `Zones.IsInExtractionRadius` uses a 3D sphere (radius 6 around y = 3), so jumping can leave the radius. S2-2 should decide whether to use a horizontal check.
+- `Config/Outpost` bounds cover only the lobby platform (z 96–120), not the walkway (z 72–96). S2-3 owns the real footprint.
+
+**Outcome: PASS** (solo + direct server tests) at `b404af4`, with the 3-player gap noted.
+MERGED (Command Center approved, exact head reconfirmed, CI green) as **`a1bcc5d`**, 2026-11-22.
+
+**Outstanding validation (carry into the first Sprint 2 lane PR session):**
+1. **3-player regression on `main` @ `a1bcc5d`:**
+   - per-player state isolation;
+   - villain target switching;
+   - 11 remotes visible on every client;
+   - Results ranking;
+   - Output clean.
+2. **Path computes per second re-measured** (≤ 4/s budget) with the villain chasing, solo and with 3 players.
