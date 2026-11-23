@@ -850,3 +850,39 @@ MERGED (Command Center approved, exact head reconfirmed, CI green) as **`a1bcc5d
    - Results ranking;
    - Output clean.
 2. **Path computes per second re-measured** (≤ 4/s budget) with the villain chasing, solo and with 3 players.
+
+## Gameplay HUD from the Figma design, PR #63 @ `8555851` (CLAUDE-RUN, 2026-11-23)
+
+Design: [Figma gameplay UI](https://www.figma.com/design/vHpGlYYxeGqWIfccfgECsd) (desktop `2-130`, mobile `2-371`).
+
+- **Base:** `main` @ `348daf6` (combat #60 and #61 merged).
+- **CI:** green at `8555851`: `tests/hud.luau`, StyLua, selene, Rojo build and docs.
+- **Studio dev place** (`GGE_DevPlace = true`):
+  - backup `places/backups/Place1_2026-11-23_pre-HUD.rbxl`;
+  - baseline 49/49 byte-exact to `main`;
+  - after sync, **51/51 byte-exact** to `8555851`.
+
+| Check | Method | Result |
+|---|---|---|
+| HUD builds, no errors | UI (Play, solo, 1879 × 1002 viewport) | PASS: Output clean (server + client) |
+| Risk-zone chip | UI | PASS: "SAFE ZONE / Santa's Outpost" in the Outpost; "MEDIUM RISK / Toy Factory" at (40, 3, 40) |
+| Round / extraction panel | UI | PASS: "INTERMISSION 00:07 · Gear up in Santa's Outpost"; "EXTRACTION OPEN 02:58 · Landing zone: East side"; follows the server rotation to West |
+| Santa countdown | UI (real pickup, `RequestExtract` at the active point, guards held still) | PASS: SANTA ARRIVAL 00:08 … 00:04 → LOADING THE SLEIGH 00:03 … 00:01 → EXTRACTION OPEN; SECURED 0 → 5, GIFTS 1/5 → 0/5 |
+| Loot counter | UI | PASS: GIFTS updated on pickup and on catch; SECURED on extraction |
+| Villain threat | UI (real chase by FactoryGuard2) | PASS: hidden on Patrol; "VILLAIN THREAT · Hunting you" on Chase targeting the player |
+| Catch notice | UI | PASS: "The Wrapscallion snatched 1 gift!" toast with a cranberry border |
+| Health | UI | PASS: 100 / 100 from the replicated Humanoid |
+| Hotbar | UI (key `2`, server-issued tools) | PASS: equips North Star; gold border; default backpack bar hidden; ammo 04/04 → 03/04 after one shot outside the Outpost |
+| Long weapon name | UI | PASS: "Gingerbread Breaker" fits (TextScaled, 9–13 px) |
+
+**Hidden on purpose (not implemented gameplay):** the shield bar and the throwable slot. `Hud.SHOW_UNAVAILABLE` shows labelled placeholders for design review.
+
+**NOT VERIFIED** (Device Simulator check skipped by the owner, 2026-11-23):
+- the mobile / landscape layout in the Device Simulator or on a phone (the layout maths at a scale of 0.8 on 844 × 390 has no overlaps);
+- the gamepad L1/R1 hotbar cycle;
+- multiplayer;
+- the "Searching for you" / "Hunting nearby" threat states in play (they're unit-tested only).
+
+**Notes:**
+- Firing is blocked inside the Outpost by `CombatService` (expected).
+- The guards were anchored for the extraction check and released afterwards.

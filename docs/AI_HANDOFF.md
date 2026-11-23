@@ -2,15 +2,22 @@
 title: AI development handoff
 status: implemented
 last_verified: 2026-11-23
-source: Initial cross-branch handoff for draft PR 58
+source: active Git checkpoint (PR 63), Figma handoff from PR 62
 ---
 
 # AI handoff
 
-- Objective — Finish the Christmas Village v2 friends-playtest candidate.
-- Branch / code checkpoint — `codex/christmas-village-v2` at `1db01a2de3657d55087ab3e8abb183c85311f70a` (draft PR #58).
-- Completed — Expanded map, three risk districts, four guards, sabotage stations, announced extraction, and three enterable buildings.
-- Remaining — Focused three-player Studio verification.
-- Last tests — CI #91 passed. Studio verified doors, all three window vaults, all six doorway paths, and a live cabin pursuit.
-- Blockers — The three-player session needs to be started from the Studio UI.
-- Next — Claim the work in Command Center, fetch PR #58, verify the exact head, and run one three-client check in the saved GGE dev place.
+- Objective - Ship the GGE gameplay HUD from the Figma design; next, the approved gameplay pass after the HUD.
+- Branch / code checkpoint - `claude/gge-hud` at `8555851` (last code commit, tested); PR #63.
+- Completed - Risk-zone chip, round/extraction panel with Santa arrival countdown, loot counter, villain threat, health vitals and a three-slot weapon hotbar (1-3 keys, L1/R1, tap) replacing the default backpack and the old combat ammo label. Shields and throwables stay hidden until implemented (`Config/Hud.SHOW_UNAVAILABLE`).
+- Remaining - NOT VERIFIED: phone landscape (Device Simulator skipped by owner, 2026-11-23), gamepad hotbar cycle, multiplayer HUD, and the search / nearby threat states in play.
+- Last tests - CI green on PR #63. Studio 51/51 byte-exact to `8555851`; solo UI checks PASS ([[Test_Results]], Gameplay HUD section).
+- Blockers - None.
+- Next - Command Center picks the next gameplay task. Run the phone landscape check in the Device Simulator with the next Studio session. Keep shield purchases and progression as concepts until approved.
+
+## Design references (from PR #62)
+
+- [Figma gameplay UI](https://www.figma.com/design/vHpGlYYxeGqWIfccfgECsd): [desktop](https://www.figma.com/design/vHpGlYYxeGqWIfccfgECsd?node-id=2-130), [mobile](https://www.figma.com/design/vHpGlYYxeGqWIfccfgECsd?node-id=2-371), Outpost loadout, Shield Supply, Winter Wardrobe, and North Pole Pass.
+- Components - HUD/Vitals, HUD/Extraction, HUD/Signal Chip, HUD/Loot Counter, HUD/Villain Threat, HUD/Weapon Slot, HUD/Throwable Slot, HUD/Touch Button, UI/Button / Primary, UI/Panel, and Icon/*.
+- Tokens - Ink #111C2B, panel #192A3B, snow #F5F7F2, cranberry #F16675, evergreen #4BC89C, gold #FFD27A, cyan #80EBF4. Barlow Condensed display, Inter UI (the Roblox build uses Oswald and Builder Sans), 4–48 px spacing, 12 px panel radius. Code copy: `src/client/Controllers/Hud/Theme.luau`.
+- Shield capacity and price values in the mockup are illustrative; shields, throwables and the touch Fire button await separate gameplay authorization.
