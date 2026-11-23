@@ -1,11 +1,11 @@
 ---
 title: Sprint 2 Plan
-status: proposed
+status: accepted
 last_verified: 2026-11-22
 source: owner playtest #2 (Test_Results § Owner playtest #2), owner direction 2026-11-22, code reading of main @ a2b23e9
 ---
 
-# Sprint 2 Plan: from graybox loop to a playable alpha (PROPOSED, awaiting Command Center review)
+# Sprint 2 Plan: from graybox loop to a playable alpha (APPROVED by Command Center, 2026-11-22)
 
 **Trigger:** owner playtest #2 in [[Test_Results]]. Sprint 1 fixed the exploits (perches, unreachable spots,
 movement trust), but the owner still found the game boring, the villain too easy, and the gifts not engaging.
@@ -83,9 +83,25 @@ Rules:
 | #36 / #37 / #38 | Ready to close as done (Sprint 1 merged); owner approval needed |
 | #30 Controller Emulator checks | Stays open; run during S2-6 HUD validation |
 
-## 6. Decisions for Command Center
-1. Approve S2-0 to S2-7 as the alpha scope and the lane split above.
-2. Extraction location: a separate exposed extraction point (recommended, so risk sits away from the hub) or the sleigh in the Outpost.
-3. What happens to unextracted gifts on a catch: the villain steals all of them (high stakes) or a fraction (current 50 %).
-4. Persistence gate (S2-8): approve now (needs a saved Roblox experience, DEV DataStore) or after the alpha playtest (recommended).
-5. Close #36 / #37 / #38.
+## 6. Command Center decisions (2026-11-22)
+1. **Scope:** S2-0 to S2-7 approved as the first playable extraction alpha.
+2. **Lanes:** A–E approved with strict file ownership, one open PR per lane. S2-0 merges first.
+3. **Extraction:**
+   - two separate exposed extraction points inside the dangerous village;
+   - only one active at a time, clearly communicated;
+   - the channel is server-authoritative and interruptible;
+   - entering Santa's Outpost never banks automatically.
+4. **Catch penalty:**
+   - lose 50 % of carried gifts, rounded up;
+   - extracted rewards are never removed;
+   - unextracted gifts are lost at round end;
+   - the penalty stays configurable for future difficulties.
+5. **Persistence:**
+   - S2-8 stays gated until after owner alpha playtest #3;
+   - session-only progression is acceptable for the first alpha;
+   - reward and tree state are built so a DataStore can be added later without a rewrite.
+6. **Issues:** #36 / #37 / #38 closed with evidence (the unmet gifts-per-minute metric is noted on #37). #30 stays open.
+7. **Villains:** multi-villain architecture is prepared in S2-5; one active villain for the alpha. Frostbite and Toy Taker are future tasks.
+8. **Art:** no production art, lighting, animation or VFX in these gameplay PRs. The ASCENSION LABS asset pipeline runs separately.
+
+**S2-0 issue:** #46 (browser Codex). The lanes start after S2-0 is validated in Studio and merged with owner approval.

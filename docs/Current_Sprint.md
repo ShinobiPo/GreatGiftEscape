@@ -65,7 +65,8 @@ source: session state + local checks
     (20.0 vs 19.0); multi-player present competition NOT VERIFIED. #36 / #37 / #38 still open.
   - Issue #30 stays open (Controller Emulator checks outstanding).
   - **Owner playtest #2** (2026-11-22, `main` @ `a2b23e9`): does not pass (boring, villain too easy, no replay
-    desire); 0 catches in 2 rounds ([[Test_Results]] § Owner playtest #2). **Sprint 2:** [[Sprint2_Plan]] PROPOSED.
+    desire); 0 catches in 2 rounds ([[Test_Results]] § Owner playtest #2). **Sprint 2:** [[Sprint2_Plan]] APPROVED
+    (Command Center, 2026-11-22); #36/#37/#38 closed; S2-0 filed as #46.
 - **M1-7 Round reset + results:** issue #20; PR #27 (Codex, head `32e2b2e`) IMPLEMENTED and TESTED solo in Studio
   by Claude: reset, coins kept, respawns cancelled, 40 fresh presents, boundary rejection, results panel,
   phone layout PASS ([[Test_Results]] § M1-7). Multiplayer ranking/tie/leaver/late-join NOT VERIFIED in Studio
@@ -129,9 +130,11 @@ Phase done: PR #2 tested twice in the local GGE dev place: 5bd7d5d (superseded),
             Owner playtest #2 on main @ a2b23e9: boring, villain too easy (gives up out of sight), gifts not
             engaging; 0 catches in 2 rounds (Test_Results § Owner playtest #2). Owner direction: no more
             balance-only passes; Sprint 2 = pursuit, extraction, Santa's Outpost, rewards/trees, escalation.
-Exact next action: Command Center review of Sprint2_Plan (PROPOSED); then S2-0 scaffolding issue for Codex.
-Approval needed: Sprint2_Plan scope + lanes; extraction location; catch penalty; persistence gate timing;
-                 closing #36/#37/#38; docs PR for this branch. Figma is the future UI tool; no redesign yet.
+            Sprint2_Plan approved by Command Center (2026-11-22); #36/#37/#38 closed with evidence;
+            S2-0 shared scaffolding filed as #46 for browser Codex.
+Exact next action: wait for the Codex S2-0 PR (#46); validate it in Studio (config equivalence, remotes,
+                   Sprint 1 combined retest); then prepare the lane A–E issues.
+Approval needed: S2-0 merge (after validation); lane issues. No DataStore (S2-8 gated until after playtest #3).
 
 Test kit: places/test-kit/ (git-ignored): PROCEDURE-M1-3.md, make-checks.mjs, capture.client.luau,
           analyze-round-log.client.luau, hud-layout.client.luau, make-partial-sync.mjs. Multiplayer: owner starts
@@ -168,7 +171,7 @@ Snapshot: places/backups/GGE_Dev_2026-11-21_pre-PR2.rbxl (empty baseplate),
 
 Evidence: [[Test_Results]] § M1-1 … § Owner playtest #2 (main @ a2b23e9); plan: [[Sprint2_Plan]]
 Load next: CLAUDE.md, AGENTS.md, this note, Milestones, Game_Design, Test_Results § M1-7
-Open items: Sprint2_Plan review (Sprint 1 leftovers folded in, § 5);
+Open items: S2-0 (#46), then lanes A–E (Sprint2_Plan § 2–3);
             controller emulator checks; phone toast layout; real network;
             #17/#23 roadmap proposals (owner)
 NOT VERIFIED: literal Command Bar paste; jump over 4-stud rails; >4 players; real network latency;
