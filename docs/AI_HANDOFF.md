@@ -35,3 +35,11 @@ source: active Git checkpoint (PR 64), Figma handoff from PR 62
 - Verified — All 165 baseline geometry/collision signatures match. Studio found six enterable-building approaches and both extraction paths. Art costs 464 non-colliding parts, ten point lights and 28 emitted particles/second.
 - Evidence — `C:\Users\juani\Projects\GGE-Environment-Evidence\QualityGate-Before` and `C:\Users\juani\Projects\GGE-Environment-Evidence\QualityGate-After` contain matched Blender renders from exported Studio geometry. `C:\Users\juani\Projects\GGE-Environment-Evidence\Studio-HUD-only.jpg` records the live capture failure.
 - Blocker / next — The connected Play client captures HUD but omits 3D at all four district cameras. The renderer toggle requires RobloxScript capability. Frame pacing in this client is not a device benchmark. Review the same district shots on a rendering Studio client, then profile a low-end device before visual sign-off.
+
+
+## PR #67 premium facade pilot
+
+- Art code — `857d350847b7cfe1e41218436cc285c503f32b22` on `codex/christmas-environment-art`. CI #131 passed. The weapon lane stays in PR #66.
+- Source and evidence — `C:/Users/juani/Projects/GGE-Premium-Environment`. Four editable Blender sources, one-mesh GLBs with 512 px color atlases, and local Studio installers. The local preview uses vertex colors. Textured GLBs are ready for a later approved Roblox import.
+- Budget — Per module: ≤1,800 triangles, one mesh, one material, one 512 px atlas. Pilot cap: 18 placements, ≤30,000 facade triangles, ≤10 point lights, ≤30 particles per second. Studio measured 18 meshes / 28,752 triangles, 464 → 414 decorative parts, 10 lights and 28 particles/s. All gameplay signatures, six door approaches and both extraction routes passed.
+- Next — Review player-height views on a rendering Studio client and profile a low-end device. The connected client captured HUD only. Keep the saved place intact and extend the kit to snow transitions and curated props after the facade pilot is approved.
