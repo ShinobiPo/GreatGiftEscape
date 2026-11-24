@@ -27,7 +27,10 @@ local villageModule = assert(config:FindFirstChild("Village"), "Sync Shared.Conf
 local arena = require(villageModule)
 villageModule:Destroy()
 local worldModules = shared and shared:FindFirstChild("World")
-local artModule = assert(worldModules and worldModules:FindFirstChild("VillageArt"), "Sync Shared.World.VillageArt first."):Clone()
+local artModule = assert(
+	worldModules and worldModules:FindFirstChild("VillageArt"),
+	"Sync Shared.World.VillageArt first."
+):Clone()
 local art = require(artModule)
 artModule:Destroy()
 
