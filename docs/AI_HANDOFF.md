@@ -8,9 +8,9 @@ source: active Git checkpoint (PR 66), Figma handoff from PR 62
 # AI handoff
 
 - Objective - Christmas Coal Blasters: visible R15 blasters and responsive, distinct weapon feel (presentation only; balance and server authority unchanged).
-- Branch / code checkpoint -  at  (last code commit, tested); draft PR #66.
+- Branch / code checkpoint - `claude/weapon-feel` at `a0c06d4` (last code commit, tested); draft PR #66.
 - Completed - Proxy blasters from the GGE-Coal-Blasters kit data (EditableMesh templates are empty in Play); per-weapon muzzle, tracer, impact, shield hit/break, hit marker, built-in audio, drift-free kick, recoil, reload/equip motion, walk bob; client-predicted muzzle/sound/kick/recoil for instant fire feedback.
-- Founder preview - local  (SHA-256 5AD64FD1…). Saved baseline  preserved at FDF1B1E6…. Not published.
+- Founder preview - local `places/GGE_FounderPreview_a0c06d4.rbxl` (SHA-256 5AD64FD1…). Saved baseline `places/Place1.rbxl` preserved at FDF1B1E6…. Not published.
 - Remaining - NOT VERIFIED: multiplayer, screenshots (Studio 3D viewport renders black), mobile frame rate.
 - Last tests - CI green on PR #66. Studio scripts byte-exact; prediction timing and solo gameplay regression PASS ([[Test_Results]], Christmas Coal Blasters sections).
 - Blockers - (1) GLB upload refused: GGE-Coal-Blasters is not yet an approved upload directory for the Studio MCP. (2) No Blender MCP server registered for Claude. (3) Studio 3D viewport black in this desktop session.
