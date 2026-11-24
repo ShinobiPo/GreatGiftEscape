@@ -1,7 +1,6 @@
 --!strict
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -9,11 +8,11 @@ local config = require(Shared.Config.Combat)
 local Remotes = require(Shared.Remotes)
 local WeaponFX = require(script.Parent.WeaponFX)
 local Crosshair = require(script.Parent.Crosshair)
+local AimPoint = require(script.Parent.AimPoint)
 local CombatController = {}
 
 function CombatController.Start()
 	local player = Players.LocalPlayer
-	local mouse = player:GetMouse()
 	local folder = ReplicatedStorage:WaitForChild(Remotes.FOLDER_NAME)
 	local fire = folder:WaitForChild(Remotes.COMBAT_FIRE) :: RemoteEvent
 	local shot = folder:WaitForChild(Remotes.COMBAT_SHOT) :: RemoteEvent
@@ -57,12 +56,10 @@ function CombatController.Start()
 				local root = character and character:FindFirstChild("HumanoidRootPart")
 				local camera = Workspace.CurrentCamera
 				if root and root:IsA("BasePart") and camera and not tool:GetAttribute("Reloading") then
-					local aim = if UserInputService.TouchEnabled and not UserInputService.MouseEnabled
-						then camera.CFrame.Position + camera.CFrame.LookVector * weapon.range
-						else mouse.Hit.Position
-					local direction = aim - (root.Position + Vector3.new(0, 0.5, 0))
-					if direction.Magnitude > 0.01 then
-						fire:FireServer(direction.Unit)
+					local origin = root.Position + Vector3.new(0, 0.5, 0)
+					local direction = AimPoint.Direction(camera, character :: Model, origin, weapon.range)
+					if direction then
+						fire:FireServer(direction)
 						-- Instant local muzzle/sound/kick; tracers and hits still wait for the server.
 						WeaponFX.Predict(tool, character :: Model, root.Position)
 						Crosshair.Bloom(tool)
