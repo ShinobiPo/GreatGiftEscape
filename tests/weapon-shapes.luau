@@ -40,6 +40,7 @@ for _, key in Combat.Loadout do
 	assert(assert(shape.attachments.ProjectileOrigin)[3] == muzzle[3])
 	assert(muzzle[3] <= minZ + 0.05, weapon.visualId .. " muzzle is not at the front")
 	assert(shape.attachments.LeftHandIK[3] < 0, "support hand ahead of the grip")
+	assert(shape.attachments.ReloadIK and shape.attachments.ReloadIK[2] < 0, "reload point under the body")
 end
 assert(Shapes.gingerbread_breaker.attachments.MuzzleFX_04, "four-port flashes")
 

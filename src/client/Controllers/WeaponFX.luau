@@ -442,9 +442,34 @@ function WeaponFX.Start()
 		applied = motion.kick
 	end)
 
+	-- Aim: with a blaster out, the local upper body pitches toward the camera so the muzzle follows
+	-- the aim (Waist C0 edits are local; other players see the replicated two-handed hold).
+	local waist: Motor6D? = nil
+	local waistBase: CFrame? = nil
+	local function aimPose(character: Model?, armed: boolean)
+		local torso = character and character:FindFirstChild("UpperTorso")
+		local joint = torso and torso:FindFirstChild("Waist")
+		if not joint or not joint:IsA("Motor6D") then
+			return
+		end
+		if joint ~= waist then
+			waist, waistBase = joint, joint.C0
+		end
+		local base = waistBase :: CFrame
+		local camera = Workspace.CurrentCamera
+		if armed and camera then
+			local pitch = math.clamp(math.asin(camera.CFrame.LookVector.Y), -0.8, 0.8)
+			joint.C0 = base * CFrame.Angles(pitch * 0.55, 0, 0)
+		elseif joint.C0 ~= base then
+			joint.C0 = base
+		end
+	end
+
 	-- Weapon motion composed on the local RightGrip weld.
 	RunService.RenderStepped:Connect(function(dt: number)
 		local character = player.Character
+		local armedTool = character and character:FindFirstChildOfClass("Tool")
+		aimPose(character, armedTool ~= nil and armedTool:GetAttribute("GGEWeapon") ~= nil)
 		local grip = rightGrip(character)
 		if grip ~= baseGrip then
 			baseGrip = grip
@@ -462,6 +487,10 @@ function WeaponFX.Start()
 		bobTime += if moving then dt * 9 else 0
 		local bob = if moving then feedback.bobAmplitude else 0
 		local offset = CFrame.new(math.sin(bobTime) * bob * 0.5, math.abs(math.cos(bobTime)) * bob, 0)
+		if not moving then
+			-- Idle: a slow, small breathing sway.
+			offset *= CFrame.new(0, math.sin(now * 1.8) * 0.012, 0) * CFrame.Angles(math.rad(math.sin(now * 0.9) * 0.6), 0, 0)
+		end
 		-- Recoil pushes the blaster back toward the hand, then settles.
 		if motion.recoil > 0.001 then
 			offset *= CFrame.new(0, 0, -motion.recoil)

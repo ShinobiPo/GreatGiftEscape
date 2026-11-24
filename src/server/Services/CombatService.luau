@@ -270,6 +270,47 @@ function CombatService.Start()
 			tool.Parent = backpack
 		end
 
+		-- Two-handed hold for every viewer: a replicated IKControl puts the left hand on the blaster's
+		-- LeftHandIK support point, and on its ReloadIK point (the gift cell) while the server reloads it.
+		local leftArm = character:FindFirstChild("LeftUpperArm")
+		local leftHand = character:FindFirstChild("LeftHand")
+		if leftArm and leftHand then
+			local ik = Instance.new("IKControl")
+			ik.Name = "GGESupportHand"
+			ik.Type = Enum.IKControlType.Position
+			ik.ChainRoot = leftArm
+			ik.EndEffector = leftHand
+			ik.SmoothTime = 0.06
+			ik.Enabled = false
+			ik.Parent = humanoid
+			local function aimSupport(tool: Tool)
+				local handle = tool:FindFirstChild("Handle")
+				local reloadPoint = handle and handle:FindFirstChild("ReloadIK")
+				local support = handle and handle:FindFirstChild("LeftHandIK")
+				local target = if tool:GetAttribute("Reloading") and reloadPoint then reloadPoint else support
+				ik.Target = target
+				ik.Enabled = target ~= nil and tool.Parent == character
+			end
+			for tool in state.weapons do
+				tool.Equipped:Connect(function()
+					aimSupport(tool)
+				end)
+				tool.Unequipped:Connect(function()
+					if not character:FindFirstChildOfClass("Tool") then
+						ik.Enabled = false
+					end
+				end)
+				tool:GetAttributeChangedSignal("Reloading"):Connect(function()
+					if tool.Parent == character then
+						aimSupport(tool)
+					end
+				end)
+				if tool.Parent == character then
+					aimSupport(tool)
+				end
+			end
+		end
+
 		local shield = Instance.new("ForceField")
 		shield.Name = "GGESpawnProtection"
 		shield.Parent = character
@@ -296,6 +337,8 @@ function CombatService.Start()
 		end
 	end
 
+	-- Elimination penalty before the character returns to Santa's Outpost (prepare() places it there).
+	Players.RespawnTime = config.RespawnSeconds
 	Players.PlayerAdded:Connect(bind)
 	Players.PlayerRemoving:Connect(function(player)
 		loadouts[player] = nil

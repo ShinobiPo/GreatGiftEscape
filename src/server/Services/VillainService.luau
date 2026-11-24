@@ -22,11 +22,14 @@ type DataService = typeof(require(script.Parent.DataService))
 type RoundService = typeof(require(script.Parent.RoundService))
 local data: DataService
 local round: RoundService
+type ShieldService = typeof(require(script.Parent.ShieldService))
+local shields: ShieldService?
 local VillainService = {}
 
 function VillainService.Init(services: { [string]: any })
 	data = services.DataService
 	round = services.RoundService
+	shields = services.ShieldService
 end
 
 local function toPosition(position: Vector3): Policy.Position
@@ -238,14 +241,20 @@ local function runGuard(
 			local targetHumanoid = character and character:FindFirstChildOfClass("Humanoid")
 			local cooldown = cooldowns[player] or -math.huge
 			if
-				carried <= 0
-				or not targetRoot
+				not targetRoot
 				or not targetRoot:IsA("BasePart")
 				or not targetHumanoid
 				or targetHumanoid.Health <= 0
 				or Zones.IsInSafeZone(toPosition(targetRoot.Position))
 				or now < cooldown
 			then
+				groundedPositions[player] = nil
+				continue
+			end
+			-- Carriers draw the full chase radius; empty-handed players are attacked only up close.
+			local hostile = carried <= 0
+				and (targetRoot.Position - root.Position).Magnitude <= config.HOSTILE_RADIUS
+			if carried <= 0 and not hostile then
 				groundedPositions[player] = nil
 				continue
 			end
@@ -267,6 +276,7 @@ local function runGuard(
 					position = toPosition(position),
 					alive = true,
 					carried = carried,
+					hostile = hostile,
 					cooldownUntil = cooldown,
 				},
 				player = player,
@@ -580,27 +590,49 @@ local function runGuard(
 		return canCatch
 	end
 
+	-- A catch steals half the carried gifts (rounded up) and hits for ATTACK_DAMAGE through shields.
+	-- Damage can eliminate; CombatService then drops any remaining carried gifts. Secured coins stay.
 	local function takeGifts(observation: Observation, now: number): boolean
 		local player = observation.player
+		local character = player.Character
+		local victim = character and character:FindFirstChildOfClass("Humanoid")
+		if not victim or victim.Health <= 0 then
+			return false
+		end
 		-- Like banking, stealing consumes server-owned records without a yield.
 		local stolen, remaining, capacity = data.StealCarried(player, Catch.FRACTION)
-		if stolen == 0 then
-			return false
+		local damage = config.ATTACK_DAMAGE
+		if shields then
+			damage = shields.Absorb(player, damage)
+		end
+		if damage > 0 then
+			victim:TakeDamage(damage)
 		end
 		cooldowns[player] = now + config.CATCH_COOLDOWN
 		recoverUntil = now + config.RECOVER_SECONDS
 		pursuit.Release()
 		setState("Recover", 0, now)
-		carryChanged:FireClient(player, remaining, capacity)
+		if stolen > 0 then
+			carryChanged:FireClient(player, remaining, capacity)
+		end
 		local noun = if stolen == 1 then "gift" else "gifts"
 		notice:FireClient(
 			player,
 			"caught",
-			string.format("%s snatched %d %s!", config.DISPLAY_NAME, stolen, noun)
+			if stolen > 0
+				then string.format("%s snatched %d %s and hit you!", config.DISPLAY_NAME, stolen, noun)
+				else string.format("%s hit you!", config.DISPLAY_NAME)
 		)
 		Log.info(
 			"VillainService",
-			string.format("caught %d -> stole %d (carried %d)", player.UserId, stolen, remaining)
+			string.format(
+				"caught %d -> stole %d (carried %d), damage %d, health %d",
+				player.UserId,
+				stolen,
+				remaining,
+				damage,
+				victim.Health
+			)
 		)
 		return true
 	end

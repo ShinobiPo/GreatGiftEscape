@@ -50,6 +50,7 @@ local Combat = {
 			kick = 0.35, -- camera degrees, local shooter only
 			recoil = 0.08, -- weapon studs back, local shooter only
 			impact = "puff",
+			crosshair = { style = "cross", gap = 7, bloom = 4, maxGap = 22 }, -- tight, blooms with the rapid cadence
 			sound = { id = "rbxasset://sounds/volume_slider.ogg", volume = 0.55, pitch = 1.9, jitter = 0.12 },
 		},
 		north_star = {
@@ -63,6 +64,7 @@ local Combat = {
 			kick = 1.4,
 			recoil = 0.28,
 			impact = "snowflake",
+			crosshair = { style = "dot", gap = 9, bloom = 10, maxGap = 26 }, -- precise dot inside a settling ring
 			sound = {
 				id = "rbxasset://sounds/impact_explosion_03.mp3",
 				volume = 0.32,
@@ -82,6 +84,7 @@ local Combat = {
 			kick = 1.0,
 			recoil = 0.22,
 			impact = "crumbs",
+			crosshair = { style = "ring", gap = 20, bloom = 12, maxGap = 40 }, -- wide scatter ring, four pellet ticks
 			sound = {
 				id = "rbxasset://sounds/impact_explosion_03.mp3",
 				volume = 0.42,
@@ -110,6 +113,8 @@ local Combat = {
 	},
 	IntentInterval = 0.07,
 	SpawnProtection = 5,
+	-- Elimination: respawn penalty (Players.RespawnTime) before returning to Santa's Outpost.
+	RespawnSeconds = 5,
 	SpawnOffsets = { -11, 0, 11 },
 	SpawnSeparation = 5,
 	VillainHealth = 80,

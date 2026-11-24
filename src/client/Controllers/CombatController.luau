@@ -8,6 +8,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local config = require(Shared.Config.Combat)
 local Remotes = require(Shared.Remotes)
 local WeaponFX = require(script.Parent.WeaponFX)
+local Crosshair = require(script.Parent.Crosshair)
 local CombatController = {}
 
 function CombatController.Start()
@@ -64,6 +65,7 @@ function CombatController.Start()
 						fire:FireServer(direction.Unit)
 						-- Instant local muzzle/sound/kick; tracers and hits still wait for the server.
 						WeaponFX.Predict(tool, character :: Model, root.Position)
+						Crosshair.Bloom(tool)
 					end
 				end
 				task.wait(weapon.interval + 0.02)
