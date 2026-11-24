@@ -55,7 +55,13 @@ local function swing(p: Part, phase: number, amount: number)
 	p:SetAttribute("SwingAmount", amount)
 end
 
-local function particles(host: Instance, rate: number, colors: ColorSequence, size: number, speed: number): ParticleEmitter
+local function particles(
+	host: Instance,
+	rate: number,
+	colors: ColorSequence,
+	size: number,
+	speed: number
+): ParticleEmitter
 	local e = Instance.new("ParticleEmitter")
 	e.Rate = rate
 	e.Lifetime = NumberRange.new(0.5, 1)
@@ -74,7 +80,13 @@ local function buildSleigh(): (Model, Model)
 	-- Sleigh: deep body, rolled scroll front, gold side stripes, curled runners.
 	part(model, "Body", Vector3.new(4, 2.2, 5), CFrame.new(0, 0, 0), RED)
 	part(model, "Back", Vector3.new(4, 1.6, 0.6), CFrame.new(0, 1.7, 2.3), RED)
-	part(model, "Front", Vector3.new(4, 2.4, 0.9), CFrame.new(0, 1, -2.7) * CFrame.Angles(math.rad(-28), 0, 0), RED)
+	part(
+		model,
+		"Front",
+		Vector3.new(4, 2.4, 0.9),
+		CFrame.new(0, 1, -2.7) * CFrame.Angles(math.rad(-28), 0, 0),
+		RED
+	)
 	part(
 		model,
 		"Scroll",
@@ -96,7 +108,14 @@ local function buildSleigh(): (Model, Model)
 			CFrame.new(x * 0.8, -1.45, -3.65) * CFrame.Angles(math.rad(-35), 0, 0),
 			GOLD
 		)
-		part(model, "RunnerTip", Vector3.new(0.55, 0.55, 0.55), CFrame.new(x * 0.8, -0.85, -4.05), GOLD, Enum.PartType.Ball)
+		part(
+			model,
+			"RunnerTip",
+			Vector3.new(0.55, 0.55, 0.55),
+			CFrame.new(x * 0.8, -0.85, -4.05),
+			GOLD,
+			Enum.PartType.Ball
+		)
 	end
 	part(model, "Trim", Vector3.new(4.2, 0.3, 5.2), CFrame.new(0, 1.15, 0), SNOW)
 	part(model, "Seat", Vector3.new(3.6, 1.2, 1.2), CFrame.new(0, 1.2, 1.4), PINE)
@@ -105,11 +124,25 @@ local function buildSleigh(): (Model, Model)
 	part(model, "SackTie", Vector3.new(0.8, 0.5, 0.8), CFrame.new(0, 3.45, 1.9), GOLD)
 	local gifts = { { -0.9, 3.2, 1.3, RED }, { 0.95, 3.1, 1.5, PINE }, { 0.1, 3.6, 2.6, GOLD } }
 	for _, g in gifts do
-		part(model, "Present", Vector3.new(0.8, 0.8, 0.8), CFrame.new(g[1], g[2], g[3]) * CFrame.Angles(0, 0.5, 0.2), g[4])
+		part(
+			model,
+			"Present",
+			Vector3.new(0.8, 0.8, 0.8),
+			CFrame.new(g[1], g[2], g[3]) * CFrame.Angles(0, 0.5, 0.2),
+			g[4]
+		)
 	end
 	-- Lantern on a pole at the front corner.
 	part(model, "LanternPole", Vector3.new(0.15, 2, 0.15), CFrame.new(1.9, 2.1, -2.1), GOLD)
-	local lantern = part(model, "Lantern", Vector3.new(0.5, 0.6, 0.5), CFrame.new(1.9, 3.2, -2.1), Color3.fromHex("FFD45C"), nil, true)
+	local lantern = part(
+		model,
+		"Lantern",
+		Vector3.new(0.5, 0.6, 0.5),
+		CFrame.new(1.9, 3.2, -2.1),
+		Color3.fromHex("FFD45C"),
+		nil,
+		true
+	)
 	local lamp = Instance.new("PointLight")
 	lamp.Color = Color3.fromHex("FFD45C")
 	lamp.Range = 12
@@ -119,13 +152,32 @@ local function buildSleigh(): (Model, Model)
 	part(model, "Santa", Vector3.new(1.8, 1.9, 1.3), CFrame.new(0, 2.3, 0.5), RED)
 	part(model, "Belt", Vector3.new(1.85, 0.3, 1.35), CFrame.new(0, 1.9, 0.5), Color3.fromHex("1D1410"))
 	part(model, "Buckle", Vector3.new(0.4, 0.35, 0.1), CFrame.new(0, 1.9, -0.18), GOLD)
-	part(model, "SantaHead", Vector3.new(1.15, 1.15, 1.15), CFrame.new(0, 3.65, 0.5), SKIN, Enum.PartType.Ball)
+	part(
+		model,
+		"SantaHead",
+		Vector3.new(1.15, 1.15, 1.15),
+		CFrame.new(0, 3.65, 0.5),
+		SKIN,
+		Enum.PartType.Ball
+	)
 	part(model, "Beard", Vector3.new(1.1, 0.9, 0.5), CFrame.new(0, 3.2, -0.05), SNOW, Enum.PartType.Ball)
 	part(model, "HatBrim", Vector3.new(1.3, 0.3, 1.3), CFrame.new(0, 4.15, 0.5), SNOW)
-	part(model, "Hat", Vector3.new(0.9, 0.9, 0.9), CFrame.new(0, 4.55, 0.65) * CFrame.Angles(math.rad(25), 0, 0), RED)
+	part(
+		model,
+		"Hat",
+		Vector3.new(0.9, 0.9, 0.9),
+		CFrame.new(0, 4.55, 0.65) * CFrame.Angles(math.rad(25), 0, 0),
+		RED
+	)
 	part(model, "Pom", Vector3.new(0.45, 0.45, 0.45), CFrame.new(0, 4.85, 1.15), SNOW, Enum.PartType.Ball)
 	for _, x in { -0.95, 0.95 } do
-		local arm = part(model, "SantaArm", Vector3.new(0.45, 1.2, 0.45), CFrame.new(x, 2.6, -0.2) * CFrame.Angles(math.rad(-60), 0, 0), RED)
+		local arm = part(
+			model,
+			"SantaArm",
+			Vector3.new(0.45, 1.2, 0.45),
+			CFrame.new(x, 2.6, -0.2) * CFrame.Angles(math.rad(-60), 0, 0),
+			RED
+		)
 		swing(arm, if x < 0 then 0 else math.pi, 0.15)
 	end
 	-- Two reindeer: body, neck, head, branched antlers, ears, tail, galloping legs; lead nose glows.
@@ -133,17 +185,67 @@ local function buildSleigh(): (Model, Model)
 		local phase = index * 1.3
 		local body = part(model, "Reindeer", Vector3.new(1.3, 1.3, 2.7), CFrame.new(0, 0.4, z), BROWN)
 		body:SetAttribute("Bob", phase)
-		part(model, "Belly", Vector3.new(1.1, 0.4, 2), CFrame.new(0, -0.15, z), TAN):SetAttribute("Bob", phase)
-		part(model, "Neck", Vector3.new(0.6, 1.1, 0.6), CFrame.new(0, 1.15, z - 1.15) * CFrame.Angles(math.rad(-30), 0, 0), BROWN):SetAttribute("Bob", phase)
-		part(model, "ReindeerHead", Vector3.new(0.8, 0.8, 1.2), CFrame.new(0, 1.75, z - 1.75), BROWN):SetAttribute("Bob", phase)
-		part(model, "Tail", Vector3.new(0.35, 0.35, 0.35), CFrame.new(0, 0.85, z + 1.4), SNOW, Enum.PartType.Ball):SetAttribute("Bob", phase)
+		part(model, "Belly", Vector3.new(1.1, 0.4, 2), CFrame.new(0, -0.15, z), TAN):SetAttribute(
+			"Bob",
+			phase
+		)
+		part(
+			model,
+			"Neck",
+			Vector3.new(0.6, 1.1, 0.6),
+			CFrame.new(0, 1.15, z - 1.15) * CFrame.Angles(math.rad(-30), 0, 0),
+			BROWN
+		):SetAttribute("Bob", phase)
+		part(model, "ReindeerHead", Vector3.new(0.8, 0.8, 1.2), CFrame.new(0, 1.75, z - 1.75), BROWN):SetAttribute(
+			"Bob",
+			phase
+		)
+		part(
+			model,
+			"Tail",
+			Vector3.new(0.35, 0.35, 0.35),
+			CFrame.new(0, 0.85, z + 1.4),
+			SNOW,
+			Enum.PartType.Ball
+		):SetAttribute("Bob", phase)
 		for _, side in { -1, 1 } do
-			part(model, "Antler", Vector3.new(0.14, 1, 0.14), CFrame.new(side * 0.3, 2.55, z - 1.55) * CFrame.Angles(0, 0, side * -0.35), TAN):SetAttribute("Bob", phase)
-			part(model, "AntlerTine", Vector3.new(0.12, 0.55, 0.12), CFrame.new(side * 0.55, 2.75, z - 1.7) * CFrame.Angles(math.rad(-40), 0, side * -0.9), TAN):SetAttribute("Bob", phase)
-			part(model, "Ear", Vector3.new(0.12, 0.3, 0.45), CFrame.new(side * 0.5, 2.05, z - 1.45) * CFrame.Angles(0, 0, side * -0.7), BROWN):SetAttribute("Bob", phase)
-			part(model, "Collar", Vector3.new(0.18, 0.18, 0.18), CFrame.new(side * 0.32, 1.05, z - 1.05), GOLD, Enum.PartType.Ball):SetAttribute("Bob", phase)
+			part(
+				model,
+				"Antler",
+				Vector3.new(0.14, 1, 0.14),
+				CFrame.new(side * 0.3, 2.55, z - 1.55) * CFrame.Angles(0, 0, side * -0.35),
+				TAN
+			):SetAttribute("Bob", phase)
+			part(
+				model,
+				"AntlerTine",
+				Vector3.new(0.12, 0.55, 0.12),
+				CFrame.new(side * 0.55, 2.75, z - 1.7) * CFrame.Angles(math.rad(-40), 0, side * -0.9),
+				TAN
+			):SetAttribute("Bob", phase)
+			part(
+				model,
+				"Ear",
+				Vector3.new(0.12, 0.3, 0.45),
+				CFrame.new(side * 0.5, 2.05, z - 1.45) * CFrame.Angles(0, 0, side * -0.7),
+				BROWN
+			):SetAttribute("Bob", phase)
+			part(
+				model,
+				"Collar",
+				Vector3.new(0.18, 0.18, 0.18),
+				CFrame.new(side * 0.32, 1.05, z - 1.05),
+				GOLD,
+				Enum.PartType.Ball
+			):SetAttribute("Bob", phase)
 			for _, front in { -0.95, 0.95 } do
-				local leg = part(model, "Leg", Vector3.new(0.25, 1.2, 0.25), CFrame.new(side * 0.4, -0.75, z + front), BROWN)
+				local leg = part(
+					model,
+					"Leg",
+					Vector3.new(0.25, 1.2, 0.25),
+					CFrame.new(side * 0.4, -0.75, z + front),
+					BROWN
+				)
 				swing(leg, phase + (if front < 0 then 0 else math.pi) + (if side < 0 then 0.6 else 0), 0.7)
 			end
 		end
@@ -164,7 +266,13 @@ local function buildSleigh(): (Model, Model)
 	for _, x in { -0.45, 0.45 } do
 		part(model, "Harness", Vector3.new(0.1, 0.1, 7.4), CFrame.new(x, 0.6, -6.2), GOLD)
 	end
-	part(model, "Rein", Vector3.new(0.06, 0.06, 5.6), CFrame.new(0, 2.1, -3.2) * CFrame.Angles(math.rad(18), 0, 0), TAN)
+	part(
+		model,
+		"Rein",
+		Vector3.new(0.06, 0.06, 5.6),
+		CFrame.new(0, 2.1, -3.2) * CFrame.Angles(math.rad(18), 0, 0),
+		TAN
+	)
 
 	-- Elf with a gift: animated separately (rope down to the beacon and back).
 	local elf = Instance.new("Model")
@@ -174,12 +282,24 @@ local function buildSleigh(): (Model, Model)
 	part(elf, "Belt", Vector3.new(0.95, 0.15, 0.65), CFrame.new(0, -0.2, 0), GOLD)
 	part(elf, "Head", Vector3.new(0.75, 0.75, 0.75), CFrame.new(0, 0.95, 0), SKIN, Enum.PartType.Ball)
 	for _, side in { -1, 1 } do
-		part(elf, "Ear", Vector3.new(0.1, 0.18, 0.4), CFrame.new(side * 0.42, 1.05, 0) * CFrame.Angles(0, side * 1.2, side * -0.5), SKIN)
+		part(
+			elf,
+			"Ear",
+			Vector3.new(0.1, 0.18, 0.4),
+			CFrame.new(side * 0.42, 1.05, 0) * CFrame.Angles(0, side * 1.2, side * -0.5),
+			SKIN
+		)
 		local arm = part(elf, "Arm", Vector3.new(0.25, 0.8, 0.25), CFrame.new(side * 0.6, 0.2, 0), PINE)
 		swing(arm, if side < 0 then 0 else math.pi, 0.9)
 		part(elf, "Shoe", Vector3.new(0.3, 0.2, 0.55), CFrame.new(side * 0.22, -0.65, -0.1), RED)
 	end
-	part(elf, "Hat", Vector3.new(0.55, 0.8, 0.55), CFrame.new(0, 1.55, 0.1) * CFrame.Angles(math.rad(25), 0, 0), RED)
+	part(
+		elf,
+		"Hat",
+		Vector3.new(0.55, 0.8, 0.55),
+		CFrame.new(0, 1.55, 0.1) * CFrame.Angles(math.rad(25), 0, 0),
+		RED
+	)
 	part(elf, "HatPom", Vector3.new(0.25, 0.25, 0.25), CFrame.new(0, 1.9, 0.35), SNOW, Enum.PartType.Ball)
 	part(elf, "Gift", Vector3.new(0.8, 0.8, 0.8), CFrame.new(0, -0.2, -0.6), GOLD)
 	part(elf, "GiftRibbon", Vector3.new(0.85, 0.85, 0.2), CFrame.new(0, -0.2, -0.6), RED)
@@ -209,9 +329,11 @@ local function place(model: Instance, origin: CFrame, now: number)
 					-- Swing around the top of the part (hip / shoulder pivot).
 					local half = item.Size.Y / 2
 					local amount = (item:GetAttribute("SwingAmount") or 0.5) :: number
-					offset *= CFrame.new(0, half, 0)
-						* CFrame.Angles(math.sin(now * 9 + phase) * amount, 0, 0)
-						* CFrame.new(0, -half, 0)
+					offset *= CFrame.new(0, half, 0) * CFrame.Angles(math.sin(now * 9 + phase) * amount, 0, 0) * CFrame.new(
+						0,
+						-half,
+						0
+					)
 				elseif type(bob) == "number" then
 					offset = CFrame.new(0, math.abs(math.sin(now * 4.5 + bob)) * 0.25, 0) * offset
 				end

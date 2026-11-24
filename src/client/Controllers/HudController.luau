@@ -504,7 +504,9 @@ function HudController.Start()
 				elseif not reloading then
 					slot.reloadAt = nil
 				end
-				local fraction = if type(ammo) == "number" and type(magazine) == "number" and magazine > 0
+				local fraction = if type(ammo) == "number"
+						and type(magazine) == "number"
+						and magazine > 0
 					then ammo / magazine
 					else 0
 				local low = fraction <= 0.25
@@ -522,7 +524,8 @@ function HudController.Start()
 						if type(ammo) == "number" then ammo else 0,
 						if type(magazine) == "number" then magazine else 0
 					)
-					slot.ammo.TextColor3 = if active and low then C.Cranberry
+					slot.ammo.TextColor3 = if active and low
+						then C.Cranberry
 						elseif active then C.Gold
 						elseif ammo == 0 then C.Cranberry
 						else C.Muted

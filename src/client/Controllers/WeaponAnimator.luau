@@ -120,11 +120,17 @@ function WeaponAnimator.Compose(m: Motion): (CFrame, CFrame, CFrame)
 	weapon *= CFrame.new(0, -0.5 * low, 0.3 * low) * CFrame.Angles(rad(-55 * low), 0, 0)
 	local ready = Pose.Ready(m.sinceFire) * (if m.moving then 0.4 else 1)
 	weapon *= CFrame.new(0, -0.12 * ready, 0.06 * ready) * CFrame.Angles(rad(-9 * ready), rad(4 * ready), 0)
-	weapon *= CFrame.new(0, math.sin(m.now * 1.7) * 0.014, 0)
-		* CFrame.Angles(rad(math.sin(m.now * 0.85) * 0.6), rad(math.sin(m.now * 0.6) * 0.5), 0)
+	weapon *= CFrame.new(0, math.sin(m.now * 1.7) * 0.014, 0) * CFrame.Angles(
+		rad(math.sin(m.now * 0.85) * 0.6),
+		rad(math.sin(m.now * 0.6) * 0.5),
+		0
+	)
 	if m.moving then
-		weapon *= CFrame.new(math.sin(m.bob) * 0.035, math.abs(math.cos(m.bob)) * 0.045, 0)
-			* CFrame.Angles(0, 0, rad(math.sin(m.bob) * 1.5))
+		weapon *= CFrame.new(math.sin(m.bob) * 0.035, math.abs(math.cos(m.bob)) * 0.045, 0) * CFrame.Angles(
+			0,
+			0,
+			rad(math.sin(m.bob) * 1.5)
+		)
 	end
 	if m.recoil > 0 then
 		weapon *= CFrame.new(0, m.recoil * 0.15, m.recoil) * CFrame.Angles(rad(m.recoil * 28), 0, 0)
@@ -188,8 +194,14 @@ local function rigOf(character: Model): Rig?
 		return cached or nil
 	end
 	local torso = character:FindFirstChild("UpperTorso")
-	local rs, re, rw = motor(character, "RightUpperArm", "RightShoulder"), motor(character, "RightLowerArm", "RightElbow"), motor(character, "RightHand", "RightWrist")
-	local ls, le, lw = motor(character, "LeftUpperArm", "LeftShoulder"), motor(character, "LeftLowerArm", "LeftElbow"), motor(character, "LeftHand", "LeftWrist")
+	local rs, re, rw =
+		motor(character, "RightUpperArm", "RightShoulder"),
+		motor(character, "RightLowerArm", "RightElbow"),
+		motor(character, "RightHand", "RightWrist")
+	local ls, le, lw =
+		motor(character, "LeftUpperArm", "LeftShoulder"),
+		motor(character, "LeftLowerArm", "LeftElbow"),
+		motor(character, "LeftHand", "LeftWrist")
 	if not (torso and torso:IsA("BasePart") and rs and re and rw and ls and le and lw) then
 		return nil -- not loaded yet (retry next frame) or not R15
 	end
@@ -278,8 +290,10 @@ local function animate(character: Model, dt: number, now: number)
 	end
 	local right = WeaponAnimator.Solve(rig.rightChain, rightTarget, vec(hold.rightPole), vec(hold.rightReach))
 	local left = WeaponAnimator.Solve(rig.leftChain, leftTarget, vec(hold.leftPole), vec(hold.leftReach))
-	rig.right[1].Transform, rig.right[2].Transform, rig.right[3].Transform = right.shoulder, right.elbow, right.wrist
-	rig.left[1].Transform, rig.left[2].Transform, rig.left[3].Transform = left.shoulder, left.elbow, left.wrist
+	rig.right[1].Transform, rig.right[2].Transform, rig.right[3].Transform =
+		right.shoulder, right.elbow, right.wrist
+	rig.left[1].Transform, rig.left[2].Transform, rig.left[3].Transform =
+		left.shoulder, left.elbow, left.wrist
 end
 
 function WeaponAnimator.Start()
