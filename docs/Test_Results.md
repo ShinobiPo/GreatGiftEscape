@@ -1089,3 +1089,38 @@ Design: [Figma gameplay UI](https://www.figma.com/design/vHpGlYYxeGqWIfccfgECsd)
 ## Northpole Depot greybox (2026-11-24)
 
 - Offline geometry and contract evidence is recorded in [[Northpole_Depot]]. Engine navigation, visual, gameplay, multiplayer and device outcomes are NOT VERIFIED.
+
+## Northpole Depot integration, PR #71 @ `edea60f` (CLAUDE-RUN, 2026-11-24)
+
+- **Base:** PR #70 `278c271` (Codex greybox), in isolated worktree `GGE_wt_depot` on branch `claude/northpole-depot`.
+- **CI:** green. New `tests/spawn-picker.luau` plus Zones override tests. Extraction channel tests now pin their own timings.
+- **Builder:** `node tools/build-northpole.mjs` on Node 24.14.1. v1 reproduced Codex's numbers (386 parts, 52 markers, all checks pass). v2: 526 parts, 78 markers, all checks pass, largest open circle 51 → 35 studs.
+- **Studio:** isolated preview `places/GGE_NorthpoleDepot_ClaudePreview.rbxl`, made from a fresh copy of the byte-verified `GGE_FounderPreview_1e1151e.rbxl` (SHA-256 `07FAE925…`).
+  - **Install:** geometry and marker digests matched the builder exactly, for v1 and for v2.
+  - **Scripts:** all 13 changed scripts byte-exact to the branch.
+  - **Rendering:** Studio renders only while its window is in the foreground. That was the cause of the earlier black viewports.
+
+| Check | Method | Result |
+|---|---|---|
+| Visual layout | Edit-mode screenshots vs concept | v1: sparse snowfields, small houses (fixed in v2). v2: denser greybox with larger buildings and house clusters. **Not production visual quality** |
+| Roblox navmesh | Server PathfindingService (agent radius 2, height 5) from the hub to 17 targets: every building floor and upper gallery, chalet uppers, tower deck, rail platform, 3 pads; and all 18 deploy spawns to the Workshop | PASS: 17/17 reachable, upper floors end at y 14 (via stairs); 18/18 deploy spawns reach the Workshop. Hub → POI walks are 378–771 studs (randomized deployment needed) |
+| Randomized deploy | Walk out of the Outpost during a round | PASS: dropped at D06, then at D02 on a second deploy; standing on the floor; notice "Deployed to the Northpole Depot" |
+| Depot presents | Server log | PASS: 27 depot present markers; pickups in the Workshop, the houses and the cottages |
+| Field find | Rare present pickup | PASS: "find GingerbreadBreaker" (live; earlier only unit-tested) |
+| Depot villains | Live pursuit in the Workshop | PASS: guard chased, "stole 2 … damage 25" |
+| Contested extraction | Real channel at the live northeast rail pad | PASS: completed 45.1 s after the request; +36 coins; secured Gingerbread Breaker, Jingle Blitz, North Star; flown home to (0, 4, 108) |
+| Pad rotation | Observed | PASS: rotation held during the channel, then switched to the south courtyard right after completion |
+| R15 upper floor | Real walk with re-planned pathfinding from D02 into the Workshop and up the stair | PASS: reached the gallery (standing y 17.8) in 24 s |
+| Sleigh at depot pad | Beacon attributes at the south courtyard, Play screenshot | PASS (visual): sleigh, reindeer and elf hover clear of the warehouse and courtyard cover |
+| Elimination in depot | Server kill while deployed | PASS: lost Jingle Blitz and North Star; respawn at the Outpost (11, 3.8, 108) after the 5 s penalty; owned Gingerbread Breaker issued next; profile saved |
+| Output | Server + client | No game-code errors |
+
+**NOT VERIFIED:**
+- damage interrupting a live channel (needs a second player or a villain on the pad; the logic is wired to `ShieldService.Damaged`);
+- multiplayer (3–6 players, spawn line-of-sight against real players);
+- the north pad (west forest) live sleigh run;
+- mobile, gamepad and streaming performance;
+- production visuals;
+- live DataStore.
+
+Codex's greybox reference place and the earlier previews are unchanged.

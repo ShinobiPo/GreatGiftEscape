@@ -44,3 +44,14 @@ The world expansion (pillar 7 in [[Game_Design]]) is owned by the environment la
 - Studio play: present pickup, deploy (leave the Outpost), extraction at both points with the sleigh visible, villain pursuit across districts, respawn at `LobbySpawn`.
 - The existing all-marker navmesh path check passes for presents, loot and deploy markers.
 - Codex does not edit `src/server` or `src/shared/Config` except the hub bounds, extraction points and districts, and only together with gameplay in the same PR. Gameplay does not edit environment art (PR #67 and its successors).
+
+## Northpole Depot status (2026-11-24, PR #71)
+- **Used by gameplay:**
+  - `DeploySpawns`: randomized deployment;
+  - `ExtractionSpawns`: authoritative pads; marker name maps to a player-facing id in `Config/Depot`;
+  - `LootSpawns` with PickupKind Gift, Cookie, Milk or CraftingMaterial: present hosts.
+- **Reserved:**
+  - Weapon loot markers;
+  - `PvESpawns`, except that the depot guards spawn at the WorkshopWest and WorkshopEast positions in `Config/Village.DISTRICTS.Depot`;
+  - `DynamicEventSpawns`.
+- **Ownership:** the environment lane moved to Claude in CC02. `tools/build-northpole.mjs` stays the coordinate manifest of record. Marker names and folders must not change without updating `Config/Depot`.

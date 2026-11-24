@@ -29,16 +29,9 @@ source: active Git checkpoint (PR 66), Figma handoff from PR 62
 
 ## Northpole Depot environment lane
 
-- Local environment checkpoint and review evidence in [[Northpole_Depot]].
-
-### Claude Code transfer (CC02, 2026-11-24)
-- GitHub code checkpoint - `58818960e69c19c855c7f2b8a9273631821233ba`. The relay-generated local checkpoint below has the same Git tree. GitHub connector transport was used because shell Git cannot reach GitHub.
-- Base - #69, `claude/expedition-inventory` at `690b79acf7fc80836fa69e581d61d0c684af4d3f`.
-- Ownership - Claude Code receives the environment writer slot at handoff. Use a separate worktree or take over the released local worktree.
-- Objective - Transfer Northpole Depot to Claude on the PR #69 expedition baseline.
-- Branch / code checkpoint - `codex/northpole-depot-greybox` at `301d6ece9dca5cec734c0cc3aba4401fe284cd94`.
-- Completed - 386 anchored geometry specs, 52 markers, standalone preview generator, floor plans, asset budget, guarded installer and CI geometry check. Gameplay source matches PR #69.
-- Remaining - NOT VERIFIED: R15 traversal, building access, AI navigation, randomized deploys, three-pad rotation and sleigh/elf playback, inventory/combat/expedition regression, multiplayer, streaming and device performance.
-- Last tests - Node 24.14.1 geometry checks, byte-identical regeneration, studio-sync build, docs check and git diff check passed locally.
-- Blockers - Studio did not open the isolated copy. The standalone preview and installer can be rebuilt from a fresh checkout.
-- Next - In the environment worktree, run node tools/build-northpole.mjs with Node 24 and follow the isolated Studio steps in [[Northpole_Depot]].
+- Owner - Claude Code (CC02 transfer from Codex, 2026-11-24). Worktree `GGE_wt_depot`, branch `claude/northpole-depot`, draft PR #71 stacked on #70 (`278c271`).
+- Code checkpoint - `edea60f` (CI green).
+- Completed - Layout v2 (larger buildings, house clusters, cover clusters, more gift markers). Randomized deployment over 18 spawns, authoritative 3-pad rotating extraction with 45 s contested timing and damage interruption, depot presents, depot villain district, 9-minute rounds. Evidence: [[Test_Results]] (Northpole Depot integration), [[Northpole_Depot]].
+- Preview - `places/GGE_NorthpoleDepot_ClaudePreview.rbxl` (unpublished).
+- Remaining - NOT VERIFIED: live damage interrupt, multiplayer, west forest live sleigh run, mobile/gamepad/streaming, production visuals, live DataStore. Next art pass only after a founder layout review.
+- Codex - Builder and contract still apply ([[Environment_Contract]]). Codex released the writer slot.
