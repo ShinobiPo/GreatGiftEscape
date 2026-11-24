@@ -61,5 +61,5 @@ source: active Git checkpoint (PR 66), Figma handoff from PR 62
 
 - The assigned branch is `claude/northpole-depot` on draft PR #71. The recovery baseline was `72c6424824a5c14718d6e33b336daf82fe0c7ea2`.
 - The arena patch passed a live Studio Server + 2 Clients session. Depot shots registered, the Outpost blocked firing, a hit cancelled extraction without consuming the one gift or paying coins, and an uncontested retry paid +8 coins and sent the extractor home. Both clients observed sleigh and elf movement. See [[Test_Results]].
-- Updated unpublished founder preview: `GreatGiftEscape/places/GGE_NorthpoleDepot_ClaudePreview.rbxl`, SHA-256 `A66CFAD88ABC04EC9AFF6428DFEB8F434E5A3775C489C39C7373658E85A373AA`. CombatService source was verified in Edit and on the live server. The temporary fixture was removed before save.
+- Updated unpublished founder preview: `GreatGiftEscape/places/GGE_NorthpoleDepot_ClaudePreview.rbxl`, SHA-256 `B5240D561EA1F594BE97D8C283CEF900423FBC0220F5214616E7C497F47C3CEB`. CombatService source was verified in Edit and on the live server. The temporary fixture was removed before save.
 - Outpost traversal and representative performance measurements remain open. The founder-approved map size and next dedicated combat-polish priorities are recorded in [[Current_Sprint]].

@@ -68,7 +68,8 @@ local function inArena(position: Vector3): boolean
 	if depot then
 		local ground = depot:FindFirstChild("Ground")
 		local connection = depot:FindFirstChild("LegacyPreviewConnection")
-		if inFootprint(position, ground and ground:FindFirstChild("Snowfield"))
+		if
+			inFootprint(position, ground and ground:FindFirstChild("Snowfield"))
 			or inFootprint(position, connection and connection:FindFirstChild("Link floor"))
 		then
 			return true
