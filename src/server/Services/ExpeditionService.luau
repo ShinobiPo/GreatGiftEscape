@@ -309,6 +309,7 @@ function ExpeditionService.Start()
 	local getInventory = folder:WaitForChild(Remotes.GET_INVENTORY) :: RemoteFunction
 	local setLoadout = folder:WaitForChild(Remotes.SET_LOADOUT) :: RemoteEvent
 	local lastRequest: { [Player]: number } = {}
+	local lastSnapshot: { [Player]: number } = {}
 
 	local function watch(player: Player, character: Model)
 		local humanoid = character:WaitForChild("Humanoid", 10)
@@ -357,22 +358,44 @@ function ExpeditionService.Start()
 			lose(player, "left while deployed:")
 		end
 		lastRequest[player] = nil
+		lastSnapshot[player] = nil
 		pending[player] = nil
 		if profiles then
 			profiles.Release(player)
 		end
 	end)
 
-	getInventory.OnServerInvoke = function(player: Player)
+	getInventory.OnServerInvoke = function(player: Player, ...: unknown)
+		local now = os.clock()
+		if now - (lastSnapshot[player] or -math.huge) < 1 / settings.GET_INVENTORY_PER_SECOND then
+			return nil
+		end
+		lastSnapshot[player] = now
+		if select("#", ...) ~= 0 then
+			return nil
+		end
 		return ExpeditionService.Snapshot(player)
 	end
 
-	setLoadout.OnServerEvent:Connect(function(player: Player, keys: unknown)
+	setLoadout.OnServerEvent:Connect(function(player: Player, keys: unknown, ...: unknown)
 		local now = os.clock()
 		if now - (lastRequest[player] or -math.huge) < 1 / settings.SET_LOADOUT_PER_SECOND then
 			return
 		end
 		lastRequest[player] = now
+		if select("#", ...) ~= 0 then
+			return
+		end
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if not root or not root:IsA("BasePart") or not humanoid or humanoid.Health <= 0 or not loaded(player) then
+			return
+		end
+		local p = root.Position
+		if not Zones.IsInSafeZone({ x = p.X, y = p.Y, z = p.Z }) then
+			return
+		end
 		local record = recordOf(player)
 		if not record then
 			return
