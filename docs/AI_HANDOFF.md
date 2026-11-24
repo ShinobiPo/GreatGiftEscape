@@ -11,7 +11,7 @@ source: active Git checkpoint (PR 66), Figma handoff from PR 62
 - Branch / code checkpoint - `claude/expedition-inventory` at `1e1151e` (tested, CI green), draft PR #69, stacked on #68 (`2cf257a`) and #66. #67 is untouched.
 - Completed - E2 profile persistence (DEV store, session lock, v1→v2 migration, coins + inventory, a mid-expedition load resolved as lost). E1 expedition slice: inventory record and pure transactions (`Shared/Expedition/Inventory`), `ExpeditionService` (deploy on leaving the Outpost, loss on elimination or leave, extraction secures and flies home, round recall, recovery kit, Rare/Golden finds), a 2-slot loadout instead of all three blasters, and the Outpost Loadout panel.
 - Founder preview - local `places/GGE_FounderPreview_1e1151e.rbxl`, unpublished. Studio working copy: `places/GGE_ExpeditionPreview_wip.rbxl`.
-- Remaining - NOT VERIFIED: live field find, leave-while-deployed, multiplayer, persistence, mobile layout. Next slices E2–E10 in [[Milestones]]. Codex contract: [[Environment_Contract]].
+- Remaining - NOT VERIFIED: live field find, leave-while-deployed, multiplayer, live DataStore round trip, mobile layout. Next slices E3–E10 in [[Milestones]]. Codex contract: [[Environment_Contract]].
 - Last tests - CI green on PR #69; Studio solo with live villains PASS ([[Test_Results]], Expedition slice 1 section).
 - Blockers - A live DataStore check needs the place published to the GGE universe with Studio API access (owner action); mesh and audio uploads still blocked by the approval directory; no Blender MCP for Claude.
 - Next - Founder plays the preview; publish to the GGE dev universe for a live DataStore check; Codex reviews the environment contract; then E3 world pickups or E4 contested extraction.
