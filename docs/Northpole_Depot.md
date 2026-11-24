@@ -11,10 +11,10 @@ Coordinates are in studs with north at negative Z. Depot-local X and Z are used 
 
 | District | Center X,Z | Size X,Z | Floor plan |
 | --- | --- | --- | --- |
-| Santa's Workshop | 0,-12 | 112 × 76 | Four 10-wide doors, central conveyor and staggered wrapping bays. Opposite 8-wide stairs meet a U-shaped gallery at Y14. Roof at Y28. |
-| Gift Warehouse | -148,117 | 90 × 62 | Four doors, parallel cargo aisles, south dock and paired stairs to Y14 mezzanine. |
-| West homes | -160,-62 and -199,27 | 50 × 40 and 36 × 32 | Open-plan lodge with ground partition, opposite stairs and upstairs windows. Cottage with opposing doors and side exits. |
-| East homes | 157,-51 and 202,41 | 50 × 40 and 36 × 32 | Same walkable modules, mirrored street relationship. |
+| Santa's Workshop | 0,-12 | 136 × 92 (v2; was 112 × 76) | Four 10-wide doors, central conveyor and staggered wrapping bays. Opposite 8-wide stairs meet a U-shaped gallery at Y14. Roof at Y28. |
+| Gift Warehouse | -148,117 | 110 × 74 (v2; was 90 × 62) with six 8-tall shelf rows | Four doors, parallel cargo aisles, south dock and paired stairs to Y14 mezzanine. |
+| West homes | -160,-62, -199,27 and chalet -140,14 | lodge 64 × 48, cottage 44 × 36, chalet 44 × 40 (v2) | Open-plan lodge with ground partition, opposite stairs and upstairs windows. Cottage with opposing doors and side exits. |
+| East homes | 157,-51, 202,41 and chalet 150,14 | lodge 64 × 48, cottage 44 × 36, chalet 44 × 40 (v2) | Same walkable modules, mirrored street relationship. |
 | Rail Yard | 18,-151 | 224 × 52 yard | Offset cars, paired silos, and an 18 × 58 loading platform with end ramps. |
 | Watchtower | 158,126 | 30 × 30 deck | Y12 observation deck, two straight approaches and west screen to block the southern exfil angle. |
 | South pad | 22,164 | 24 × 24 | Approach from west loading road, northern workshop lane and east tower bypass. |
@@ -51,3 +51,31 @@ Run `node tools/build-northpole.mjs` from the isolated worktree using Node.js 24
 2. Open that new file in Studio Edit mode. Confirm the active filename, local place ID 0 and `Workspace.GGE_DevPlace = true`. Execute the contents of `build/northpole/install.luau` in the Edit DataModel and save that new file locally. Expected install summary is 386 geometry specs and 52 markers. Keep the two existing live extraction points and original presents for the first regression pass.
 3. Run R15 traversal and NPC paths across both approaches per POI and through upper floors. Verify legacy present pickup, the hub gate and deploy boundary, loadout/weapon behavior, successful extraction and hub respawn. Legacy roaming and looting still use their PR #69 locations.
 4. In Claude's integration work, wire deployment selection and the three planned pads after confirming district, present and extraction configuration together. Run each pad with actual sleigh, reindeer and elf playback. Complete multiplayer, streaming and device checks before treating the layout as production-ready.
+
+
+## Layout v2 and gameplay integration (Claude, 2026-11-24, PR #71)
+
+Claude owns the environment lane from CC02. Codex's builder and installer are unchanged in structure.
+
+- **Why v2:**
+  - in Studio the v1 greybox read as small POIs in wide, empty snowfields;
+  - the largest empty circle in the 480 × 360 core was 51 studs;
+  - each side had only two houses;
+  - the founder asked for larger playable buildings and meaningful cover.
+- **Changes:**
+  - Workshop 136 × 92 and Warehouse 110 × 74 (with shelf aisles);
+  - lodges 64 × 48, cottages 44 × 36, plus a two-story chalet per house cluster;
+  - 21 cover clusters (containers 8 tall, crate stacks, pine groves);
+  - 13 more gift markers.
+- **Result:**
+  - 526 parts (≤ 600 budget) and 78 markers;
+  - largest empty circle in the core 35 studs, at the sleigh courtyard edge, which stays open on purpose;
+  - all route, stair, marker, pad, sky and new cluster-overlap checks pass.
+- **Gameplay** (active only where `Workspace.NorthpoleDepot` exists; the legacy village keeps its rules elsewhere):
+  - **Randomized deployment:** leaving the Outpost during a round drops the player at one of the 18 `DeploySpawns`. The spot must be at least 60 studs from other players, at least 45 from villains, and out of their line of sight; otherwise the farthest spot is used.
+  - **Extraction:** `ExtractionSpawns` become the authoritative pads (south courtyard, northeast rail, west forest). They rotate every 150 s, never under an active channel.
+  - **Contested timing:** 15 s arrival plus 30 s loading. Any validated damage interrupts the channel.
+  - **Presents:** spawn at `LootSpawns` with PickupKind Gift, Cookie, Milk or CraftingMaterial, weighted by LootTier, resting on the floor. Weapon markers stay reserved.
+  - **Villains:** a Depot district puts two guards around Santa's Workshop.
+  - **Round length:** 9 minutes.
+- **Install equivalence:** the installer was executed in a compact, equivalent form (the same specs and logic, encoded positionally). The installed geometry matched the builder output exactly in both v1 and v2, and the 78 markers matched their digest as well.

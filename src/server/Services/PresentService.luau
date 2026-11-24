@@ -39,10 +39,35 @@ function PresentService.Start()
 	local remoteFolder = ReplicatedStorage:WaitForChild(Remotes.FOLDER_NAME)
 	local carryChanged = remoteFolder:WaitForChild(Remotes.CARRY_CHANGED) :: RemoteEvent
 	local markers: { BasePart } = {}
-	for _, marker in markerFolder:GetChildren() do
-		if marker:IsA("BasePart") and marker.Anchored then
-			table.insert(markers, marker)
+	-- Each marker remembers its folder; a marker moved or removed by the map stops hosting presents.
+	local homes: { [BasePart]: Instance } = {}
+	local Depot = require(Shared.Config.Depot)
+	local depotLoot = Workspace:FindFirstChild("LootSpawns")
+	local depotActive = Depot.ENABLED
+		and Workspace:FindFirstChild("NorthpoleDepot") ~= nil
+		and depotLoot ~= nil
+	if not (depotActive and Depot.PRESENTS_IN_DEPOT_ONLY) then
+		for _, marker in markerFolder:GetChildren() do
+			if marker:IsA("BasePart") and marker.Anchored then
+				table.insert(markers, marker)
+				homes[marker] = markerFolder
+			end
 		end
+	end
+	if depotActive and depotLoot then
+		-- Northpole Depot loot markers host presents (weights by LootTier) until their own pickups ship.
+		for _, marker in depotLoot:GetChildren() do
+			local kind = marker:GetAttribute("PickupKind")
+			if
+				marker:IsA("BasePart")
+				and type(kind) == "string"
+				and (Depot.PRESENT_PICKUP_KINDS :: any)[kind]
+			then
+				table.insert(markers, marker)
+				homes[marker] = depotLoot
+			end
+		end
+		Log.info("PresentService", "Northpole Depot present markers:", #markers)
 	end
 	table.sort(markers, function(a, b)
 		return a.Name < b.Name
@@ -107,7 +132,7 @@ function PresentService.Start()
 	end
 
 	local function isAvailable(marker: BasePart): boolean
-		return not active[marker] and marker.Parent == markerFolder
+		return not active[marker] and marker.Parent ~= nil and marker.Parent == homes[marker]
 	end
 
 	local function nextIndex(count: number): number
@@ -136,9 +161,24 @@ function PresentService.Start()
 		districtCatalogues[name] = localCatalogue
 	end
 
+	local tierCatalogues: { [string]: PresentTypes.Catalogue } = {}
+	for tier, weights in Depot.TIER_GIFTS :: { [string]: { [string]: number } } do
+		local localCatalogue: PresentTypes.Catalogue = {}
+		for typeId, weight in weights do
+			local definition = table.clone(catalogue[typeId])
+			definition.spawnWeight = weight
+			localCatalogue[typeId] = definition
+		end
+		tierCatalogues[tier] = localCatalogue
+	end
+
 	local function spawnPresent(marker: BasePart)
 		local district = marker:GetAttribute("GiftDistrict")
-		local pool = if typeof(district) == "string" then districtCatalogues[district] else nil
+		local tier = marker:GetAttribute("LootTier")
+		local pool = if typeof(district) == "string"
+			then districtCatalogues[district]
+			elseif typeof(tier) == "string" then tierCatalogues[tier]
+			else nil
 		local typeId = PresentTypes.Pick(pool or { Standard = catalogue.Standard }, random:NextNumber())
 		local definition = catalogue[typeId]
 		local present = Instance.new("Part")
@@ -147,6 +187,15 @@ function PresentService.Start()
 		present.CanCollide = false
 		present.Size = Vector3.new(table.unpack(definition.size))
 		present.Position = marker.Position + Vector3.new(0, (present.Size.Y - marker.Size.Y) / 2, 0)
+		if typeof(tier) == "string" then
+			-- Depot markers sit at standing height: rest the present on the floor below.
+			local params = RaycastParams.new()
+			params.FilterType = Enum.RaycastFilterType.Exclude
+			params.FilterDescendantsInstances = { marker.Parent :: Instance, folder }
+			local hit = Workspace:Raycast(marker.Position, Vector3.new(0, -8, 0), params)
+			local floorY = if hit then hit.Position.Y else marker.Position.Y - 3
+			present.Position = Vector3.new(marker.Position.X, floorY + present.Size.Y / 2, marker.Position.Z)
+		end
 		present.Color = Color3.fromRGB(table.unpack(definition.color))
 		present:SetAttribute("PresentType", typeId)
 		present:SetAttribute("SpawnMarker", marker.Name)

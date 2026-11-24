@@ -47,7 +47,7 @@ assert(assert(sessions.Get(alice)).coins == 129)
 
 local ExtractionService = require("../src/server/Services/ExtractionService")
 local Zones = require("../src/shared/World/Zones")
-local channels = ExtractionService.NewChannels()
+local channels = ExtractionService.NewChannels({ base = 3, perGift = 0.5 })
 local west, east = table.unpack(Zones.ListExtractionPoints())
 assert(west and east)
 local aliceCharacter, bobCharacter = {} :: any, {} :: any

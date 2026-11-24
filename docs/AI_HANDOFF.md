@@ -29,9 +29,14 @@ source: active Git checkpoint (PR 66), Figma handoff from PR 62
 
 ## Northpole Depot environment lane
 
-- Local environment checkpoint and review evidence in [[Northpole_Depot]].
+- Owner - Claude Code (CC02 transfer from Codex, 2026-11-24). Worktree `GGE_wt_depot`, branch `claude/northpole-depot`, draft PR #71 stacked on #70 (`278c271`).
+- Code checkpoint - `edea60f` (CI green).
+- Completed - Layout v2 (larger buildings, house clusters, cover clusters, more gift markers). Randomized deployment over 18 spawns, authoritative 3-pad rotating extraction with 45 s contested timing and damage interruption, depot presents, depot villain district, 9-minute rounds. Evidence: [[Test_Results]] (Northpole Depot integration), [[Northpole_Depot]].
+- Preview - `places/GGE_NorthpoleDepot_ClaudePreview.rbxl` (unpublished).
+- Remaining - NOT VERIFIED: live damage interrupt, multiplayer, west forest live sleigh run, mobile/gamepad/streaming, production visuals, live DataStore. Next art pass only after a founder layout review.
+- Codex - Builder and contract still apply ([[Environment_Contract]]). Codex released the writer slot.
 
-### Claude Code transfer (CC02, 2026-11-24)
+### Codex transfer record (CC02, 2026-11-24, historical)
 - GitHub code checkpoint - `58818960e69c19c855c7f2b8a9273631821233ba`. The relay-generated local checkpoint below has the same Git tree. GitHub connector transport was used because shell Git cannot reach GitHub.
 - Base - #69, `claude/expedition-inventory` at `690b79acf7fc80836fa69e581d61d0c684af4d3f`.
 - Ownership - Claude Code receives the environment writer slot at handoff. Use a separate worktree or take over the released local worktree.
@@ -42,3 +47,19 @@ source: active Git checkpoint (PR 66), Figma handoff from PR 62
 - Last tests - Node 24.14.1 geometry checks, byte-identical regeneration, studio-sync build, docs check and git diff check passed locally.
 - Blockers - Studio did not open the isolated copy. The standalone preview and installer can be rebuilt from a fresh checkout.
 - Next - In the environment worktree, run node tools/build-northpole.mjs with Node 24 and follow the isolated Studio steps in [[Northpole_Depot]].
+
+## CC02 interrupted multiplayer recovery (2026-11-24)
+
+- Command Center transferred the Northpole Depot writer slot to Codex. Claude's matching session reported idle after its usage limit. The recovered Studio preview was in Edit mode.
+- Verified GitHub checkpoint is [draft PR #71](https://github.com/ShinobiPo/GreatGiftEscape/pull/71) at `72c6424824a5c14718d6e33b336daf82fe0c7ea2`, stacked on [draft PR #70](https://github.com/ShinobiPo/GreatGiftEscape/pull/70) at `278c271d396e714263ae4b26ca4daa09d98f01db`. Worktree `GGE_wt_depot`, branch `claude/northpole-depot`, was clean at transfer. Recovery changes are local.
+- The unpublished preview is `GreatGiftEscape/places/GGE_NorthpoleDepot_ClaudePreview.rbxl`, SHA-256 `DFAFB53F742C98625B24DEF3D71F4827A3533EFAA9162A47CD3F0B406AC30314`. The verified Git bundle, preview copy and test evidence are under `ASCENSION_LABS_Checkpoints/CC02_2026-11-24_Depot_Recovery`.
+- Depot PvP was gated by the legacy arena. The working-tree patch includes the actual Depot floor and connector footprints and retains Outpost protection. Edit-mode bounds probes passed. The saved preview still runs the baseline.
+- Next validation is a synced Server + 2 Clients round on a disposable preview copy, testing accepted shots, shield and health damage, extraction interruption without payout, both observers' sleigh and elf playback, Outpost gate traversal, and matched client/server frame timings. See [[Test_Results]].
+- Founder approved the current map size. The next dedicated combat-polish sprint should address Fortnite-inspired third-person camera and aiming, dynamic crosshairs, and responsive blaster mechanics. This recovery is scoped to the PvP bounds bug.
+
+## CC02 multiplayer validation handoff (2026-11-24)
+
+- The assigned branch is `claude/northpole-depot` on draft PR #71. The recovery baseline was `72c6424824a5c14718d6e33b336daf82fe0c7ea2`.
+- The arena patch passed a live Studio Server + 2 Clients session. Depot shots registered, the Outpost blocked firing, a hit cancelled extraction without consuming the one gift or paying coins, and an uncontested retry paid +8 coins and sent the extractor home. Both clients observed sleigh and elf movement. See [[Test_Results]].
+- Updated unpublished founder preview: `GreatGiftEscape/places/GGE_NorthpoleDepot_ClaudePreview.rbxl`, SHA-256 `B5240D561EA1F594BE97D8C283CEF900423FBC0220F5214616E7C497F47C3CEB`. CombatService source was verified in Edit and on the live server. The temporary fixture was removed before save.
+- Outpost traversal and representative performance measurements remain open. The founder-approved map size and next dedicated combat-polish priorities are recorded in [[Current_Sprint]].

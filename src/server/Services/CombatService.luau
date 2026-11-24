@@ -5,6 +5,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local config = require(Shared.Config.Combat)
+local Depot = require(Shared.Config.Depot)
 local Village = require(Shared.Config.Village)
 local Zones = require(Shared.World.Zones)
 local Remotes = require(Shared.Remotes)
@@ -51,13 +52,34 @@ local function safe(position: Vector3): boolean
 	return Zones.IsInSafeZone({ x = position.X, y = position.Y, z = position.Z })
 end
 
+local function inFootprint(position: Vector3, part: Instance?): boolean
+	if not part or not part:IsA("BasePart") then
+		return false
+	end
+	local point = part.CFrame:PointToObjectSpace(position)
+	return math.abs(point.X) <= part.Size.X / 2 and math.abs(point.Z) <= part.Size.Z / 2
+end
+
 local function inArena(position: Vector3): boolean
+	if safe(position) then
+		return false
+	end
+	local depot = Depot.ENABLED and Workspace:FindFirstChild("NorthpoleDepot")
+	if depot then
+		local ground = depot:FindFirstChild("Ground")
+		local connection = depot:FindFirstChild("LegacyPreviewConnection")
+		if
+			inFootprint(position, ground and ground:FindFirstChild("Snowfield"))
+			or inFootprint(position, connection and connection:FindFirstChild("Link floor"))
+		then
+			return true
+		end
+	end
 	local bounds = Village.BOUNDS
 	return position.X >= bounds.minX
 		and position.X <= bounds.maxX
 		and position.Z >= bounds.minZ
 		and position.Z <= bounds.maxZ
-		and not safe(position)
 end
 
 local function rayExcept(excluded: { Instance }): RaycastParams

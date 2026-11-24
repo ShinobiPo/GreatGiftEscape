@@ -1089,3 +1089,66 @@ Design: [Figma gameplay UI](https://www.figma.com/design/vHpGlYYxeGqWIfccfgECsd)
 ## Northpole Depot greybox (2026-11-24)
 
 - Offline geometry and contract evidence is recorded in [[Northpole_Depot]]. Engine navigation, visual, gameplay, multiplayer and device outcomes are NOT VERIFIED.
+
+## Northpole Depot integration, PR #71 @ `edea60f` (CLAUDE-RUN, 2026-11-24)
+
+- **Base:** PR #70 `278c271` (Codex greybox), in isolated worktree `GGE_wt_depot` on branch `claude/northpole-depot`.
+- **CI:** green. New `tests/spawn-picker.luau` plus Zones override tests. Extraction channel tests now pin their own timings.
+- **Builder:** `node tools/build-northpole.mjs` on Node 24.14.1. v1 reproduced Codex's numbers (386 parts, 52 markers, all checks pass). v2: 526 parts, 78 markers, all checks pass, largest open circle 51 → 35 studs.
+- **Studio:** isolated preview `places/GGE_NorthpoleDepot_ClaudePreview.rbxl`, made from a fresh copy of the byte-verified `GGE_FounderPreview_1e1151e.rbxl` (SHA-256 `07FAE925…`).
+  - **Install:** geometry and marker digests matched the builder exactly, for v1 and for v2.
+  - **Scripts:** all 13 changed scripts byte-exact to the branch.
+  - **Rendering:** Studio renders only while its window is in the foreground. That was the cause of the earlier black viewports.
+
+| Check | Method | Result |
+|---|---|---|
+| Visual layout | Edit-mode screenshots vs concept | v1: sparse snowfields, small houses (fixed in v2). v2: denser greybox with larger buildings and house clusters. **Not production visual quality** |
+| Roblox navmesh | Server PathfindingService (agent radius 2, height 5) from the hub to 17 targets: every building floor and upper gallery, chalet uppers, tower deck, rail platform, 3 pads; and all 18 deploy spawns to the Workshop | PASS: 17/17 reachable, upper floors end at y 14 (via stairs); 18/18 deploy spawns reach the Workshop. Hub → POI walks are 378–771 studs (randomized deployment needed) |
+| Randomized deploy | Walk out of the Outpost during a round | PASS: dropped at D06, then at D02 on a second deploy; standing on the floor; notice "Deployed to the Northpole Depot" |
+| Depot presents | Server log | PASS: 27 depot present markers; pickups in the Workshop, the houses and the cottages |
+| Field find | Rare present pickup | PASS: "find GingerbreadBreaker" (live; earlier only unit-tested) |
+| Depot villains | Live pursuit in the Workshop | PASS: guard chased, "stole 2 … damage 25" |
+| Contested extraction | Real channel at the live northeast rail pad | PASS: completed 45.1 s after the request; +36 coins; secured Gingerbread Breaker, Jingle Blitz, North Star; flown home to (0, 4, 108) |
+| Pad rotation | Observed | PASS: rotation held during the channel, then switched to the south courtyard right after completion |
+| R15 upper floor | Real walk with re-planned pathfinding from D02 into the Workshop and up the stair | PASS: reached the gallery (standing y 17.8) in 24 s |
+| Sleigh at depot pad | Beacon attributes at the south courtyard, Play screenshot | PASS (visual): sleigh, reindeer and elf hover clear of the warehouse and courtyard cover |
+| Elimination in depot | Server kill while deployed | PASS: lost Jingle Blitz and North Star; respawn at the Outpost (11, 3.8, 108) after the 5 s penalty; owned Gingerbread Breaker issued next; profile saved |
+| Output | Server + client | No game-code errors |
+
+**NOT VERIFIED:**
+- damage interrupting a live channel (needs a second player or a villain on the pad; the logic is wired to `ShieldService.Damaged`);
+- multiplayer (3–6 players, spawn line-of-sight against real players);
+- the north pad (west forest) live sleigh run;
+- mobile, gamepad and streaming performance;
+- production visuals;
+- live DataStore.
+
+Codex's greybox reference place and the earlier previews are unchanged.
+
+## CC02 interrupted multiplayer recovery (2026-11-24)
+
+Baseline: draft PR #71 at `72c6424824a5c14718d6e33b336daf82fe0c7ea2`, gameplay at `edea60f`, stacked on #70 at `278c271d396e714263ae4b26ca4daa09d98f01db`. The saved preview and Claude transcript are preserved in the local CC02 recovery directory.
+
+| Check | Evidence and result |
+| --- | --- |
+| Three-client deployment | Claude's server probe placed Player1 at D01, Player2 at D07 and Player3 at D11 after separating them. Player3 later reached the south courtyard with a gift using an assisted prompt. |
+| PvP fire | **FAIL on the saved preview.** Player1 equipped North Star and sent two fire intents. Its listener received no shot event and Player3 remained at 100 health. The legacy server arena excludes the south pad at (22, 3, -230) and the surrounding 35-stud firing area before raycast or damage. |
+| Arena patch | **PASS in Studio Edit.** Ran the exact working-tree bounds functions against the real preview. Nine cases covered the south pad, firing approach, far deployment, legacy area, seam, outside-map positions, the Outpost safe zone and the disabled-Depot fallback. The patch still needs a synced two-client run. |
+| Contested interruption | **NOT VERIFIED live.** Extraction listens to the shield service damage event. Verify that an accepted hit during the channel cancels it, retains the carry and pays zero coins. |
+| Sleigh and elf | **PASS for sleigh presence on both observer clients.** Player1 and Player2 saw its body over the south pad. Player2 was 455 studs away at the pad-distance sample. Cross-client elf animation and a complete interrupted departure remain open. |
+| Outpost collision | Claude observed a character overlapping collidable `ShoulderEastWall`. Edit inspection measured center (13, 9, 97), size (10, 18, 2). A natural movement repro through the intended gate is pending. |
+| Performance | One Studio client reported 15 FPS and no movement in that sample. The server later drove Player3 to the pickup and pad. This is a client-side observation from the multi-client host. Server frame timing and matched focused/unfocused and standalone client samples are missing. |
+
+## CC02 live multiplayer combat validation (2026-11-24)
+
+Studio Server + 2 Clients ran the unpublished Depot preview with in-memory profiles. The patched CombatService matched repository source byte-for-byte in Edit and on the live server (16,444 bytes, SHA-256 `B552BA066E3F0A8A0C91DF2B223734422F1CF41DFB669CBCE8F122A15007C493`). The isolated server fixture positioned both players through MovementGuard and seeded one Special gift via DataService. Both combat and extraction went through the actual client remotes and server handlers.
+
+| Check | Live result |
+| --- | --- |
+| Outpost | Player1 equipped North Star and fired from inside the safe zone at Player2 in the Outpost. No CombatShot event and Player2 remained at 100 health. |
+| Depot PvP | At northeast rail, a North Star shot across 17 studs registered as a health hit, reducing Player2 from 100 to 45. |
+| Contested channel | Player2 received channeling, then cancelled and the damage-interrupted notice. Player2 still had one carried gift and zero coins in both client and server reads. |
+| Successful retry | Same gift banked for +8 coins, carry fell to zero, and the active expedition ended with deployed gear secured and Player2 returned to the Outpost. Player1 remained at zero coins. |
+| Cross-client sleigh and elf | Both clients sampled the local animation driven by the replicated beacon. Sleigh descended from Y 36.6 / 40.7 to about 13, the elf cycled down to Y 1.7 / 1.2, and both clients observed ascent and cleanup after payout. |
+
+Hosted CI required a whitespace-only StyLua adjustment after the live run. The formatted CombatService matched Studio Edit byte-for-byte (16,447 bytes, SHA-256 `E35B634B44E112891D235D97D11AA0CABDBBD46EFDDB25EF0A14A4963F84A69E`). The temporary fixture was removed before the final preview save. The previous preview and evidence remain in the CC02 recovery directory. Outpost wall traversal and matched client/server performance sampling remain open from the earlier recovery.

@@ -6,10 +6,12 @@ local VillainPolicy = require("../src/server/Villain/Policy")
 local config = GameConfig.Round
 local phases = {
 	{ name = "Waiting", seconds = config.INTERMISSION_SECONDS },
-	{ name = "Playing", seconds = config.ROUND_SECONDS },
+	-- Fixed 180 s keeps the cycle arithmetic below readable; the live length is config.ROUND_SECONDS.
+	{ name = "Playing", seconds = 180 },
 	{ name = "Summary", seconds = config.RESULTS_SECONDS },
 }
 
+assert(config.ROUND_SECONDS >= 180 and config.ROUND_SECONDS <= 720, "expedition length 3–12 min")
 local time = 0
 local function now()
 	return time

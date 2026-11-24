@@ -47,8 +47,8 @@ Each step ships as a playable, tested slice; the loop stays fun at every step. S
 | E1 | Inventory record, equipment ownership, loadout selection, deploy escrow, loss on elimination, extraction reconciliation, round recall, recovery kit | — | IMPLEMENTED + TESTED (PR #69) |
 | E2 | DataStore persistence for inventory v1 (session lock, UpdateAsync, migration) | E1, owner approval (given 2026-11-24, DEV store) | IMPLEMENTED + unit-tested; live DataStore NOT VERIFIED (needs a published place) |
 | E3 | World blaster and material pickups (Codex-placed markers), rarity tiers in config | E1, [[Environment_Contract]] markers | PLANNED |
-| E4 | Contested extraction: ~45 s, visible and audible to rivals, interruptible; keep the sleigh show | E1 | PLANNED |
-| E5 | Randomized safe deploy points + Village hub split from the expedition map | E3, Codex map | PLANNED |
+| E4 | Contested extraction: ~45 s, visible and audible to rivals, interruptible; keep the sleigh show | E1 | IMPLEMENTED + TESTED solo (PR #71); damage interrupt NOT VERIFIED live |
+| E5 | Randomized safe deploy points + Village hub split from the expedition map | Northpole Depot | IMPLEMENTED + TESTED solo (PR #71, 18 Depot spawns) |
 | E6 | Consumables (cookies, milk) with interruptible server-validated use | E1 | PLANNED |
 | E7 | North Star scope, hit-location damage, crit balance vs shields and rarity | E3 | PLANNED |
 | E8 | Villain archetypes and district spawn policies | Codex districts | PLANNED |

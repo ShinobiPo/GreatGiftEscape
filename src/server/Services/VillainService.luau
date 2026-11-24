@@ -910,6 +910,10 @@ function VillainService.Start()
 	local allowPath = Policy.NewPathBudget(os.clock, defaults.PATH_RECOMPUTE_PER_SECOND)
 	local cooldowns: { [Player]: number } = {}
 	for districtName, district in Village.DISTRICTS do
+		local requires = (district :: any).requires
+		if type(requires) == "string" and not game:GetService("Workspace"):FindFirstChild(requires) then
+			continue -- map-specific district (Northpole Depot) not present in this place
+		end
 		local settings = table.clone(defaults)
 		settings.BOUNDS = district.bounds
 		settings.PATROL = district.patrol

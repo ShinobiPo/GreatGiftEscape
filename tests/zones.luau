@@ -38,4 +38,15 @@ local originalX = a.position.x
 a.position.x = originalX + 1
 assert(assert(Zones.GetExtractionPoint(a.id)).position.x == originalX)
 
+-- Map-provided points (Northpole Depot pads) replace the config list, and can be cleared again.
+Zones.UseExtractionPoints({
+	{ id = "south courtyard", position = { x = 22, y = 3, z = -230 }, radius = 8 },
+	{ id = "west forest", position = { x = -236, y = 3, z = -496 }, radius = 8 },
+})
+assert(#Zones.ListExtractionPoints() == 2 and Zones.GetExtractionPoint("south courtyard"))
+assert(Zones.IsInExtractionRadius("west forest", { x = -230, y = 3, z = -496 }))
+assert(Zones.GetExtractionPoint(points[1].id) == nil, "config points replaced")
+Zones.UseExtractionPoints(nil)
+assert(Zones.GetExtractionPoint(points[1].id) ~= nil, "config points restored")
+
 print("Zones tests passed")

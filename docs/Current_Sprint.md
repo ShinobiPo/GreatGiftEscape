@@ -188,3 +188,7 @@ NOT VERIFIED: literal Command Bar paste; jump over 4-stud rails; >4 players; rea
 ## Waiting for approval (do not start)
 - Tool installs (Rokit, Rojo, selene, StyLua, Rojo plugin).
 - Creating a Roblox experience (Save to Roblox), publishing, any spending.
+
+## CC02 founder decision (2026-11-24)
+
+The founder approved the current Northpole Depot map size. The next dedicated combat-polish sprint prioritizes Fortnite-inspired third-person camera and aiming, dynamic crosshairs, and responsive blaster mechanics. The current recovery focuses on restoring Depot hit registration and completing multiplayer validation. See [[AI_HANDOFF]] and [[Test_Results]].
