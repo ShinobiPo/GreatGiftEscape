@@ -5,13 +5,16 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
-local Shapes = require(ReplicatedStorage:WaitForChild("Shared").Combat.WeaponShapes)
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Shapes = require(Shared.Combat.WeaponShapes)
+local Combat = require(Shared.Config.Combat)
 
 local WeaponModels = {}
 
--- Identity grip: in the R15 tool-hold pose the blaster's -Z (muzzle) points along the torso's forward
--- axis. (The kit installer's Angles(-90°, 0, 0) pointed the muzzle at the sky in the real hold pose.)
-WeaponModels.GRIP = CFrame.new()
+-- Grip for the two-handed hold pose (CombatService IK): the blaster's -Z (muzzle) points along the
+-- torso's forward axis. The kit installer's Angles(-90°, 0, 0) pointed the muzzle at the sky in play.
+local degrees = Combat.HoldGripDegrees
+WeaponModels.GRIP = CFrame.Angles(math.rad(degrees[1]), math.rad(degrees[2]), math.rad(degrees[3]))
 
 local function quiet(part: BasePart)
 	part.Anchored = false
@@ -108,7 +111,9 @@ function WeaponModels.Create(visualId: string): Tool
 	local templates = ServerStorage:FindFirstChild("GGEWeaponTemplates")
 	local template = templates and templates:FindFirstChild(visualId)
 	if WeaponModels.IsUsableTemplate(template) then
-		return (template :: Tool):Clone()
+		local clone = (template :: Tool):Clone()
+		clone.Grip = WeaponModels.GRIP
+		return clone
 	end
 	local proxy = WeaponModels.BuildProxy(visualId)
 	if proxy then

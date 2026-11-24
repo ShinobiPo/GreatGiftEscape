@@ -278,15 +278,14 @@ function CombatService.Start()
 		local rightHand = character:FindFirstChild("RightHand")
 		local torso = character:FindFirstChild("UpperTorso")
 		if leftArm and leftHand and rightArm and rightHand and torso then
-			-- Right hand to a hold point in front of the chest (position and orientation).
+			-- Right hand to a hold point in front of the chest; WeaponModels.GRIP matches this pose.
 			local hold = Instance.new("Attachment")
 			hold.Name = "GGEHoldPoint"
-			hold.CFrame = CFrame.new(config.HoldPoint[1], config.HoldPoint[2], config.HoldPoint[3])
-				* CFrame.Angles(math.rad(config.HoldPitchDegrees), 0, 0)
+			hold.Position = Vector3.new(config.HoldPoint[1], config.HoldPoint[2], config.HoldPoint[3])
 			hold.Parent = torso
 			local aim = Instance.new("IKControl")
 			aim.Name = "GGEAimHand"
-			aim.Type = Enum.IKControlType.Transform
+			aim.Type = Enum.IKControlType.Position
 			aim.ChainRoot = rightArm
 			aim.EndEffector = rightHand
 			aim.Target = hold
