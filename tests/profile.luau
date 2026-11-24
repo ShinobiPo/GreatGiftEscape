@@ -120,4 +120,16 @@ broken.inventory.stash.Fake = 1
 assert(commit("Player_4", broken, "A", 4001, false) == "unreadable")
 assert(store.Player_4.inventory.stash.Fake == nil)
 
+-- Distinct owners on a same-server reconnect: an old callback cannot save or release the new lock.
+local _, first = acquire("Player_5", "server:session1", 5000)
+assert(first)
+assert(acquire("Player_5", "server:session2", 5001) == "locked")
+assert(commit("Player_5", first, "server:session1", 5002, true) == "ok")
+local _, second = acquire("Player_5", "server:session2", 5003)
+assert(second)
+second.progression.coins = 17
+assert(commit("Player_5", second, "server:session2", 5004, false) == "ok")
+assert(commit("Player_5", first, "server:session1", 5005, true) == "lost lock")
+assert(store.Player_5.progression.coins == 17 and store.Player_5.lock.job == "server:session2")
+
 print("profile tests passed")
