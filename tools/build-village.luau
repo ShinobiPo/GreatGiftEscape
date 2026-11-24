@@ -26,6 +26,10 @@ outpostConfig:Destroy()
 local villageModule = assert(config:FindFirstChild("Village"), "Sync Shared.Config.Village first."):Clone()
 local arena = require(villageModule)
 villageModule:Destroy()
+local worldModules = shared and shared:FindFirstChild("World")
+local artModule = assert(worldModules and worldModules:FindFirstChild("VillageArt"), "Sync Shared.World.VillageArt first."):Clone()
+local art = require(artModule)
+artModule:Destroy()
 
 local OWNER_ATTRIBUTE = "GGE_GeneratedBy"
 local OWNER_VALUE = "GreatGiftEscape.VillageBuilder"
@@ -512,6 +516,8 @@ for _, root in { village, sleigh, outpost } do
 	end
 end
 
+art.Build(village, outpost, identify)
+
 local villainSpawn = part(nil, "VillainSpawn", Vector3.one, Vector3.new(-62, 0.5, 14), snow)
 makeMarker(villainSpawn)
 
@@ -538,5 +544,7 @@ end
 if not previousLobby then
 	lobbySpawn.Parent = world
 end
+
+art.Light(game:GetService("Lighting"), identify)
 
 print(string.format("[GGE:VillageBuilder] Built village with %d present markers.", markerCount))
