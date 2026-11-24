@@ -62,6 +62,8 @@ function CombatController.Start()
 					local direction = aim - (root.Position + Vector3.new(0, 0.5, 0))
 					if direction.Magnitude > 0.01 then
 						fire:FireServer(direction.Unit)
+						-- Instant local muzzle/sound/kick; tracers and hits still wait for the server.
+						WeaponFX.Predict(tool, character :: Model, root.Position)
 					end
 				end
 				task.wait(weapon.interval + 0.02)

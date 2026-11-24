@@ -12,6 +12,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local config = require(Shared.Config.Combat)
+local Zones = require(Shared.World.Zones)
 
 local WeaponFX = {}
 
@@ -204,6 +205,66 @@ local function hitMarker(kind: string?)
 	Debris:AddItem(marker, 0.25)
 end
 
+-- Local shooter only: when the shot will clearly be accepted (ammo, not reloading, outside the
+-- Outpost, no spawn protection), play the muzzle flash, sound, kick and recoil at once instead of
+-- after the server round trip. The confirmed CombatShot then skips those parts for this shooter.
+local predictedAt: { [string]: number } = {}
+
+local function flashMuzzle(visual: any, handle: Instance?, emitter: Vector3)
+	local flashPoints = { emitter }
+	if visual.multiMuzzle and handle then
+		for index = 1, 4 do
+			local port = handle:FindFirstChild(string.format("MuzzleFX_%02d", index))
+			if port and port:IsA("Attachment") and (port.WorldPosition - emitter).Magnitude < 2 then
+				flashPoints[index] = port.WorldPosition
+			end
+		end
+	end
+	local alternate = visual.altGlint and random:NextNumber() < 0.5
+	local glint = if alternate then rgb(visual.altGlint) else rgb(visual.glint)
+	for _, point in flashPoints do
+		local size = visual.flashSize / (if #flashPoints > 1 then 1.6 else 1)
+		local flash = fxPart(Enum.PartType.Ball, Vector3.one * size, glint, CFrame.new(point))
+		TweenService
+			:Create(flash, TweenInfo.new(0.07), { Size = Vector3.one * size * 0.3, Transparency = 1 })
+			:Play()
+		Debris:AddItem(flash, 0.09)
+	end
+	local light = Instance.new("PointLight")
+	light.Color = rgb(visual.coal)
+	light.Brightness = visual.light
+	light.Range = 8
+	local lamp = fxPart(Enum.PartType.Ball, Vector3.one * 0.05, glint, CFrame.new(emitter))
+	lamp.Transparency = 1
+	light.Parent = lamp
+	Debris:AddItem(lamp, 0.06)
+end
+
+function WeaponFX.Predict(tool: Tool, character: Model, rootPosition: Vector3)
+	local key = tool:GetAttribute("GGEWeapon")
+	local weapon = if type(key) == "string" then (config.Weapons :: any)[key] else nil
+	local visual = weapon and (config.Visuals :: any)[weapon.visualId]
+	local ammo = tool:GetAttribute("Ammo")
+	if
+		not visual
+		or tool:GetAttribute("Reloading")
+		or type(ammo) ~= "number"
+		or ammo <= 0
+		or character:FindFirstChild("GGESpawnProtection")
+		or Zones.IsInSafeZone({ x = rootPosition.X, y = rootPosition.Y, z = rootPosition.Z })
+	then
+		return
+	end
+	local handle = tool:FindFirstChild("Handle")
+	local muzzle = handle and handle:FindFirstChild("MuzzleFX")
+	local emitter = if muzzle and muzzle:IsA("Attachment") then muzzle.WorldPosition else rootPosition
+	predictedAt[weapon.visualId] = os.clock()
+	flashMuzzle(visual, handle, emitter)
+	playSound(visual.sound, emitter)
+	motion.kick = math.min(motion.kick + visual.kick, feedback.maxKick)
+	motion.recoil = math.max(motion.recoil, visual.recoil)
+end
+
 function WeaponFX.Shot(
 	userId: number,
 	visualId: string,
@@ -237,36 +298,14 @@ function WeaponFX.Shot(
 		end
 	end
 
+	-- Shots this client already presented locally skip the duplicate flash, sound, kick and recoil.
+	local predicted = shooter == player and os.clock() - (predictedAt[visualId] or -math.huge) < 0.35
 	local near = camera and (camera.CFrame.Position - origin).Magnitude < feedback.effectRange
 	if near then
 		-- Muzzle flash (one per emitter for the four-port Gingerbread Breaker) and a brief light.
-		local flashPoints = { emitter }
-		if visual.multiMuzzle and handle then
-			for index = 1, 4 do
-				local port = handle:FindFirstChild(string.format("MuzzleFX_%02d", index))
-				if port and port:IsA("Attachment") and (port.WorldPosition - emitter).Magnitude < 2 then
-					flashPoints[index] = port.WorldPosition
-				end
-			end
+		if not predicted then
+			flashMuzzle(visual, handle, emitter)
 		end
-		local alternate = visual.altGlint and random:NextNumber() < 0.5
-		local glint = if alternate then rgb(visual.altGlint) else rgb(visual.glint)
-		for _, point in flashPoints do
-			local size = visual.flashSize / (if #flashPoints > 1 then 1.6 else 1)
-			local flash = fxPart(Enum.PartType.Ball, Vector3.one * size, glint, CFrame.new(point))
-			TweenService
-				:Create(flash, TweenInfo.new(0.07), { Size = Vector3.one * size * 0.3, Transparency = 1 })
-				:Play()
-			Debris:AddItem(flash, 0.09)
-		end
-		local light = Instance.new("PointLight")
-		light.Color = rgb(visual.coal)
-		light.Brightness = visual.light
-		light.Range = 8
-		local lamp = fxPart(Enum.PartType.Ball, Vector3.one * 0.05, glint, CFrame.new(emitter))
-		lamp.Transparency = 1
-		light.Parent = lamp
-		Debris:AddItem(lamp, 0.06)
 
 		-- Coal tracers travelling to each server endpoint, plus North Star's lingering bolt line.
 		for _, finish in endpoints do
@@ -318,7 +357,9 @@ function WeaponFX.Shot(
 				end)
 			end
 		end
-		playSound(visual.sound, emitter)
+		if not predicted then
+			playSound(visual.sound, emitter)
+		end
 		if hitKind == "break" then
 			playSound(feedback.breakSound, endpoints[1])
 		elseif hitKind == "shield" then
@@ -328,8 +369,10 @@ function WeaponFX.Shot(
 
 	-- Local shooter: camera kick, weapon recoil and a hit marker coloured by what the hit landed on.
 	if shooter == player then
-		motion.kick = math.min(motion.kick + visual.kick, feedback.maxKick)
-		motion.recoil = math.max(motion.recoil, visual.recoil)
+		if not predicted then
+			motion.kick = math.min(motion.kick + visual.kick, feedback.maxKick)
+			motion.recoil = math.max(motion.recoil, visual.recoil)
+		end
 		if hit then
 			hitMarker(hitKind)
 			playSound(feedback.hitSound, nil)
