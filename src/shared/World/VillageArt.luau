@@ -339,14 +339,45 @@ function Art.Build(village: Folder, outpost: Folder, tag: Tag)
 			box(district, "Facade Cornice", p.X, 17.6, facade, size.X, 0.4, 0.58, accent)
 			local west = p.X - size.X / 2 - 0.12
 			for _, side in { -1, 1 } do
-				box(district, "West Framing", west, 9, p.Z + side * (size.Z / 2 - 1), 0.55, 17.8, 0.55, accent)
+				box(
+					district,
+					"West Framing",
+					west,
+					9,
+					p.Z + side * (size.Z / 2 - 1),
+					0.55,
+					17.8,
+					0.55,
+					accent
+				)
 			end
 			for step = -1, 1 do
-				box(district, "West High Window", west, 13.2, p.Z + step * size.Z * 0.25, 0.48, 2.35, 2.3, accent, Enum.Material.Neon)
+				box(
+					district,
+					"West High Window",
+					west,
+					13.2,
+					p.Z + step * size.Z * 0.25,
+					0.48,
+					2.35,
+					2.3,
+					accent,
+					Enum.Material.Neon
+				)
 			end
 			if factory then
 				for step = 0, 2 do
-					box(district, "Dispatch Floor Stripe", p.X - 5 + step * 5, 0.07, facade + 5, 0.48, 0.06, 3.8, gold)
+					box(
+						district,
+						"Dispatch Floor Stripe",
+						p.X - 5 + step * 5,
+						0.07,
+						facade + 5,
+						0.48,
+						0.06,
+						3.8,
+						gold
+					)
 				end
 			end
 			if not cabin then
@@ -419,12 +450,22 @@ function Art.Build(village: Folder, outpost: Folder, tag: Tag)
 		lantern(district, p.X, 5.7, p.Z, warm)
 	end
 	for _, p in
-		{ Vector3.new(87, 0, 44), Vector3.new(113, 0, -28), Vector3.new(67, 0, -110), Vector3.new(-74, 0, 31) }
+		{
+			Vector3.new(87, 0, 44),
+			Vector3.new(113, 0, -28),
+			Vector3.new(67, 0, -110),
+			Vector3.new(-74, 0, 31),
+		}
 	do
 		crate(district, p.X, p.Z, cranberry)
 	end
 	for _, p in
-		{ Vector3.new(-68, 22, 31), Vector3.new(82, 24, 34), Vector3.new(33, 24, -91), Vector3.new(0, 22, 89) }
+		{
+			Vector3.new(-68, 22, 31),
+			Vector3.new(82, 24, 34),
+			Vector3.new(33, 24, -91),
+			Vector3.new(0, 22, 89),
+		}
 	do
 		local anchor = box(district, "Snowfall Volume", p.X, p.Y, p.Z, 28, 1, 22, blueSnow)
 		anchor.Transparency = 1
