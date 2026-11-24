@@ -7,14 +7,14 @@ source: active Git checkpoint (PR 66), Figma handoff from PR 62
 
 # AI handoff
 
-- Objective - Christmas Coal Blasters: visible R15 blasters and responsive, distinct weapon feel (presentation only; balance and server authority unchanged).
-- Branch / code checkpoint - `claude/weapon-feel` at `a0c06d4` (last code commit, tested); draft PR #66.
-- Completed - Proxy blasters from the GGE-Coal-Blasters kit data (EditableMesh templates are empty in Play); per-weapon muzzle, tracer, impact, shield hit/break, hit marker, built-in audio, drift-free kick, recoil, reload/equip motion, walk bob; client-predicted muzzle/sound/kick/recoil for instant fire feedback.
-- Founder preview - local `places/GGE_FounderPreview_a0c06d4.rbxl` (SHA-256 5AD64FD1…). Saved baseline `places/Place1.rbxl` preserved at FDF1B1E6…. Not published.
-- Remaining - NOT VERIFIED: multiplayer, screenshots (Studio 3D viewport renders black), mobile frame rate.
-- Last tests - CI green on PR #66. Studio scripts byte-exact; prediction timing and solo gameplay regression PASS ([[Test_Results]], Christmas Coal Blasters sections).
-- Blockers - (1) GLB upload refused: GGE-Coal-Blasters is not yet an approved upload directory for the Studio MCP. (2) No Blender MCP server registered for Claude. (3) Studio 3D viewport black in this desktop session.
-- Next - Founder plays the preview file on an interactive desktop; fix the MCP upload-directory approval, then upload the three LOD0 GLBs and swap the proxies for mesh templates.
+- Objective - Founder feedback sprint on top of weapon feel: villain attacks and elimination, two-handed blasters, crosshairs, animated Santa sleigh extraction.
+- Branch / code checkpoint - `claude/founder-feedback` at `48d870a` (last code commit, tested); draft PR #68 (builds on draft PR #66).
+- Completed - Villain catches steal half and hit for 25 through shields (empty-handed players attacked within 18 studs); eliminations forced at 0 HP; 5 s respawn with countdown to Santa's Outpost; carried gifts drop, secured coins kept. Blaster grip fixed (was pointing up); replicated IK rifle hold with left support hand and reload retarget; local aim pitch and idle sway; per-weapon dynamic crosshairs. Sleigh with two reindeer, Santa and an elf animates from beacon attributes (approach, hover, gift run, departure) with chimes and sparkles; banking unchanged. P1 houses: proposal doc only.
+- Founder preview - local `places/GGE_FounderPreview_48d870a.rbxl` (SHA-256 D321BD91…), unpublished.
+- Remaining - NOT VERIFIED: multiplayer regression (needs Server + 2 Clients from the Studio UI), visuals (3D viewport black), left-hand contact (IK lands 0.7–0.9 studs off), mobile/console layout of new UI.
+- Last tests - CI green on PR #68. Studio solo with hostile villains PASS ([[Test_Results]], Founder feedback sprint section).
+- Blockers - Mesh/audio uploads (approved upload directory not taking effect); no Blender MCP for Claude; Studio renders HUD only.
+- Next - Founder plays the preview on a rendering desktop and starts one Server + 2 Clients session for the multiplayer pass.
 
 ## Design references (from PR #62)
 

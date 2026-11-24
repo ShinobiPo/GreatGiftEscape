@@ -960,3 +960,33 @@ Design: [Figma gameplay UI](https://www.figma.com/design/vHpGlYYxeGqWIfccfgECsd)
 - screenshots (Studio 3D viewport black);
 - real GLB meshes (upload refused: "not inside a directory approved for uploads");
 - Blender MCP (no server registered for this Claude session).
+
+## Founder feedback sprint, PR #68 @ `48d870a` (CLAUDE-RUN, 2026-11-24)
+
+- **Base:** PR #66 head `472bd13`.
+- **CI:** green at `48d870a`, including new villain hostile/attack tests and weapon `ReloadIK` checks.
+- **Studio:** run in the founder preview copy (isolated). Changed scripts byte-exact to `48d870a`; the other scripts verified unchanged. Villains **not** anchored in any test below.
+
+| Check | Method | Result |
+|---|---|---|
+| Blaster orientation (defect) | Client, muzzle direction in UpperTorso space | **FAIL → fixed:** the kit installer's grip pointed every blaster at the sky in the real R15 hold pose (dir (0, 0.99, 0.16)). Now dir (0, 0.11–0.19, -0.98…-0.99), up (0, 1, 0), 0 head clipping for all three |
+| Two-handed hold | Client, IK gaps | Right hand at the chest hold point (position IK); **left hand within 0.73–0.94 studs of LeftHandIK (approximate; IKControl does not fully converge here)**. ReloadIK retarget is wired to the server Reloading attribute |
+| Villain attack, empty-handed | Real pursuit within HOSTILE_RADIUS 18 | PASS: "The Wrapscallion hit you!", 25 damage per catch (75 → 58 → 42 → 21 → 0 with natural regen) |
+| Elimination at exactly 0 (defect) | Server log | **FAIL → fixed:** health 0 was regenerated (0 → 1 → 3) before death. Now forced dead; verified Died fires at 0 |
+| Catch while carrying | Real pursuit | PASS: stole 2 of 3 (ceil 50 %), then 1 of 1, each with 25 damage |
+| Elimination drop + secured coins | Client + server | PASS: died, a `DroppedGiftBundle` with "1 dropped gifts"; secured coins 18 → 18 after respawn |
+| Respawn penalty | Client | PASS: ELIMINATED screen with "Respawning at Santa's Outpost in 4"; respawn 5.35 s after death at (0, 4, 108) in the Outpost |
+| Santa sleigh | Client, real extraction of 3 gifts | PASS: sleigh body Y 33 → 13 over 5 s with "SANTA ARRIVING 5…1"; hover with the elf lowering to Y ≈ 2 and back ("LOADING THE SLEIGH"); departs upward after banking; +18 coins once |
+| Crosshair | Client | PASS: visible with a blaster, system cursor hidden; style per weapon from config |
+| Prediction under latency | Network simulator 4G preset (45/55 ms, jitter 20/30, loss 0.4/0.5 %), **measured NetworkPing 124 ms** | PASS: predicted flash 2 ms after fire vs server tracer 166–184 ms (3 North Star shots). Network knobs restored to the recorded starting values (all 0) |
+| Output | Server + client | No game-code errors |
+
+**Founder preview:** `places/GGE_FounderPreview_48d870a.rbxl` (SHA-256 `D321BD91…`, unpublished). The previous preview `GGE_FounderPreview_a0c06d4.rbxl` is restored unchanged.
+
+**NOT VERIFIED:**
+- multiplayer (PvP, shields, simultaneous pickups, cross-client sleigh/IK) — needs a Server + 2 Clients session from the Studio UI;
+- visuals (3D viewport black);
+- left-hand contact quality;
+- mobile/console layouts for the new UI.
+
+**P1 houses:** proposal only (`docs/Map_Houses_Evaluation.md`).
