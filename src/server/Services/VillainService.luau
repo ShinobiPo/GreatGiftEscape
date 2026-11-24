@@ -607,6 +607,11 @@ local function runGuard(
 		end
 		if damage > 0 then
 			victim:TakeDamage(damage)
+			-- Health can land on exactly 0 and be regenerated before the death is processed; finish it.
+			if victim.Health <= 0 then
+				victim.Health = 0
+				victim:ChangeState(Enum.HumanoidStateType.Dead)
+			end
 		end
 		cooldowns[player] = now + config.CATCH_COOLDOWN
 		recoverUntil = now + config.RECOVER_SECONDS

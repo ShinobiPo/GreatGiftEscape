@@ -479,6 +479,11 @@ function CombatService.Start()
 					local before = target.Health
 					if amount > 0 then
 						target:TakeDamage(amount)
+						-- Health can land on exactly 0 and regenerate before death is processed; finish it.
+						if target.Health <= 0 then
+							target.Health = 0
+							target:ChangeState(Enum.HumanoidStateType.Dead)
+						end
 					end
 					damaged = absorbed > 0 or target.Health < before or damaged
 					if broken then
