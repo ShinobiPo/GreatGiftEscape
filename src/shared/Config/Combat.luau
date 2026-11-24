@@ -113,11 +113,24 @@ local Combat = {
 	},
 	IntentInterval = 0.07,
 	SpawnProtection = 5,
-	-- Two-handed rifle hold (UpperTorso space): a position IK pulls the right hand to this point in front
-	-- of the chest so the left hand can reach each blaster's LeftHandIK support point. HoldGripDegrees is
-	-- the tool grip measured in Studio for that pose so the muzzle points along the torso's forward axis.
-	HoldPoint = { 0.3, 0.3, -1.75 },
-	HoldGripDegrees = { -30, 52, 43 },
+	-- Two-handed blaster hold (Client/Controllers/WeaponAnimator), all in UpperTorso space, studs/degrees.
+	-- grip: the blaster Handle at the aim hold, right of the torso so the kit's long stocks tuck under the
+	-- right arm instead of passing through the chest; yawDegrees turns the muzzle in toward the screen centre.
+	-- rightHand / leftHand: hand part frames in Handle space (pos, the hand's +X and +Y axes); the left
+	-- hand frame is applied at the blaster's LeftHandIK (or ReloadIK) attachment.
+	-- Poles bend the elbows; reach moves the shoulders forward/inward a little, as a real shouldered hold does.
+	Hold = {
+		grip = { 0.85, 0.3, -0.8 },
+		yawDegrees = 3,
+		rightHand = { pos = { 0, -0.05, 0.08 }, x = { 1, 0, 0 }, y = { 0, -0.4, 0.92 } },
+		leftHand = { pos = { 0, -0.1, 0 }, x = { 0, 1, 0 }, y = { -0.5, 0, 0.87 } },
+		rightPole = { 1, -0.8, 0.2 },
+		leftPole = { -0.4, -1, 0 },
+		rightReach = { 0, 0, -0.1 },
+		leftReach = { 0.4, 0, -0.45 },
+		supportReach = 0.75, -- LeftHandIK further ahead of the grip than this moves the blaster back
+		animateRange = 160,
+	},
 	-- Elimination: respawn penalty (Players.RespawnTime) before returning to Santa's Outpost.
 	RespawnSeconds = 5,
 	SpawnOffsets = { -11, 0, 11 },

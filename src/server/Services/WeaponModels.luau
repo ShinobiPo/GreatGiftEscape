@@ -11,10 +11,18 @@ local Combat = require(Shared.Config.Combat)
 
 local WeaponModels = {}
 
--- Grip for the two-handed hold pose (CombatService IK): the blaster's -Z (muzzle) points along the
--- torso's forward axis. The kit installer's Angles(-90°, 0, 0) pointed the muzzle at the sky in play.
-local degrees = Combat.HoldGripDegrees
-WeaponModels.GRIP = CFrame.Angles(math.rad(degrees[1]), math.rad(degrees[2]), math.rad(degrees[3]))
+-- Grip matching the two-handed hold (Client/Controllers/WeaponAnimator): the right hand frame from
+-- Combat.Hold.rightHand times the standard R15 RightGripAttachment. Clients re-derive it per character;
+-- this server value keeps the blaster forward wherever the animator is not running.
+-- (The kit installer's Angles(-90°, 0, 0) pointed the muzzle at the sky in play.)
+local function frame(spec: any): CFrame
+	local y = Vector3.new(spec.y[1], spec.y[2], spec.y[3]).Unit
+	local x = Vector3.new(spec.x[1], spec.x[2], spec.x[3])
+	x = (x - y * x:Dot(y)).Unit
+	return CFrame.fromMatrix(Vector3.new(spec.pos[1], spec.pos[2], spec.pos[3]), x, y, x:Cross(y))
+end
+local R15_RIGHT_GRIP = CFrame.new(0, -0.158, 0) * CFrame.Angles(math.rad(-90), 0, 0)
+WeaponModels.GRIP = frame(Combat.Hold.rightHand) * R15_RIGHT_GRIP
 
 local function quiet(part: BasePart)
 	part.Anchored = false

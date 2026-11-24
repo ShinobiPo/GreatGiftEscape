@@ -1,6 +1,6 @@
 --!strict
 -- Client-only presentation for the Christmas Coal Blasters: muzzle flash, coal tracers, impacts,
--- shield hit/break, hit markers, sounds, camera kick, weapon recoil, reload/equip motion and walk bob.
+-- shield hit/break, hit markers, sounds, camera kick, aim pitch and equip/reload sounds. Blaster motion: WeaponAnimator.
 -- Nothing here affects damage, ammo, cadence or validation; the server stays authoritative.
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
@@ -13,6 +13,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local config = require(Shared.Config.Combat)
 local Zones = require(Shared.World.Zones)
+local WeaponAnimator = require(script.Parent.WeaponAnimator)
 
 local WeaponFX = {}
 
@@ -151,16 +152,8 @@ local function impact(kind: string, position: Vector3, normal: Vector3, visual: 
 	end
 end
 
--- Local weapon motion: base grip, walk bob, recoil and reload dip composed every frame on the
--- client's own RightGrip weld. Weld edits made by a client do not replicate, so others are unaffected.
-type Motion = { recoil: number, reloadUntil: number, reloadStart: number, equipAt: number, kick: number }
-local motion: Motion = { recoil = 0, reloadUntil = 0, reloadStart = 0, equipAt = 0, kick = 0 }
-
-local function rightGrip(character: Model?): Weld?
-	local hand = character and character:FindFirstChild("RightHand")
-	local grip = hand and hand:FindFirstChild("RightGrip")
-	return if grip and grip:IsA("Weld") then grip else nil
-end
+-- Camera kick for the local shooter (the blaster's own motion lives in WeaponAnimator).
+local motion = { kick = 0 }
 
 local hitGui: ScreenGui? = nil
 local function hitMarker(kind: string?)
@@ -261,7 +254,7 @@ function WeaponFX.Predict(tool: Tool, character: Model, rootPosition: Vector3)
 	flashMuzzle(visual, handle, emitter)
 	playSound(visual.sound, emitter)
 	motion.kick = math.min(motion.kick + visual.kick, feedback.maxKick)
-	motion.recoil = math.max(motion.recoil, visual.recoil)
+	WeaponAnimator.Fire(character, visual.recoil)
 end
 
 function WeaponFX.Shot(
@@ -299,6 +292,10 @@ function WeaponFX.Shot(
 
 	-- Shots this client already presented locally skip the duplicate flash, sound, kick and recoil.
 	local predicted = shooter == player and os.clock() - (predictedAt[visualId] or -math.huge) < 0.35
+	-- Other players' blasters recoil in their hands too (WeaponAnimator poses every armed character).
+	if shooter ~= player then
+		WeaponAnimator.Fire(character, visual.recoil)
+	end
 	local near = camera and (camera.CFrame.Position - origin).Magnitude < feedback.effectRange
 	if near then
 		-- Muzzle flash (one per emitter for the four-port Gingerbread Breaker) and a brief light.
@@ -370,7 +367,7 @@ function WeaponFX.Shot(
 	if shooter == player then
 		if not predicted then
 			motion.kick = math.min(motion.kick + visual.kick, feedback.maxKick)
-			motion.recoil = math.max(motion.recoil, visual.recoil)
+			WeaponAnimator.Fire(character, visual.recoil)
 		end
 		if hit then
 			hitMarker(hitKind)
@@ -381,11 +378,7 @@ end
 
 function WeaponFX.Start()
 	local player = Players.LocalPlayer
-	local base: CFrame? = nil
-	local baseGrip: Weld? = nil
-	local bobTime = 0
-
-	-- Equip / reload feedback for the local player's own blasters.
+	-- Equip / reload sounds for the local player's own blasters (the motion is WeaponAnimator's).
 	local function bind(tool: Instance)
 		if
 			not tool:IsA("Tool")
@@ -396,15 +389,10 @@ function WeaponFX.Start()
 		end
 		tool:SetAttribute("GGEFxBound", true)
 		tool.Equipped:Connect(function()
-			motion.equipAt = os.clock()
 			playSound(feedback.equipSound, nil)
 		end)
 		tool:GetAttributeChangedSignal("Reloading"):Connect(function()
 			if tool:GetAttribute("Reloading") and tool.Parent == player.Character then
-				local key = tool:GetAttribute("GGEWeapon")
-				local weapon = if type(key) == "string" then (config.Weapons :: any)[key] else nil
-				motion.reloadStart = os.clock()
-				motion.reloadUntil = os.clock() + (if weapon then weapon.reload else 1.5)
 				playSound(feedback.reloadSound, nil)
 			end
 		end)
@@ -465,58 +453,10 @@ function WeaponFX.Start()
 		end
 	end
 
-	-- Weapon motion composed on the local RightGrip weld.
-	RunService.RenderStepped:Connect(function(dt: number)
+	RunService.RenderStepped:Connect(function()
 		local character = player.Character
 		local armedTool = character and character:FindFirstChildOfClass("Tool")
 		aimPose(character, armedTool ~= nil and armedTool:GetAttribute("GGEWeapon") ~= nil)
-		local grip = rightGrip(character)
-		if grip ~= baseGrip then
-			baseGrip = grip
-			base = if grip then grip.C1 else nil
-		end
-		local original = base
-		if not grip or not original then
-			return
-		end
-		local now = os.clock()
-		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-		local moving = humanoid
-			and humanoid.MoveDirection.Magnitude > 0.1
-			and humanoid.FloorMaterial ~= Enum.Material.Air
-		bobTime += if moving then dt * 9 else 0
-		local bob = if moving then feedback.bobAmplitude else 0
-		local offset = CFrame.new(math.sin(bobTime) * bob * 0.5, math.abs(math.cos(bobTime)) * bob, 0)
-		if not moving then
-			-- Idle: a slow, small breathing sway.
-			offset *= CFrame.new(0, math.sin(now * 1.8) * 0.012, 0) * CFrame.Angles(
-				math.rad(math.sin(now * 0.9) * 0.6),
-				0,
-				0
-			)
-		end
-		-- Recoil pushes the blaster back toward the hand, then settles.
-		if motion.recoil > 0.001 then
-			offset *= CFrame.new(0, 0, -motion.recoil)
-			motion.recoil *= math.exp(-dt * 16)
-		end
-		-- Reload: dip and roll the blaster, then return, over the server reload time.
-		if now < motion.reloadUntil then
-			local span = math.max(motion.reloadUntil - motion.reloadStart, 0.01)
-			local t = (now - motion.reloadStart) / span
-			local amount = math.sin(math.clamp(t, 0, 1) * math.pi)
-			offset *= CFrame.Angles(math.rad(-28 * amount), 0, math.rad(18 * amount))
-		end
-		-- Equip: a short raise from below.
-		local equipT = (now - motion.equipAt) / 0.22
-		if equipT < 1 then
-			offset *= CFrame.new(0, 0, (1 - equipT) * 0.35) * CFrame.Angles(
-				math.rad(-20 * (1 - equipT)),
-				0,
-				0
-			)
-		end
-		grip.C1 = original * offset
 	end)
 end
 

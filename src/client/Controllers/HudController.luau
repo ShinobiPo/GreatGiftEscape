@@ -397,7 +397,18 @@ function HudController.Start()
 	end
 
 	-- HUD/Weapon Slot ×3: the server-issued Combat tools, in loadout order.
-	type Slot = { button: TextButton, stroke: UIStroke, name: TextLabel, ammo: TextLabel, tool: Tool? }
+	-- Each slot carries an ammo bar under the count: it drains per shot and refills over the server reload
+	-- time, so the reload reads at a glance. The equipped slot is larger with a gold frame.
+	type Slot = {
+		button: TextButton,
+		stroke: UIStroke,
+		name: TextLabel,
+		ammo: TextLabel,
+		fill: Frame,
+		tool: Tool?,
+		reloadAt: number?,
+		reload: number,
+	}
 	local slots: { Slot } = {}
 	local hitUntil = 0
 	for index, key in Combat.Loadout do
@@ -455,9 +466,19 @@ function HudController.Start()
 			UDim2.new(1, -14, 0, 16)
 		)
 		ammo.Text = "– / –"
+		local _, fill = Theme.Bar(button, "AmmoBar", C.Gold, UDim2.new(0, 8, 1, -8), UDim2.new(1, -16, 0, 3))
 		button.Visible = false
 		button.Parent = bottomCenter
-		slots[index] = { button = button, stroke = stroke, name = name, ammo = ammo, tool = nil }
+		slots[index] = {
+			button = button,
+			stroke = stroke,
+			name = name,
+			ammo = ammo,
+			fill = fill,
+			tool = nil,
+			reloadAt = nil,
+			reload = if weapon then weapon.reload else 1.5,
+		}
 	end
 
 	local function equippedTool(): Tool?
@@ -474,8 +495,22 @@ function HudController.Start()
 				local active = tool == current
 				slot.stroke.Color = if active then C.Gold else C.Stroke
 				slot.stroke.Thickness = if active then 2 else 1
+				slot.button.Size = if active then UDim2.fromOffset(108, 72) else UDim2.fromOffset(96, 64)
+				slot.button.BackgroundColor3 = if active then C.Panel else C.Ink
 				local ammo, magazine = tool:GetAttribute("Ammo"), tool:GetAttribute("Magazine")
-				if tool:GetAttribute("Reloading") then
+				local reloading = tool:GetAttribute("Reloading") == true
+				if reloading and not slot.reloadAt then
+					slot.reloadAt = os.clock()
+				elseif not reloading then
+					slot.reloadAt = nil
+				end
+				local fraction = if type(ammo) == "number" and type(magazine) == "number" and magazine > 0
+					then ammo / magazine
+					else 0
+				local low = fraction <= 0.25
+				slot.fill.Size = UDim2.fromScale(if reloading then 0 else fraction, 1)
+				slot.fill.BackgroundColor3 = if reloading then C.Cyan elseif low then C.Cranberry else C.Gold
+				if reloading then
 					slot.ammo.Text = "RELOADING"
 					slot.ammo.TextColor3 = C.Cyan
 				elseif active and os.clock() < hitUntil then
@@ -487,7 +522,10 @@ function HudController.Start()
 						if type(ammo) == "number" then ammo else 0,
 						if type(magazine) == "number" then magazine else 0
 					)
-					slot.ammo.TextColor3 = if active then C.Gold elseif ammo == 0 then C.Cranberry else C.Muted
+					slot.ammo.TextColor3 = if active and low then C.Cranberry
+						elseif active then C.Gold
+						elseif ammo == 0 then C.Cranberry
+						else C.Muted
 				end
 			end
 		end
@@ -747,6 +785,16 @@ function HudController.Start()
 	resultsHost.Size = UDim2.fromOffset(384, 96)
 	resultsHost.Parent = root
 	results.OnClientEvent:Connect(ResultsPanel.Create(resultsHost, GameConfig.Round.RESULTS_TOP_N))
+
+	-- Reload progress: refill the ammo bar over the weapon's reload time.
+	RunService.RenderStepped:Connect(function()
+		for _, slot in slots do
+			if slot.reloadAt then
+				local progress = math.clamp((os.clock() - slot.reloadAt) / slot.reload, 0, 1)
+				slot.fill.Size = UDim2.fromScale(progress, 1)
+			end
+		end
+	end)
 
 	-- Risk zone and villain threat, sampled a few times per second from replicated state.
 	local zones = Village.DISTRICTS

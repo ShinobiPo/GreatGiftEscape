@@ -270,66 +270,6 @@ function CombatService.Start()
 			tool.Parent = backpack
 		end
 
-		-- Two-handed hold for every viewer: a replicated IKControl puts the left hand on the blaster's
-		-- LeftHandIK support point, and on its ReloadIK point (the gift cell) while the server reloads it.
-		local leftArm = character:FindFirstChild("LeftUpperArm")
-		local leftHand = character:FindFirstChild("LeftHand")
-		local rightArm = character:FindFirstChild("RightUpperArm")
-		local rightHand = character:FindFirstChild("RightHand")
-		local torso = character:FindFirstChild("UpperTorso")
-		if leftArm and leftHand and rightArm and rightHand and torso then
-			-- Right hand to a hold point in front of the chest; WeaponModels.GRIP matches this pose.
-			local hold = Instance.new("Attachment")
-			hold.Name = "GGEHoldPoint"
-			hold.Position = Vector3.new(config.HoldPoint[1], config.HoldPoint[2], config.HoldPoint[3])
-			hold.Parent = torso
-			local aim = Instance.new("IKControl")
-			aim.Name = "GGEAimHand"
-			aim.Type = Enum.IKControlType.Position
-			aim.ChainRoot = rightArm
-			aim.EndEffector = rightHand
-			aim.Target = hold
-			aim.SmoothTime = 0.05
-			aim.Enabled = false
-			aim.Parent = humanoid
-			local ik = Instance.new("IKControl")
-			ik.Name = "GGESupportHand"
-			ik.Type = Enum.IKControlType.Position
-			ik.ChainRoot = leftArm
-			ik.EndEffector = leftHand
-			ik.SmoothTime = 0.06
-			ik.Enabled = false
-			ik.Parent = humanoid
-			local function aimSupport(tool: Tool)
-				local handle = tool:FindFirstChild("Handle")
-				local reloadPoint = handle and handle:FindFirstChild("ReloadIK")
-				local support = handle and handle:FindFirstChild("LeftHandIK")
-				local target = if tool:GetAttribute("Reloading") and reloadPoint then reloadPoint else support
-				ik.Target = target
-				ik.Enabled = target ~= nil and tool.Parent == character
-				aim.Enabled = tool.Parent == character
-			end
-			for tool in state.weapons do
-				tool.Equipped:Connect(function()
-					aimSupport(tool)
-				end)
-				tool.Unequipped:Connect(function()
-					if not character:FindFirstChildOfClass("Tool") then
-						ik.Enabled = false
-						aim.Enabled = false
-					end
-				end)
-				tool:GetAttributeChangedSignal("Reloading"):Connect(function()
-					if tool.Parent == character then
-						aimSupport(tool)
-					end
-				end)
-				if tool.Parent == character then
-					aimSupport(tool)
-				end
-			end
-		end
-
 		local shield = Instance.new("ForceField")
 		shield.Name = "GGESpawnProtection"
 		shield.Parent = character
