@@ -136,12 +136,13 @@ local function impact(kind: string, position: Vector3, normal: Vector3, visual: 
 		ring(position, normal, rgb(visual.coal), 1.2, 0.22)
 		burst(position, normal, { Color3.new(1, 1, 1), rgb(visual.coal) }, 6, 0.16, 14)
 	elseif kind == "crumbs" then
+		-- Two crumbs per pellet keeps a five-pellet blast under ~20 short-lived parts on mobile.
 		burst(
 			position,
 			normal,
 			{ Color3.fromRGB(168, 93, 43), rgb(visual.coal), Color3.fromRGB(255, 240, 219) },
-			4,
-			0.18,
+			2,
+			0.2,
 			9
 		)
 	else
@@ -386,15 +387,17 @@ function WeaponFX.Start()
 		watch(player.Character)
 	end
 
-	-- Camera kick: applied after the default camera each frame and decays quickly (no shake).
+	-- Camera kick: decays quickly (no shake). The default camera keeps whatever rotation it is given,
+	-- so only the change since the last frame is applied; the net offset returns to zero (no aim drift).
+	local applied = 0
 	RunService:BindToRenderStep("GGEWeaponKick", Enum.RenderPriority.Camera.Value + 1, function(dt: number)
 		local camera = Workspace.CurrentCamera
-		if camera and motion.kick > 0.01 then
-			camera.CFrame *= CFrame.Angles(math.rad(motion.kick), 0, 0)
-			motion.kick *= math.exp(-dt * 18)
-		else
-			motion.kick = 0
+		motion.kick = if motion.kick > 0.01 then motion.kick * math.exp(-dt * 18) else 0
+		local delta = motion.kick - applied
+		if camera and math.abs(delta) > 1e-4 then
+			camera.CFrame *= CFrame.Angles(math.rad(delta), 0, 0)
 		end
+		applied = motion.kick
 	end)
 
 	-- Weapon motion composed on the local RightGrip weld.
@@ -417,9 +420,9 @@ function WeaponFX.Start()
 		bobTime += if moving then dt * 9 else 0
 		local bob = if moving then feedback.bobAmplitude else 0
 		local offset = CFrame.new(math.sin(bobTime) * bob * 0.5, math.abs(math.cos(bobTime)) * bob, 0)
-		-- Recoil pushes the blaster back toward the hand and tips the muzzle up, then settles.
+		-- Recoil pushes the blaster back toward the hand, then settles.
 		if motion.recoil > 0.001 then
-			offset *= CFrame.new(0, 0, -motion.recoil) * CFrame.Angles(0, 0, 0)
+			offset *= CFrame.new(0, 0, -motion.recoil)
 			motion.recoil *= math.exp(-dt * 16)
 		end
 		-- Reload: dip and roll the blaster, then return, over the server reload time.
