@@ -431,20 +431,22 @@ function Art.Build(village: Folder, outpost: Folder, tag: Tag)
 
 	roof(hub, 0, 18.6, 108, 37, 24, 0.28, cranberry)
 	sign(hub, "SANTA'S OUTPOST", "EQUIPMENT & SUPPLIES", 0, 13.5, 95, cranberry)
-	sign(hub, "EQUIPMENT SHOP", "LOADOUTS", 0, 7.2, 118.55, pine)
-	box(hub, "Workshop Fascia", 0, 6.15, 118.63, 28, 1.1, 0.42, timber, Enum.Material.Wood)
+	sign(hub, "EQUIPMENT SHOP", "LOADOUTS", 0, 7.2, 117.68, pine)
+	box(hub, "Workshop Fascia", 0, 6.15, 117.71, 28, 1.1, 0.42, timber, Enum.Material.Wood)
 	for _, side in { -1, 1 } do
-		box(hub, "Shop Frame", side * 14, 4.8, 118.7, 0.65, 9.6, 0.6, timber, Enum.Material.Wood)
+		box(hub, "Shop Frame", side * 14, 4.8, 117.67, 0.65, 9.6, 0.6, timber, Enum.Material.Wood)
 		local pane =
-			box(hub, "Shop Amber Panel", side * 8.6, 3.9, 118.66, 4.2, 4.2, 0.2, warm, Enum.Material.Neon)
+			box(hub, "Shop Amber Panel", side * 8.6, 3.9, 117.73, 4.2, 4.2, 0.2, warm, Enum.Material.Neon)
 		pane.Transparency = 0.24
-		box(hub, "Shop Sill", side * 8.6, 1.78, 118.45, 4.6, 0.26, 0.42, pine)
+		box(hub, "Shop Sill", side * 8.6, 1.78, 117.42, 4.6, 0.26, 0.42, pine)
 	end
 	for _, side in { -1, 1 } do
 		lantern(hub, side * 7, 5, 94, warm)
 		crate(hub, side * 13.9, 114, if side < 0 then cranberry else pine)
 		box(hub, "Snow-Covered Timber Rail", side * 14.7, 4, 107, 0.48, 0.4, 16, timber, Enum.Material.Wood)
 	end
+
+	lantern(hub, 12.5, 4.7, 117.15, warm)
 
 	for i = 1, 9 do
 		local z = -135 + (i - 1) * 23 + (i % 3) * 2
