@@ -225,8 +225,7 @@ local function flashMuzzle(visual: any, handle: Instance?, emitter: Vector3)
 	for _, point in flashPoints do
 		local size = visual.flashSize / (if #flashPoints > 1 then 1.6 else 1)
 		local flash = fxPart(Enum.PartType.Ball, Vector3.one * size, glint, CFrame.new(point))
-		TweenService
-			:Create(flash, TweenInfo.new(0.07), { Size = Vector3.one * size * 0.3, Transparency = 1 })
+		TweenService:Create(flash, TweenInfo.new(0.07), { Size = Vector3.one * size * 0.3, Transparency = 1 })
 			:Play()
 		Debris:AddItem(flash, 0.09)
 	end
