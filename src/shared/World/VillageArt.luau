@@ -1,5 +1,6 @@
 --!strict
 -- Editable procedural modules for the studio village builder. Decorative parts never affect play.
+local ServerStorage = game:GetService("ServerStorage")
 local Art = {}
 local snow = Color3.fromRGB(219, 235, 244)
 local blueSnow = Color3.fromRGB(156, 189, 213)
@@ -149,7 +150,28 @@ function Art.Build(village: Folder, outpost: Folder, tag: Tag)
 		box(parent, "Ridge", x, y + math.tan(pitch) * half, z, 0.8, 0.6, depth + 1.3, color)
 	end
 
-	local function window(parent: Instance, x: number, y: number, z: number, color: Color3)
+	local templates = ServerStorage:FindFirstChild("GGEEnvironmentTemplates")
+	local function prefab(parent: Instance, kit: string, frame: CFrame): boolean
+		local template = templates and templates:FindFirstChild(kit)
+		if not template or not template:IsA("MeshPart") then
+			return false
+		end
+		local mesh = template:Clone()
+		tag(mesh, kit .. " Facade")
+		mesh.CFrame = frame * mesh.PivotOffset:Inverse()
+		mesh.Anchored = true
+		mesh.CanCollide = false
+		mesh.CanTouch = false
+		mesh.CanQuery = false
+		mesh.CastShadow = false
+		mesh.Parent = parent
+		return true
+	end
+
+	local function window(parent: Instance, x: number, y: number, z: number, color: Color3, kit: string?)
+		if prefab(parent, kit or "Neighborhood", CFrame.new(x, y, z)) then
+			return
+		end
 		box(parent, "Window Casing", x, y, z, 3.05, 3.25, 0.22, timber, Enum.Material.Wood)
 		box(parent, "Lit Panes", x, y, z + 0.14, 2.58, 2.78, 0.16, color, Enum.Material.Neon)
 		box(parent, "Window Mullion", x, y, z + 0.25, 0.16, 2.9, 0.12, timber)
@@ -348,7 +370,14 @@ function Art.Build(village: Folder, outpost: Folder, tag: Tag)
 			for _, side in { -1, 1 } do
 				local x = p.X + side * (size.X / 2 - 1)
 				box(district, "Facade Upright", x, 9, facade, 0.5, 17.5, 0.45, accent)
-				window(district, p.X + side * size.X * 0.3, if cabin then 12.5 else 14.5, facade, accent)
+				window(
+					district,
+					p.X + side * size.X * 0.3,
+					if cabin then 12.5 else 14.5,
+					facade,
+					accent,
+					if cabin then "Neighborhood" elseif factory then "Factory" else "Vault"
+				)
 			end
 			box(district, "Facade Cornice", p.X, 17.6, facade, size.X, 0.4, 0.58, accent)
 			local west = p.X - size.X / 2 - 0.12
@@ -435,6 +464,9 @@ function Art.Build(village: Folder, outpost: Folder, tag: Tag)
 	box(hub, "Workshop Fascia", 0, 6.15, 117.71, 28, 1.1, 0.42, timber, Enum.Material.Wood)
 	for _, side in { -1, 1 } do
 		box(hub, "Shop Frame", side * 14, 4.8, 117.67, 0.65, 9.6, 0.6, timber, Enum.Material.Wood)
+		if prefab(hub, "Outpost", CFrame.new(side * 8.6, 3.9, 117.15) * CFrame.Angles(0, math.pi, 0)) then
+			continue
+		end
 		local pane =
 			box(hub, "Shop Amber Panel", side * 8.6, 3.9, 117.73, 4.2, 4.2, 0.2, warm, Enum.Material.Neon)
 		pane.Transparency = 0.24
