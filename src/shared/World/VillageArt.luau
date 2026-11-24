@@ -328,6 +328,27 @@ function Art.Build(village: Folder, outpost: Folder, tag: Tag)
 				color
 			)
 			lantern(district, p.X - 5.3, 6, p.Z + size.Z / 2, if cabin or factory then warm else frost)
+			-- High accents leave doors and the east-side vault windows visually unobstructed.
+			local facade = p.Z + size.Z / 2
+			local accent = if cabin then warm elseif factory then gold else frost
+			for _, side in { -1, 1 } do
+				local x = p.X + side * (size.X / 2 - 1)
+				box(district, "Facade Upright", x, 9, facade, 0.5, 17.5, 0.45, accent)
+				window(district, p.X + side * size.X * 0.3, if cabin then 12.5 else 14.5, facade, accent)
+			end
+			box(district, "Facade Cornice", p.X, 17.6, facade, size.X, 0.4, 0.58, accent)
+			local west = p.X - size.X / 2 - 0.12
+			for _, side in { -1, 1 } do
+				box(district, "West Framing", west, 9, p.Z + side * (size.Z / 2 - 1), 0.55, 17.8, 0.55, accent)
+			end
+			for step = -1, 1 do
+				box(district, "West High Window", west, 13.2, p.Z + step * size.Z * 0.25, 0.48, 2.35, 2.3, accent, Enum.Material.Neon)
+			end
+			if factory then
+				for step = 0, 2 do
+					box(district, "Dispatch Floor Stripe", p.X - 5 + step * 5, 0.07, facade + 5, 0.48, 0.06, 3.8, gold)
+				end
+			end
 			if not cabin then
 				for _, side in { -1, 1 } do
 					local tower = box(
