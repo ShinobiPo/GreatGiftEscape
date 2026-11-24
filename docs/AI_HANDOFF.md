@@ -26,3 +26,7 @@ source: active Git checkpoint (PR 66), Figma handoff from PR 62
 ## Installed skills
 
 - `ascension-game-design` v1.0.0: Claude Code router at `.claude/skills/ascension-game-design/SKILL.md` with five references. Canonical package and GGE fun audit: local LABS vault `Knowledge_Library/Game_Design/ASCENSION_GameDesign_Skill_v1/` (LABS commit `db211fe`, local only). Design guidance; not permission to edit or merge.
+
+## Northpole Depot environment lane
+
+- Local environment checkpoint and review evidence in [[Northpole_Depot]].

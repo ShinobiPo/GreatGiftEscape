@@ -101,5 +101,13 @@ jobs:
       - name: Sync payload builds
         run: node tools/studio-sync.mjs
 
+      - name: Set up Node for the Northpole builder
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Northpole greybox geometry checks
+        run: node tools/build-northpole.mjs
+
       - name: Docs check
         run: node tools/docs-check.mjs
