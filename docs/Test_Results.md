@@ -1084,3 +1084,8 @@ Design: [Figma gameplay UI](https://www.figma.com/design/vHpGlYYxeGqWIfccfgECsd)
 
 **NOT VERIFIED:**
 - a real DataStore round trip across sessions and servers. It needs the place published to the GGE universe with Studio API access enabled, which is an owner action; I did not publish.
+
+
+## Northpole Depot greybox (2026-11-24)
+
+- Offline geometry and contract evidence is recorded in [[Northpole_Depot]]. Engine navigation, visual, gameplay, multiplayer and device outcomes are NOT VERIFIED.
