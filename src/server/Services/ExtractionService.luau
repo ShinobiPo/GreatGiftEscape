@@ -15,8 +15,11 @@ type Channel = {
 
 local ExtractionService = {}
 
--- The channel owns the single transition that permits a payout.
-function ExtractionService.NewChannels<Key>()
+-- The channel owns the single transition that permits a payout.  overrides the configured
+-- base and per-gift seconds (tests pin their own timings).
+function ExtractionService.NewChannels<Key>(timing: { base: number, perGift: number }?)
+	local base = if timing then timing.base else config.BASE_SECONDS
+	local perGift = if timing then timing.perGift else config.PER_GIFT_SECONDS
 	local channels: { [Key]: Channel } = {}
 	local attempts: { [Key]: { number } } = {}
 	local state = {}
@@ -59,7 +62,7 @@ function ExtractionService.NewChannels<Key>()
 			carried = carried,
 			revision = revision,
 			started = now,
-			duration = (arrivalSeconds or 0) + config.BASE_SECONDS + config.PER_GIFT_SECONDS * carried,
+			duration = (arrivalSeconds or 0) + base + perGift * carried,
 		}
 		return true
 	end
