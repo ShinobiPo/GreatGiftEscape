@@ -176,13 +176,19 @@ function ProfileService.Save(player: Player, reason: string, release: boolean?):
 	end)
 	session.saving = false
 	if not ok or status ~= "ok" then
-		Log.info("ProfileService", string.format("save %s for %d failed: %s", reason, player.UserId, err or status))
+		Log.info(
+			"ProfileService",
+			string.format("save %s for %d failed: %s", reason, player.UserId, err or status)
+		)
 		if status == "lost lock" then
 			session.saveable = false -- another server owns this profile now; stop writing
 		end
 		return false
 	end
-	Log.info("ProfileService", string.format("saved %d (%s)%s", player.UserId, reason, if release then ", released" else ""))
+	Log.info(
+		"ProfileService",
+		string.format("saved %d (%s)%s", player.UserId, reason, if release then ", released" else "")
+	)
 	return true
 end
 
@@ -197,7 +203,8 @@ local function load(player: Player)
 	local status = "?"
 	for attempt = 1, config.LOAD_ATTEMPTS do
 		local ok, err = backend.update(key, function(stored: unknown)
-			local value, result, owned = Profile.Acquire(stored, job, os.time(), config.LOCK_TTL_SECONDS, S, items)
+			local value, result, owned =
+				Profile.Acquire(stored, job, os.time(), config.LOCK_TTL_SECONDS, S, items)
 			status, profile = result, owned
 			return value
 		end)
@@ -206,7 +213,12 @@ local function load(player: Player)
 		end
 		Log.info(
 			"ProfileService",
-			string.format("load %d attempt %d: %s", player.UserId, attempt, if ok then status else tostring(err))
+			string.format(
+				"load %d attempt %d: %s",
+				player.UserId,
+				attempt,
+				if ok then status else tostring(err)
+			)
 		)
 		profile = nil
 		if status == "unreadable" or player.Parent ~= Players then
@@ -224,7 +236,10 @@ local function load(player: Player)
 	else
 		-- Locked elsewhere, unreadable or unavailable: play on a temporary profile that is never saved.
 		session = { profile = Profile.New(S), saveable = false, loaded = true, saving = false, coins = false }
-		Log.info("ProfileService", string.format("temporary profile for %d (%s); not saved", player.UserId, status))
+		Log.info(
+			"ProfileService",
+			string.format("temporary profile for %d (%s); not saved", player.UserId, status)
+		)
 	end
 	sessions[player] = session
 	-- Restore secured coins into the gameplay session (added, so coins banked meanwhile are kept).
@@ -233,7 +248,9 @@ local function load(player: Player)
 		while not data.Get(player) and player.Parent == Players and os.clock() < deadline do
 			task.wait(0.1)
 		end
-		local balance = if session.saveable then data.AddCoins(player, session.profile.progression.coins) else nil
+		local balance = if session.saveable
+			then data.AddCoins(player, session.profile.progression.coins)
+			else nil
 		session.coins = balance ~= nil
 		if balance and coinsChanged then
 			coinsChanged:FireClient(player, balance)

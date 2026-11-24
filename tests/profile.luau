@@ -42,7 +42,13 @@ local function acquire(key: string, job: string, now: number): (string, Profile.
 	end)
 	return status, if owned then copy(owned) else nil
 end
-local function commit(key: string, profile: Profile.Profile, job: string, now: number, release: boolean): string
+local function commit(
+	key: string,
+	profile: Profile.Profile,
+	job: string,
+	now: number,
+	release: boolean
+): string
 	local status = "?"
 	update(key, function(stored)
 		local value, result = Profile.Commit(stored, copy(profile), job, now, release, S, items)

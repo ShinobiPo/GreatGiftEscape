@@ -14,7 +14,9 @@ local ProgressionState = if script
 	then require(script.Parent.Parent.Progression.ProgressionState)
 	else require("../Progression/ProgressionState")
 -- selene: allow(incorrect_standard_library_use)
-local Inventory = if script then require(script.Parent.Parent.Expedition.Inventory) else require("../Expedition/Inventory")
+local Inventory = if script
+	then require(script.Parent.Parent.Expedition.Inventory)
+	else require("../Expedition/Inventory")
 
 export type Lock = { job: string, at: number }
 export type Profile = {
