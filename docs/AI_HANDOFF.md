@@ -2,18 +2,19 @@
 title: AI development handoff
 status: implemented
 last_verified: 2026-11-23
-source: active Git checkpoint (PR 64), Figma handoff from PR 62
+source: active Git checkpoint (PR 66), Figma handoff from PR 62
 ---
 
 # AI handoff
 
-- Objective - Shield Economy v1: session-only shields bought at Santa's Outpost with extracted coins, absorbing damage before health.
-- Branch / code checkpoint - `claude/shield-economy` at `7c3aaa5` (last code commit, tested); PR #64.
-- Completed - Light 50/40, Medium 100/90, Heavy 150/160 (3 / 6 / 10 % slower). `ShieldService` validates the `PurchaseShield` intent (args, rate, phase, alive, MovementGuard-observed Outpost position, eligibility) and spends and equips without yielding; `CombatService` routes player damage through the shield; `ExtractionService` applies the slow-down. The HUD shows the shield row with hit/break feedback and a Shield Supply panel. Phone landscape HUD fixed (touch scale 0.9, vitals above the thumbstick).
-- Remaining - NOT VERIFIED: physical phone, gamepad hotbar, fixed layout from a fresh session start. Persistence, Robux, crafting and permanent ownership are out of scope.
-- Last tests - CI green on PR #64. Studio 55/55 byte-exact; solo and 2-player PvP checks PASS ([[Test_Results]], Shield Economy v1 section).
-- Blockers - None.
-- Next - Command Center reviews PR #64 and approves the merge at its exact head.
+- Objective - Christmas Coal Blasters: visible R15 blasters and responsive, distinct weapon feel (presentation only; balance and server authority unchanged).
+- Branch / code checkpoint - `claude/weapon-feel` at `a0c06d4` (last code commit, tested); draft PR #66.
+- Completed - Proxy blasters from the GGE-Coal-Blasters kit data (EditableMesh templates are empty in Play); per-weapon muzzle, tracer, impact, shield hit/break, hit marker, built-in audio, drift-free kick, recoil, reload/equip motion, walk bob; client-predicted muzzle/sound/kick/recoil for instant fire feedback.
+- Founder preview - local `places/GGE_FounderPreview_a0c06d4.rbxl` (SHA-256 5AD64FD1…). Saved baseline `places/Place1.rbxl` preserved at FDF1B1E6…. Not published.
+- Remaining - NOT VERIFIED: multiplayer, screenshots (Studio 3D viewport renders black), mobile frame rate.
+- Last tests - CI green on PR #66. Studio scripts byte-exact; prediction timing and solo gameplay regression PASS ([[Test_Results]], Christmas Coal Blasters sections).
+- Blockers - (1) GLB upload refused: GGE-Coal-Blasters is not yet an approved upload directory for the Studio MCP. (2) No Blender MCP server registered for Claude. (3) Studio 3D viewport black in this desktop session.
+- Next - Founder plays the preview file on an interactive desktop; fix the MCP upload-directory approval, then upload the three LOD0 GLBs and swap the proxies for mesh templates.
 
 ## Design references (from PR #62)
 

@@ -1,7 +1,6 @@
 --!strict
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local ServerStorage = game:GetService("ServerStorage")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -10,6 +9,7 @@ local Village = require(Shared.Config.Village)
 local Zones = require(Shared.World.Zones)
 local Remotes = require(Shared.Remotes)
 local Noise = require(script.Parent.Parent.Villain.Noise)
+local WeaponModels = require(script.Parent.WeaponModels)
 
 type DataService = typeof(require(script.Parent.DataService))
 type RoundService = typeof(require(script.Parent.RoundService))
@@ -240,15 +240,8 @@ function CombatService.Start()
 		loadouts[player] = state
 		for _, weaponKey in config.Loadout do
 			local weapon = config.Weapons[weaponKey]
-			local templates = ServerStorage:FindFirstChild("GGEWeaponTemplates")
-			local template = templates and templates:FindFirstChild(weapon.visualId)
-			local templateHandle = template and template:FindFirstChild("Handle")
-			local tool = if template
-					and template:IsA("Tool")
-					and templateHandle
-					and templateHandle:IsA("BasePart")
-				then template:Clone()
-				else Instance.new("Tool")
+			-- Uploaded mesh template if present, else the Christmas blaster proxy (WeaponModels).
+			local tool = WeaponModels.Create(weapon.visualId)
 			tool.Name = weapon.label
 			tool.RequiresHandle = true
 			tool.CanBeDropped = false
@@ -386,6 +379,8 @@ function CombatService.Start()
 		local ray = rayExcept({ character, drops, presentFolder })
 		local endpoints: { Vector3 } = {}
 		local damaged = false
+		-- Presentation only: "break" > "shield" > "health", so clients can show shield hits distinctly.
+		local hitKind: string? = nil
 		for index = 1, weapon.projectiles do
 			local heading = aim.LookVector
 			if index > 1 then
@@ -415,20 +410,27 @@ function CombatService.Start()
 					else model.Parent == Workspace and model:GetAttribute("GGE_Villain") == true
 				if eligible then
 					-- Player shields absorb damage before health.
-					local amount, absorbed = weapon.damage, 0
+					local amount, absorbed, broken = weapon.damage, 0, false
 					if targetPlayer and shields then
-						amount, absorbed = shields.Absorb(targetPlayer, amount)
+						amount, absorbed, broken = shields.Absorb(targetPlayer, amount)
 					end
 					local before = target.Health
 					if amount > 0 then
 						target:TakeDamage(amount)
 					end
 					damaged = absorbed > 0 or target.Health < before or damaged
+					if broken then
+						hitKind = "break"
+					elseif absorbed > 0 and hitKind ~= "break" then
+						hitKind = "shield"
+					elseif target.Health < before and hitKind == nil then
+						hitKind = "health"
+					end
 				end
 			end
 		end
 		Noise.Emit(origin, nil, 1)
-		shot:FireAllClients(player.UserId, weapon.visualId, origin, endpoints, damaged)
+		shot:FireAllClients(player.UserId, weapon.visualId, origin, endpoints, damaged, hitKind)
 	end)
 end
 

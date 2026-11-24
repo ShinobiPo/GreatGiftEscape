@@ -43,9 +43,9 @@ local function publish(player: Player, event: string)
 	end
 end
 
--- Applies incoming damage to the player's shield first. Returns the damage left for health and
--- the amount the shield absorbed. Callers have already validated the hit.
-function ShieldService.Absorb(player: Player, damage: number): (number, number)
+-- Applies incoming damage to the player's shield first. Returns the damage left for health,
+-- the amount the shield absorbed and whether it broke. Callers have already validated the hit.
+function ShieldService.Absorb(player: Player, damage: number): (number, number, boolean)
 	local absorbed, remaining, broken = shields.Absorb(player, damage)
 	if absorbed > 0 then
 		publish(player, if broken then "broken" else "hit")
@@ -53,7 +53,7 @@ function ShieldService.Absorb(player: Player, damage: number): (number, number)
 			notice:FireClient(player, "shield", "Your shield broke!")
 		end
 	end
-	return remaining, absorbed
+	return remaining, absorbed, broken
 end
 
 -- Modest mobility trade-off of the equipped tier (1 without a shield). ExtractionService applies it.
