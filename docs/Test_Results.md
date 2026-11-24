@@ -936,3 +936,27 @@ Design: [Figma gameplay UI](https://www.figma.com/design/vHpGlYYxeGqWIfccfgECsd)
 - **Screenshots:** Studio's 3D viewport rendered black in this session (Play and Edit; GUI only), so there is no image evidence of the blasters.
 - **Multiplayer:** the smoke test was skipped by the owner (2026-11-23). Shield-hit and break effects, the other player's view, and hit markers on a real hit are untested. The server `hitKind` path mirrors the PvP shield test in PR #64.
 - **Mobile:** no frame-rate measurement and no physical device.
+
+### Resumption: instant fire feedback + founder preview, PR #66 @ `a0c06d4` (CLAUDE-RUN, 2026-11-23)
+
+- **Saved place on resume:** `Place1.rbxl` SHA-256 `FDF1B1E6…` (saved 22:16 by the environment lane). It held PR #66 `62bc60f` scripts exactly, plus PR #67's `VillageArt` and Codex's `GGECoalAssetPreview` rigs. Backed up as `places/backups/Place1_2026-11-23_2216_FDF1B1E6_pre-resume.rbxl` and restored byte-for-byte afterwards.
+- **Change:** client-predicted muzzle flash, sound, camera kick and recoil at fire time. Tracers, impacts and hit markers stay server-confirmed. No prediction when out of ammo, reloading, inside the Outpost or under spawn protection.
+- **CI:** green at `a0c06d4`. Studio: both changed files byte-exact; the other 56 scripts unchanged.
+
+| Check | Result |
+|---|---|
+| Outpost shot (server rejects) | PASS: no predicted flash, ammo 4 → 4 |
+| North Star in the village | PASS: flash 0.033 s after `Activate` (one frame), 1 flash (no duplicate when the server shot arrives), ammo 4 → 3 |
+| Gingerbread Breaker | PASS: 4 port flashes + light at 0.002 s (predicted), server tracers at 0.051 s, crumbs at 0.10 s |
+| Solo gameplay regression (guards anchored for the scripted run, then released) | PASS: 4 pickups → extraction +28 coins (SECURED 28); Jingle 12 → 11, North Star 4 → 3, Gingerbread 5 → 4; Light shield refused at 28 coins (`reject coins`); Output clean; 16 remotes |
+
+**Founder preview (local, unpublished):** `places/GGE_FounderPreview_a0c06d4.rbxl` (SHA-256 `5AD64FD1…`, 211,506 bytes).
+- **Scripts:** PR #66 `a0c06d4`, plus PR #67's `VillageArt` module as saved by the environment lane.
+- **World:** as saved at 22:16 (environment pilot meshes included).
+- **Codex's preview rigs:** moved to ServerStorage in this copy only.
+
+**NOT VERIFIED:**
+- multiplayer;
+- screenshots (Studio 3D viewport black);
+- real GLB meshes (upload refused: "not inside a directory approved for uploads");
+- Blender MCP (no server registered for this Claude session).
