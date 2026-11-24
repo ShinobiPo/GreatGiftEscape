@@ -1124,3 +1124,31 @@ Design: [Figma gameplay UI](https://www.figma.com/design/vHpGlYYxeGqWIfccfgECsd)
 - live DataStore.
 
 Codex's greybox reference place and the earlier previews are unchanged.
+
+## CC02 interrupted multiplayer recovery (2026-11-24)
+
+Baseline: draft PR #71 at `72c6424824a5c14718d6e33b336daf82fe0c7ea2`, gameplay at `edea60f`, stacked on #70 at `278c271d396e714263ae4b26ca4daa09d98f01db`. The saved preview and Claude transcript are preserved in the local CC02 recovery directory.
+
+| Check | Evidence and result |
+| --- | --- |
+| Three-client deployment | Claude's server probe placed Player1 at D01, Player2 at D07 and Player3 at D11 after separating them. Player3 later reached the south courtyard with a gift using an assisted prompt. |
+| PvP fire | **FAIL on the saved preview.** Player1 equipped North Star and sent two fire intents. Its listener received no shot event and Player3 remained at 100 health. The legacy server arena excludes the south pad at (22, 3, -230) and the surrounding 35-stud firing area before raycast or damage. |
+| Arena patch | **PASS in Studio Edit.** Ran the exact working-tree bounds functions against the real preview. Nine cases covered the south pad, firing approach, far deployment, legacy area, seam, outside-map positions, the Outpost safe zone and the disabled-Depot fallback. The patch still needs a synced two-client run. |
+| Contested interruption | **NOT VERIFIED live.** Extraction listens to the shield service damage event. Verify that an accepted hit during the channel cancels it, retains the carry and pays zero coins. |
+| Sleigh and elf | **PASS for sleigh presence on both observer clients.** Player1 and Player2 saw its body over the south pad. Player2 was 455 studs away at the pad-distance sample. Cross-client elf animation and a complete interrupted departure remain open. |
+| Outpost collision | Claude observed a character overlapping collidable `ShoulderEastWall`. Edit inspection measured center (13, 9, 97), size (10, 18, 2). A natural movement repro through the intended gate is pending. |
+| Performance | One Studio client reported 15 FPS and no movement in that sample. The server later drove Player3 to the pickup and pad. This is a client-side observation from the multi-client host. Server frame timing and matched focused/unfocused and standalone client samples are missing. |
+
+## CC02 live multiplayer combat validation (2026-11-24)
+
+Studio Server + 2 Clients ran the unpublished Depot preview with in-memory profiles. The patched CombatService matched repository source byte-for-byte in Edit and on the live server (16,444 bytes, SHA-256 `B552BA066E3F0A8A0C91DF2B223734422F1CF41DFB669CBCE8F122A15007C493`). The isolated server fixture positioned both players through MovementGuard and seeded one Special gift via DataService. Both combat and extraction went through the actual client remotes and server handlers.
+
+| Check | Live result |
+| --- | --- |
+| Outpost | Player1 equipped North Star and fired from inside the safe zone at Player2 in the Outpost. No CombatShot event and Player2 remained at 100 health. |
+| Depot PvP | At northeast rail, a North Star shot across 17 studs registered as a health hit, reducing Player2 from 100 to 45. |
+| Contested channel | Player2 received channeling, then cancelled and the damage-interrupted notice. Player2 still had one carried gift and zero coins in both client and server reads. |
+| Successful retry | Same gift banked for +8 coins, carry fell to zero, and the active expedition ended with deployed gear secured and Player2 returned to the Outpost. Player1 remained at zero coins. |
+| Cross-client sleigh and elf | Both clients sampled the local animation driven by the replicated beacon. Sleigh descended from Y 36.6 / 40.7 to about 13, the elf cycled down to Y 1.7 / 1.2, and both clients observed ascent and cleanup after payout. |
+
+The temporary fixture was removed before the final preview save. The previous preview and evidence remain in the CC02 recovery directory. Outpost wall traversal and matched client/server performance sampling remain open from the earlier recovery.
