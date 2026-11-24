@@ -111,7 +111,12 @@ function Inventory.Migrate(record: unknown, settings: Settings, items: { [string
 end
 
 -- Loadout keys: unique, known, at most LOADOUT_SLOTS, owned in the stash. Only while home.
-function Inventory.SetLoadout(record: Record, keys: unknown, settings: Settings, items: { [string]: any }): (boolean, string?)
+function Inventory.SetLoadout(
+	record: Record,
+	keys: unknown,
+	settings: Settings,
+	items: { [string]: any }
+): (boolean, string?)
 	if record.expedition.active then
 		return false, "deployed"
 	end
@@ -194,7 +199,10 @@ function Inventory.Deploy(record: Record, settings: Settings): (number?, Counts?
 	if next(deployed) == nil then
 		deployed[settings.RECOVERY_ITEM] = 1
 		record.recoveryKits += 1
-		if not table.find(record.loadout, settings.RECOVERY_ITEM) and #record.loadout < settings.LOADOUT_SLOTS then
+		if
+			not table.find(record.loadout, settings.RECOVERY_ITEM)
+			and #record.loadout < settings.LOADOUT_SLOTS
+		then
 			table.insert(record.loadout, settings.RECOVERY_ITEM)
 		end
 	end

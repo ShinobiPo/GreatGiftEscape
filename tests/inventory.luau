@@ -40,7 +40,9 @@ assert(Inventory.SetLoadout(r, {}, S, items), "empty loadout allowed (recovery k
 r = Inventory.New(S)
 local before = total(r)
 local id = assert(Inventory.Deploy(r, S))
-assert(r.expedition.active and r.expedition.deployed.StockingSMG == 1 and r.expedition.deployed.NorthStar == 1)
+assert(
+	r.expedition.active and r.expedition.deployed.StockingSMG == 1 and r.expedition.deployed.NorthStar == 1
+)
 assert(r.stash.StockingSMG == nil and r.stash.NorthStar == nil and r.stash.GingerbreadBreaker == 1)
 assert(total(r) == before, "deploy conserves items")
 assert(Inventory.Deploy(r, S) == nil, "already deployed")

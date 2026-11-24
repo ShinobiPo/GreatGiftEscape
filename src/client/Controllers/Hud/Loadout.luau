@@ -69,8 +69,15 @@ function Loadout.Create(
 		UDim2.fromOffset(260, 14)
 	)
 	kicker.Text = "SANTA'S OUTPOST"
-	local title =
-		Theme.Text(panel, "Title", Theme.Display, 24, C.Snow, UDim2.fromOffset(18, 26), UDim2.fromOffset(260, 30))
+	local title = Theme.Text(
+		panel,
+		"Title",
+		Theme.Display,
+		24,
+		C.Snow,
+		UDim2.fromOffset(18, 26),
+		UDim2.fromOffset(260, 30)
+	)
 	title.Text = "LOADOUT"
 	local status = Theme.Text(
 		panel,
@@ -95,15 +102,8 @@ function Loadout.Create(
 	corner(close, 8)
 	close.Parent = panel
 
-	local footer = Theme.Text(
-		panel,
-		"Footer",
-		Theme.UI,
-		12,
-		C.Muted,
-		UDim2.new(0, 18, 1, -46),
-		UDim2.new(1, -36, 0, 36)
-	)
+	local footer =
+		Theme.Text(panel, "Footer", Theme.UI, 12, C.Muted, UDim2.new(0, 18, 1, -46), UDim2.new(1, -36, 0, 36))
 	footer.TextWrapped = true
 	footer.TextTruncate = Enum.TextTruncate.None
 	footer.Text = string.format(
@@ -113,7 +113,8 @@ function Loadout.Create(
 
 	type Row = { button: TextButton, stroke: UIStroke, count: TextLabel, action: TextLabel }
 	local rows: { [string]: Row } = {}
-	local snapshot: { [string]: any } = { stash = {}, loadout = {}, active = false, deployed = {}, found = {} }
+	local snapshot: { [string]: any } =
+		{ stash = {}, loadout = {}, active = false, deployed = {}, found = {} }
 
 	local function selected(key: string): boolean
 		return table.find(snapshot.loadout, key) ~= nil
@@ -159,11 +160,25 @@ function Loadout.Create(
 		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 		stroke.Color = C.Stroke
 		stroke.Parent = button
-		local name =
-			Theme.Text(button, "Name", Theme.UIBold, 15, C.Snow, UDim2.fromOffset(14, 7), UDim2.new(1, -140, 0, 20))
+		local name = Theme.Text(
+			button,
+			"Name",
+			Theme.UIBold,
+			15,
+			C.Snow,
+			UDim2.fromOffset(14, 7),
+			UDim2.new(1, -140, 0, 20)
+		)
 		name.Text = if weapon then weapon.label else key
-		local count =
-			Theme.Text(button, "Count", Theme.UI, 12, C.Muted, UDim2.fromOffset(14, 28), UDim2.new(1, -140, 0, 16))
+		local count = Theme.Text(
+			button,
+			"Count",
+			Theme.UI,
+			12,
+			C.Muted,
+			UDim2.fromOffset(14, 28),
+			UDim2.new(1, -140, 0, 16)
+		)
 		local action = Theme.Text(
 			button,
 			"Action",

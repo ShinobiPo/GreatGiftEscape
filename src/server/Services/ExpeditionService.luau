@@ -259,7 +259,12 @@ function ExpeditionService.Start()
 				combat.Reissue(player)
 			end
 		else
-			say(player, if reason == "deployed" then "Change your loadout at Santa's Outpost." else "Loadout not available.")
+			say(
+				player,
+				if reason == "deployed"
+					then "Change your loadout at Santa's Outpost."
+					else "Loadout not available."
+			)
 		end
 		push(player)
 	end)
