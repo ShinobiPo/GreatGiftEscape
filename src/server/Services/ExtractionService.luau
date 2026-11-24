@@ -490,7 +490,11 @@ function ExtractionService.Start()
 						"extraction",
 						if expedition
 							then string.format("Extracted %d gifts. +%d coins.", count, value)
-							else string.format("Extracted %d gifts. +%d coins. Get to cover!", count, value)
+							else string.format(
+								"Extracted %d gifts. +%d coins. Get to cover!",
+								count,
+								value
+							)
 					)
 					-- Secures carried equipment and flies the player home (same non-yielding step).
 					if expedition then
