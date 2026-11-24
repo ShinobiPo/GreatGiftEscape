@@ -455,13 +455,13 @@ function WeaponFX.Start()
 		if joint ~= waist then
 			waist, waistBase = joint, joint.C0
 		end
-		local base = waistBase :: CFrame
+		local rest = waistBase :: CFrame
 		local camera = Workspace.CurrentCamera
 		if armed and camera then
 			local pitch = math.clamp(math.asin(camera.CFrame.LookVector.Y), -0.8, 0.8)
-			joint.C0 = base * CFrame.Angles(pitch * 0.55, 0, 0)
-		elseif joint.C0 ~= base then
-			joint.C0 = base
+			joint.C0 = rest * CFrame.Angles(pitch * 0.55, 0, 0)
+		elseif joint.C0 ~= rest then
+			joint.C0 = rest
 		end
 	end
 
