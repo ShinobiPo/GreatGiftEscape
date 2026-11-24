@@ -78,7 +78,10 @@ jobs:
         run: luau tests/weapon-shapes.luau
 
       - name: Weapon pose timeline tests
-        run: luau tests/weapon-pose.luau
+        run: luau tests/weapon-pose.luau tests/inventory.luau
+
+      - name: Inventory and expedition transaction tests
+        run: luau tests/inventory.luau
 
       - name: Versions
         run: rojo --version && selene --version && stylua --version

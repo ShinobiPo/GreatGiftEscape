@@ -17,6 +17,7 @@ type RoundService = typeof(require(script.Parent.RoundService))
 type MovementGuard = typeof(require(script.Parent.MovementGuard))
 local movement: MovementGuard
 local data: DataService
+local expedition: any = nil -- ExpeditionService: presents may also hold a blaster
 local round: RoundService
 local PresentService = {}
 local resetWorld: (() -> number)? = nil
@@ -30,6 +31,7 @@ function PresentService.Init(services: { [string]: any })
 	data = services.DataService
 	movement = services.MovementGuard
 	round = services.RoundService
+	expedition = services.ExpeditionService
 end
 
 function PresentService.Start()
@@ -224,6 +226,9 @@ function PresentService.Start()
 
 			local carried = data.GetCarriedCount(player)
 			carryChanged:FireClient(player, carried, state.capacity)
+			if expedition then
+				expedition.OnPresentCollected(player, typeId)
+			end
 			Log.info(
 				"PresentService",
 				string.format(

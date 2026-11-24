@@ -31,6 +31,7 @@ local ORDER = {
 	"VillainService",
 	"VillageInteractionService",
 	"BuildingService",
+	"ExpeditionService",
 	"CombatService",
 	"RoundService",
 }

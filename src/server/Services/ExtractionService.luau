@@ -122,6 +122,7 @@ type ShieldService = typeof(require(script.Parent.ShieldService))
 local data: DataService
 local round: RoundService
 local movement: MovementGuard
+local expedition: any = nil -- ExpeditionService: secures carried equipment on extraction
 local shields: ShieldService?
 
 function ExtractionService.Init(services: { [string]: any })
@@ -129,6 +130,7 @@ function ExtractionService.Init(services: { [string]: any })
 	round = services.RoundService
 	movement = services.MovementGuard
 	shields = services.ShieldService
+	expedition = services.ExpeditionService
 end
 
 function ExtractionService.Start()
@@ -476,6 +478,9 @@ function ExtractionService.Start()
 				if status == "completed" then
 					nextProgress[player] = nil
 					local count, value, coins, capacity = data.BankCarried(player)
+					if expedition then
+						expedition.OnExtracted(player)
+					end
 					arrivalShown[player] = nil
 					escapeUntil[player] = now + config.ESCAPE_SECONDS
 					restore(player)

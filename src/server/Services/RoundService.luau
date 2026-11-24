@@ -18,6 +18,7 @@ type MovementGuard = typeof(require(script.Parent.MovementGuard))
 local data: DataService
 local presents: PresentService
 local movement: MovementGuard
+local expedition: any = nil -- ExpeditionService: round-end recall of deployed gear
 
 local INTERMISSION, ROUND, RESULTS = "Intermission", "Round", "Results"
 local phaseChanged = Instance.new("BindableEvent")
@@ -28,6 +29,7 @@ function RoundService.Init(services: { [string]: any })
 	data = services.DataService
 	presents = services.PresentService
 	movement = services.MovementGuard
+	expedition = services.ExpeditionService
 end
 
 function RoundService.GetState(): (string, number)
@@ -87,6 +89,9 @@ function RoundService.Start()
 
 	local function endRound(players: { Player }): Leaderboard.Rankings
 		local rankings = Leaderboard.Build(data.FinishRound(), config.RESULTS_TOP_N)
+		if expedition then
+			expedition.RecallAll()
+		end
 		local cleared, affected = 0, 0
 		for _, player in players do
 			local removed = data.ClearCarried(player)

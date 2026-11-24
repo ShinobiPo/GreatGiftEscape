@@ -22,6 +22,9 @@ Remotes.EXTRACTION_CHANGED = "ExtractionChanged"
 Remotes.DANGER_CHANGED = "DangerChanged"
 Remotes.REWARD_GRANTED = "RewardGranted"
 Remotes.TREE_CHANGED = "TreeChanged"
+Remotes.INVENTORY_CHANGED = "InventoryChanged"
+Remotes.SET_LOADOUT = "SetLoadout"
+Remotes.GET_INVENTORY = "GetInventory"
 
 Remotes.Events = {
 	Remotes.COMBAT_FIRE, -- client -> server: (unit direction: Vector3)
@@ -39,10 +42,13 @@ Remotes.Events = {
 	Remotes.DANGER_CHANGED, -- server -> client: (level: string)
 	Remotes.REWARD_GRANTED, -- server -> client: (tier: string, coins: number, ornaments: number)
 	Remotes.TREE_CHANGED, -- server -> client: (ownerUserId: number, stage: number)
+	Remotes.INVENTORY_CHANGED, -- server -> client: (snapshot: { stash, loadout, active, deployed, found })
+	Remotes.SET_LOADOUT, -- client -> server: (keys: { string }) intent, validated against owned items
 }
 
 Remotes.Functions = {
 	Remotes.GET_PLAYER_STATE, -- client -> server: () -> { coins, carried, capacity }
+	Remotes.GET_INVENTORY, -- client -> server: () -> inventory snapshot
 }
 
 return Remotes

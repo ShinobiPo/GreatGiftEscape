@@ -1,0 +1,313 @@
+--!strict
+-- Equipment ownership and expeditions (vertical slice 1, see docs/Game_Design.md "Expedition loop").
+--
+-- Santa's Outpost is home: blasters held there are the loadout, owned in the stash and never at risk.
+-- Leaving the Outpost during a round deploys: one of each loadout item moves into escrow. Elimination
+-- (or leaving the server) forfeits the escrow plus any unsecured finds; a completed extraction secures
+-- them into the stash and flies the player home; round end recalls deployed gear and drops finds.
+-- All transactions are the pure, non-yielding Shared.Expedition.Inventory functions keyed by an
+-- expedition id, so repeated or late events cannot duplicate or wipe items.
+--
+-- Storage: per-server in-memory records (isolated development data). The DataStore adapter is not
+-- enabled; docs/Data_Schema.md has the v1 → v2 migration plan for when the owner approves it.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Remotes = require(Shared.Remotes)
+local Combat = require(Shared.Config.Combat)
+local settings = require(Shared.Config.Expedition)
+local Inventory = require(Shared.Expedition.Inventory)
+local Zones = require(Shared.World.Zones)
+local Log = require(Shared.Util.Log)
+
+local ExpeditionService = {}
+
+type Record = Inventory.Record
+
+local S = settings :: any
+local items = Combat.Weapons
+local records: { [number]: Record } = {} -- by UserId; survives rejoining this server
+local random = Random.new()
+
+local combat: any = nil
+local round: any = nil
+local movement: any = nil
+local changed: RemoteEvent? = nil
+local notice: RemoteEvent? = nil
+
+local function label(counts: { [string]: number }): string
+	local names = {}
+	for key, count in counts do
+		local weapon = (items :: any)[key]
+		local name = if weapon then weapon.label else key
+		table.insert(names, if count > 1 then string.format("%s ×%d", name, count) else name)
+	end
+	table.sort(names)
+	return if #names > 0 then table.concat(names, ", ") else "nothing"
+end
+
+local scratch: { [number]: Record } = {} -- temporary records for players whose stored data was unreadable
+
+-- The player's record, created (or migrated) on first use. Unreadable data is never overwritten.
+local function recordOf(player: Player): Record?
+	if player.Parent ~= Players then
+		return records[player.UserId] or scratch[player.UserId]
+	end
+	local existing = records[player.UserId]
+	if existing then
+		return existing
+	end
+	if scratch[player.UserId] then
+		return scratch[player.UserId]
+	end
+	local migrated = Inventory.Migrate(existing, S, items)
+	if migrated then
+		records[player.UserId] = migrated
+		return migrated
+	end
+	Log.info("ExpeditionService", "unreadable inventory kept aside for", player.UserId)
+	local temporary = Inventory.New(S)
+	scratch[player.UserId] = temporary
+	return temporary
+end
+
+local function push(player: Player)
+	local record = recordOf(player)
+	if record and changed then
+		changed:FireClient(player, Inventory.Snapshot(record))
+	end
+end
+
+local function say(player: Player, text: string)
+	if notice then
+		notice:FireClient(player, "expedition", text)
+	end
+end
+
+-- Keys the player's blasters should be right now (CombatService issues these tools).
+function ExpeditionService.Equipment(player: Player): { string }
+	local record = recordOf(player)
+	return if record then Inventory.Equipment(record, S) else { settings.RECOVERY_ITEM }
+end
+
+function ExpeditionService.Snapshot(player: Player): { [string]: any }?
+	local record = recordOf(player)
+	return if record then Inventory.Snapshot(record) else nil
+end
+
+local function lose(player: Player, reason: string)
+	local record = recordOf(player)
+	if not record or not record.expedition.active then
+		return
+	end
+	local lost = Inventory.Lose(record, record.expedition.id)
+	if lost then
+		Log.info("ExpeditionService", string.format("%s %d lost %s", reason, player.UserId, label(lost)))
+		say(player, "Eliminated. Lost: " .. label(lost) .. ".")
+		push(player)
+	end
+end
+
+-- Field find (a present may also hold a blaster). Unsecured until extraction.
+function ExpeditionService.OnPresentCollected(player: Player, typeId: string)
+	local record = recordOf(player)
+	local find = (settings.PRESENT_FINDS :: any)[typeId]
+	if not record or not find or not record.expedition.active or random:NextNumber() >= find.chance then
+		return
+	end
+	if Inventory.Find(record, record.expedition.id, find.item, items) then
+		local weapon = (items :: any)[find.item]
+		say(player, string.format("Found a %s! Extract to keep it.", weapon.label))
+		Log.info("ExpeditionService", string.format("find %s by %d", find.item, player.UserId))
+		if combat then
+			combat.Reissue(player)
+		end
+		push(player)
+	end
+end
+
+local function sendHome(player: Player)
+	local lobby = Workspace:FindFirstChild("LobbySpawn")
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not lobby or not lobby:IsA("BasePart") or not character or not root or not root:IsA("BasePart") then
+		return
+	end
+	if not humanoid or humanoid.Health <= 0 then
+		return
+	end
+	local height = lobby.Size.Y / 2 + root.Size.Y / 2 + humanoid.HipHeight + 0.5
+	local destination = lobby.CFrame + Vector3.new(0, height, 0)
+	if movement then
+		movement.Rebase(player, destination.Position)
+	end
+	character:PivotTo(destination * root.CFrame:ToObjectSpace(character:GetPivot()))
+	root.AssemblyLinearVelocity = Vector3.zero
+end
+
+-- Called by ExtractionService in the same non-yielding path that banks the gifts.
+function ExpeditionService.OnExtracted(player: Player)
+	local record = recordOf(player)
+	if not record or not record.expedition.active then
+		return
+	end
+	local secured = Inventory.Extract(record, record.expedition.id, S)
+	if secured then
+		Log.info("ExpeditionService", string.format("extract %d secured %s", player.UserId, label(secured)))
+		say(player, "Santa flew you home. Secured: " .. label(secured) .. ".")
+		push(player)
+		-- Santa's sleigh carries the player back to the Outpost (the expedition is over).
+		task.defer(function()
+			sendHome(player)
+			if combat then
+				combat.Reissue(player)
+			end
+		end)
+	end
+end
+
+-- Round end: living deployed players get their deployed gear back; unsecured finds are lost.
+function ExpeditionService.RecallAll()
+	if not settings.RECALL_ON_ROUND_END then
+		return
+	end
+	for _, player in Players:GetPlayers() do
+		local record = recordOf(player)
+		if record and record.expedition.active then
+			local returned, dropped = Inventory.Recall(record, record.expedition.id, S)
+			if returned then
+				local text = "Round over. Returned to your stash: " .. label(returned) .. "."
+				if dropped and next(dropped) then
+					text ..= " Unsecured finds lost: " .. label(dropped) .. "."
+				end
+				say(player, text)
+				push(player)
+				if combat then
+					task.defer(combat.Reissue, player)
+				end
+			end
+		end
+	end
+end
+
+function ExpeditionService.Init(services: { [string]: any })
+	combat = services.CombatService
+	round = services.RoundService
+	movement = services.MovementGuard
+end
+
+function ExpeditionService.Start()
+	local folder = ReplicatedStorage:WaitForChild(Remotes.FOLDER_NAME)
+	changed = folder:WaitForChild(Remotes.INVENTORY_CHANGED) :: RemoteEvent
+	notice = folder:WaitForChild(Remotes.NOTICE) :: RemoteEvent
+	local getInventory = folder:WaitForChild(Remotes.GET_INVENTORY) :: RemoteFunction
+	local setLoadout = folder:WaitForChild(Remotes.SET_LOADOUT) :: RemoteEvent
+	local lastRequest: { [Player]: number } = {}
+
+	local function watch(player: Player, character: Model)
+		local humanoid = character:WaitForChild("Humanoid", 10)
+		if humanoid and humanoid:IsA("Humanoid") then
+			humanoid.Died:Once(function()
+				lose(player, "eliminated")
+			end)
+		end
+	end
+
+	local function join(player: Player)
+		recordOf(player)
+		player.CharacterAdded:Connect(function(character)
+			watch(player, character)
+		end)
+		if player.Character then
+			task.spawn(watch, player, player.Character)
+		end
+		push(player)
+	end
+
+	Players.PlayerAdded:Connect(join)
+	for _, player in Players:GetPlayers() do
+		task.spawn(join, player)
+	end
+	Players.PlayerRemoving:Connect(function(player)
+		if settings.FORFEIT_ON_LEAVE then
+			lose(player, "left while deployed:")
+		end
+		lastRequest[player] = nil
+	end)
+
+	getInventory.OnServerInvoke = function(player: Player)
+		return ExpeditionService.Snapshot(player)
+	end
+
+	setLoadout.OnServerEvent:Connect(function(player: Player, keys: unknown)
+		local now = os.clock()
+		if now - (lastRequest[player] or -math.huge) < 1 / settings.SET_LOADOUT_PER_SECOND then
+			return
+		end
+		lastRequest[player] = now
+		local record = recordOf(player)
+		if not record then
+			return
+		end
+		local ok, reason = Inventory.SetLoadout(record, keys, S, items)
+		if ok then
+			if combat then
+				combat.Reissue(player)
+			end
+		else
+			say(player, if reason == "deployed" then "Change your loadout at Santa's Outpost." else "Loadout not available.")
+		end
+		push(player)
+	end)
+
+	-- Deployment: leaving the Outpost safe zone while a round is running.
+	local nextCheck = 0
+	RunService.Heartbeat:Connect(function()
+		local now = os.clock()
+		if now < nextCheck then
+			return
+		end
+		nextCheck = now + 0.2
+		if round and not round.IsRoundActive() then
+			return
+		end
+		for _, player in Players:GetPlayers() do
+			local record = recordOf(player)
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+			if
+				record
+				and not record.expedition.active
+				and root
+				and root:IsA("BasePart")
+				and humanoid
+				and humanoid.Health > 0
+			then
+				local p = root.Position
+				if not Zones.IsInSafeZone({ x = p.X, y = p.Y, z = p.Z }) then
+					local before = table.concat(Inventory.Equipment(record, S), ",")
+					local id, deployed = Inventory.Deploy(record, S)
+					if id and deployed then
+						Log.info(
+							"ExpeditionService",
+							string.format("deploy %d expedition %d: %s", player.UserId, id, label(deployed))
+						)
+						say(player, "Deployed: " .. label(deployed) .. ". Extract to keep your gear.")
+						push(player)
+						-- Tools only change when a recovery kit was issued.
+						if combat and table.concat(Inventory.Equipment(record, S), ",") ~= before then
+							combat.Reissue(player)
+						end
+					end
+				end
+			end
+		end
+	end)
+end
+
+return ExpeditionService

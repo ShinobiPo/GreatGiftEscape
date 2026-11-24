@@ -19,6 +19,7 @@ local HudModel = require(Shared.Hud.HudModel)
 local ResultsPanel = require(script.Parent.ResultsPanel)
 local Theme = require(script.Parent.Hud.Theme)
 local ShieldShop = require(script.Parent.Hud.ShieldShop)
+local LoadoutPanel = require(script.Parent.Hud.Loadout)
 local Shields = require(Shared.Config.Shields)
 
 local HudController = {}
@@ -105,6 +106,13 @@ function HudController.Start()
 	list(bottomCenter, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Center)
 	list(topLeft, Enum.FillDirection.Vertical, Enum.HorizontalAlignment.Left)
 	local shop: ShieldShop.Shop? = ShieldShop.Create(topLeft, root, purchaseShield)
+	local loadout = LoadoutPanel.Create(
+		topLeft,
+		root,
+		folder:WaitForChild(Remotes.SET_LOADOUT) :: RemoteEvent,
+		folder:WaitForChild(Remotes.INVENTORY_CHANGED) :: RemoteEvent,
+		folder:WaitForChild(Remotes.GET_INVENTORY) :: RemoteFunction
+	)
 
 	local function rescale()
 		local camera = Workspace.CurrentCamera
@@ -130,6 +138,7 @@ function HudController.Start()
 		if shop then
 			shop.Fit(view)
 		end
+		loadout.Fit(view)
 	end
 
 	-- HUD/Signal Chip: current risk zone.
@@ -769,6 +778,7 @@ function HudController.Start()
 		stroke.Color = if kind == "caught"
 			then C.Cranberry
 			elseif kind == "extraction" then C.Gold
+			elseif kind == "expedition" then C.Cyan
 			else C.Stroke
 		toast.Visible = true
 		task.delay(hudConfig.NOTICE_SECONDS, function()
@@ -835,6 +845,7 @@ function HudController.Start()
 			if shop then
 				shop.SetInOutpost(zone.risk == "Safe")
 			end
+			loadout.SetInOutpost(zone.risk == "Safe")
 		end
 
 		local guards = {}
