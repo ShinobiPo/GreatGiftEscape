@@ -8,8 +8,9 @@
 -- All transactions are the pure, non-yielding Shared.Expedition.Inventory functions keyed by an
 -- expedition id, so repeated or late events cannot duplicate or wipe items.
 --
--- Storage: per-server in-memory records (isolated development data). The DataStore adapter is not
--- enabled; docs/Data_Schema.md has the v1 → v2 migration plan for when the owner approves it.
+-- Storage: the inventory lives in the player's saved profile (ProfileService, DEV store). Until the
+-- profile has loaded the player holds a starter kit and cannot deploy. A profile that loads with an
+-- active expedition (the previous session ended while deployed) is resolved as lost.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -29,10 +30,10 @@ type Record = Inventory.Record
 
 local S = settings :: any
 local items = Combat.Weapons
-local records: { [number]: Record } = {} -- by UserId; survives rejoining this server
 local random = Random.new()
 
 local combat: any = nil
+local profiles: any = nil
 local round: any = nil
 local movement: any = nil
 local changed: RemoteEvent? = nil
@@ -49,29 +50,34 @@ local function label(counts: { [string]: number }): string
 	return if #names > 0 then table.concat(names, ", ") else "nothing"
 end
 
-local scratch: { [number]: Record } = {} -- temporary records for players whose stored data was unreadable
+local pending: { [Player]: Record } = {} -- starter kit shown until the saved profile loads
 
--- The player's record, created (or migrated) on first use. Unreadable data is never overwritten.
+-- The player's inventory: the loaded profile's, or a starter record while it loads.
 local function recordOf(player: Player): Record?
+	local profile = profiles and profiles.Get(player)
+	if profile then
+		pending[player] = nil
+		return profile.inventory
+	end
 	if player.Parent ~= Players then
-		return records[player.UserId] or scratch[player.UserId]
+		return nil
 	end
-	local existing = records[player.UserId]
-	if existing then
-		return existing
+	local record = pending[player]
+	if not record then
+		record = Inventory.New(S)
+		pending[player] = record
 	end
-	if scratch[player.UserId] then
-		return scratch[player.UserId]
+	return record
+end
+
+local function loaded(player: Player): boolean
+	return profiles ~= nil and profiles.Get(player) ~= nil
+end
+
+local function save(player: Player, reason: string)
+	if profiles then
+		profiles.SaveSoon(player, reason)
 	end
-	local migrated = Inventory.Migrate(existing, S, items)
-	if migrated then
-		records[player.UserId] = migrated
-		return migrated
-	end
-	Log.info("ExpeditionService", "unreadable inventory kept aside for", player.UserId)
-	local temporary = Inventory.New(S)
-	scratch[player.UserId] = temporary
-	return temporary
 end
 
 local function push(player: Player)
@@ -108,6 +114,7 @@ local function lose(player: Player, reason: string)
 		Log.info("ExpeditionService", string.format("%s %d lost %s", reason, player.UserId, label(lost)))
 		say(player, "Eliminated. Lost: " .. label(lost) .. ".")
 		push(player)
+		save(player, "eliminated")
 	end
 end
 
@@ -160,6 +167,7 @@ function ExpeditionService.OnExtracted(player: Player)
 		Log.info("ExpeditionService", string.format("extract %d secured %s", player.UserId, label(secured)))
 		say(player, "Santa flew you home. Secured: " .. label(secured) .. ".")
 		push(player)
+		save(player, "extraction")
 		-- Santa's sleigh carries the player back to the Outpost (the expedition is over).
 		task.defer(function()
 			sendHome(player)
@@ -186,6 +194,7 @@ function ExpeditionService.RecallAll()
 				end
 				say(player, text)
 				push(player)
+				save(player, "round recall")
 				if combat then
 					task.defer(combat.Reissue, player)
 				end
@@ -196,6 +205,7 @@ end
 
 function ExpeditionService.Init(services: { [string]: any })
 	combat = services.CombatService
+	profiles = services.ProfileService
 	round = services.RoundService
 	movement = services.MovementGuard
 end
@@ -226,6 +236,24 @@ function ExpeditionService.Start()
 			task.spawn(watch, player, player.Character)
 		end
 		push(player)
+		-- Swap the starter kit for the saved inventory once the profile loads.
+		local profile = profiles and profiles.Wait(player)
+		if not profile or player.Parent ~= Players then
+			return
+		end
+		local record = profile.inventory
+		if record.expedition.active then
+			-- The previous session ended while deployed (left or crashed): that gear is forfeit.
+			local lost = Inventory.Lose(record, record.expedition.id)
+			if lost then
+				say(player, "Your last expedition ended while deployed. Lost: " .. label(lost) .. ".")
+				save(player, "resolve deployed")
+			end
+		end
+		push(player)
+		if combat then
+			combat.Reissue(player)
+		end
 	end
 
 	Players.PlayerAdded:Connect(join)
@@ -237,6 +265,10 @@ function ExpeditionService.Start()
 			lose(player, "left while deployed:")
 		end
 		lastRequest[player] = nil
+		pending[player] = nil
+		if profiles then
+			profiles.Release(player)
+		end
 	end)
 
 	getInventory.OnServerInvoke = function(player: Player)
@@ -258,6 +290,7 @@ function ExpeditionService.Start()
 			if combat then
 				combat.Reissue(player)
 			end
+			save(player, "loadout")
 		else
 			say(
 				player,
@@ -287,6 +320,7 @@ function ExpeditionService.Start()
 			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 			if
 				record
+				and loaded(player)
 				and not record.expedition.active
 				and root
 				and root:IsA("BasePart")
@@ -304,6 +338,7 @@ function ExpeditionService.Start()
 						)
 						say(player, "Deployed: " .. label(deployed) .. ". Extract to keep your gear.")
 						push(player)
+						save(player, "deploy")
 						-- Tools only change when a recovery kit was issued.
 						if combat and table.concat(Inventory.Equipment(record, S), ",") ~= before then
 							combat.Reissue(player)

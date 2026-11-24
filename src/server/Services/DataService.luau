@@ -31,11 +31,16 @@ local DataService = {
 	FinishRound = sessions.FinishRound,
 	StealCarried = sessions.StealCarried,
 	SpendCoins = sessions.SpendCoins,
+	AddCoins = sessions.AddCoins,
 }
 
 export type PlayerState = PlayerSessions.PlayerState
 
-function DataService.Init(_services: { [string]: any }) end
+local profiles: any = nil -- ProfileService: copies secured coins into the profile before leaving
+
+function DataService.Init(services: { [string]: any })
+	profiles = services.ProfileService
+end
 
 function DataService.Start()
 	local folder = ReplicatedStorage:WaitForChild(Remotes.FOLDER_NAME)
@@ -54,6 +59,9 @@ function DataService.Start()
 
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	Players.PlayerRemoving:Connect(function(player)
+		if profiles then
+			profiles.Capture(player)
+		end
 		if sessions.Leave(player) then
 			Log.info("DataService", "cleared state for", player.UserId)
 		end
