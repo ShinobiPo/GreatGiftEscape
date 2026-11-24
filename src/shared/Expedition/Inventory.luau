@@ -151,6 +151,30 @@ function Inventory.SetLoadout(
 	return true, nil
 end
 
+-- Loadout items the player still owns; if none, owned stash items fill the slots (sorted, so it is
+-- deterministic) before a recovery kit is needed.
+local function usable(record: Record, settings: Settings): { string }
+	local out = {}
+	for _, key in record.loadout do
+		if (record.stash[key] or 0) > 0 and not table.find(out, key) then
+			table.insert(out, key)
+		end
+	end
+	if #out == 0 then
+		local owned = {}
+		for key, count in record.stash do
+			if count > 0 then
+				table.insert(owned, key)
+			end
+		end
+		table.sort(owned)
+		for index = 1, math.min(#owned, settings.LOADOUT_SLOTS) do
+			table.insert(out, owned[index])
+		end
+	end
+	return out
+end
+
 -- What the player should hold right now (in loadout order while home).
 function Inventory.Equipment(record: Record, settings: Settings): { string }
 	local out = {}
@@ -172,10 +196,8 @@ function Inventory.Equipment(record: Record, settings: Settings): { string }
 		end
 		return out
 	end
-	for _, key in record.loadout do
-		if (record.stash[key] or 0) > 0 then
-			table.insert(out, key)
-		end
+	for _, key in usable(record, settings) do
+		table.insert(out, key)
 	end
 	if #out == 0 then
 		table.insert(out, settings.RECOVERY_ITEM) -- issued by Deploy as a recovery kit if still empty
@@ -183,18 +205,16 @@ function Inventory.Equipment(record: Record, settings: Settings): { string }
 	return out
 end
 
--- Starts an expedition: escrows one of each owned loadout item. A player who owns nothing in their
--- loadout receives a recovery kit first. Returns the expedition id, or nil if already deployed.
+-- Starts an expedition: escrows one of each usable loadout item. A player who owns no blaster at all
+-- receives a recovery kit first. Returns the expedition id, or nil if already deployed.
 function Inventory.Deploy(record: Record, settings: Settings): (number?, Counts?)
 	if record.expedition.active then
 		return nil, nil
 	end
 	local deployed: Counts = {}
-	for _, key in record.loadout do
-		if (record.stash[key] or 0) > 0 and not deployed[key] then
-			record.stash[key] -= 1
-			deployed[key] = 1
-		end
+	for _, key in usable(record, settings) do
+		record.stash[key] -= 1
+		deployed[key] = 1
 	end
 	if next(deployed) == nil then
 		deployed[settings.RECOVERY_ITEM] = 1

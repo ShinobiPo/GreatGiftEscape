@@ -81,6 +81,14 @@ assert(returned and returned.NorthStar == 1 and dropped and dropped.GingerbreadB
 assert(r.stash.NorthStar == 1 and r.stash.GingerbreadBreaker == 1 and not r.expedition.active)
 assert(Inventory.Recall(r, id, S) == nil, "recall is single-shot")
 
+-- Owned stash blasters fill an emptied loadout before any recovery kit.
+r = Inventory.New(S)
+r.stash = { GingerbreadBreaker = 1 }
+r.loadout = { "StockingSMG", "NorthStar" }
+assert(Inventory.Equipment(r, S)[1] == "GingerbreadBreaker", "owned blaster used")
+id = assert(Inventory.Deploy(r, S))
+assert(r.expedition.deployed.GingerbreadBreaker == 1 and r.recoveryKits == 0, "no recovery kit needed")
+
 -- Recovery kit: a player who lost everything can always deploy a common blaster.
 r = Inventory.New(S)
 r.stash = {}
