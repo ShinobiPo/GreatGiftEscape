@@ -1,8 +1,7 @@
 --!strict
 -- Weapon-specific dynamic crosshair (client presentation only). North Star: dot inside a settling ring;
 -- Gingerbread Breaker: wide scatter ring with four pellet ticks; Jingle Blitz: tight four-line cross.
--- The gap blooms on each shot and while moving, then settles. Follows the mouse on desktop and sits at
--- the screen centre on touch, where shots aim along the camera.
+-- The gap blooms on each shot and while moving, then settles. AimPoint owns viewport coordinates.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -11,6 +10,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local config = require(Shared.Config.Combat)
+local AimPoint = require(script.Parent.AimPoint)
 
 local Crosshair = {}
 
@@ -103,13 +103,13 @@ function Crosshair.Start()
 			return
 		end
 		local camera = Workspace.CurrentCamera
-		local where = if UserInputService.MouseEnabled and not UserInputService.TouchEnabled
-			then UserInputService:GetMouseLocation()
-			elseif camera then camera.ViewportSize / 2
-			else Vector2.zero
+		if not camera then
+			return
+		end
+		local where = AimPoint.ScreenPoint(camera)
 		root.Position = UDim2.fromOffset(where.X, where.Y)
 		local moving = humanoid and humanoid.MoveDirection.Magnitude > 0.1
-		local gap = spec.gap + bloom + (if moving then spec.gap * 0.35 else 0)
+		local gap = math.min(spec.maxGap, spec.gap + bloom + (if moving then spec.gap * 0.35 else 0))
 		local reloading = tool and tool:GetAttribute("Reloading")
 		local alpha = if reloading then 0.65 else 0
 		local style = spec.style
