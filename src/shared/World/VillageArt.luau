@@ -435,7 +435,8 @@ function Art.Build(village: Folder, outpost: Folder, tag: Tag)
 	box(hub, "Workshop Fascia", 0, 6.15, 118.63, 28, 1.1, 0.42, timber, Enum.Material.Wood)
 	for _, side in { -1, 1 } do
 		box(hub, "Shop Frame", side * 14, 4.8, 118.7, 0.65, 9.6, 0.6, timber, Enum.Material.Wood)
-		local pane = box(hub, "Shop Amber Panel", side * 8.6, 3.9, 118.66, 4.2, 4.2, 0.2, warm, Enum.Material.Neon)
+		local pane =
+			box(hub, "Shop Amber Panel", side * 8.6, 3.9, 118.66, 4.2, 4.2, 0.2, warm, Enum.Material.Neon)
 		pane.Transparency = 0.24
 		box(hub, "Shop Sill", side * 8.6, 1.78, 118.45, 4.6, 0.26, 0.42, pine)
 	end
