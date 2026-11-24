@@ -25,7 +25,7 @@ The world expansion (pillar 7 in [[Game_Design]]) is owned by the environment la
 - **Random deploy points (E5):** a `Workspace.DeploySpawns` folder of marker parts.
   - At least 12 points, at least 40 studs from each other and from extraction points, with open sky.
   - Gameplay picks one per deploy and checks it is clear of players.
-- **Interiors:**
+- **Interiors** (scale proposal in [[Map_Houses_Evaluation]]):
   - doors at least 5 studs wide and ceilings at least 12 studs (villain agent radius 2);
   - stairs at most 1 stud rise per 1.5 studs of run;
   - every room has two exits;
