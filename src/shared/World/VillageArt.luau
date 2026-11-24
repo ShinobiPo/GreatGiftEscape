@@ -96,7 +96,7 @@ function Art.Build(village: Folder, outpost: Folder, tag: Tag)
 		local board = box(parent, title, x, y, z, 12, 3, 0.38, color, Enum.Material.WoodPlanks)
 		local surface = Instance.new("SurfaceGui")
 		tag(surface, "Lettering")
-		surface.Face = Enum.NormalId.Back
+		surface.Face = if parent == hub then Enum.NormalId.Front else Enum.NormalId.Back
 		surface.CanvasSize = Vector2.new(480, 120)
 		surface.LightInfluence = 0.25
 		surface.Parent = board
@@ -230,7 +230,21 @@ function Art.Build(village: Folder, outpost: Folder, tag: Tag)
 	end
 
 	for _, child in village:GetChildren() do
-		if child:IsA("BasePart") and child.Name:sub(1, 6) == "Cabin_" then
+		if child:IsA("BasePart") and child.Name:sub(1, 10) == "TreeMarket" then
+			local p, size = child.Position, child.Size
+			child.Material = Enum.Material.WoodPlanks
+			child.Color = timber
+			local edge = p.Z + size.Z / 2
+			roof(district, p.X, 18.3, p.Z, size.X, size.Z, 0.42, pine)
+			for i = -2, 2 do
+				local stripe = if i % 2 == 0 then cranberry else snow
+				box(district, "Market Awning Stripe", p.X + i * 1.3, 11.6, edge + 0.3, 1.3, 0.36, 0.9, stripe)
+			end
+			box(district, "Market Display", p.X, 9.1, edge + 0.12, 6.6, 3.1, 0.22, darkPine)
+			for i = -1, 1 do
+				box(district, "Market Ribbon Parcel", p.X + i * 1.85, 9.1, edge + 0.3, 0.9, 1.55, 0.35, gold)
+			end
+		elseif child:IsA("BasePart") and child.Name:sub(1, 6) == "Cabin_" then
 			local p, size = child.Position, child.Size
 			local alternate = math.floor(math.abs(p.X + p.Z)) % 3
 			child.Material = Enum.Material.WoodPlanks
@@ -418,14 +432,21 @@ function Art.Build(village: Folder, outpost: Folder, tag: Tag)
 	roof(hub, 0, 18.6, 108, 37, 24, 0.28, cranberry)
 	sign(hub, "SANTA'S OUTPOST", "EQUIPMENT & SUPPLIES", 0, 13.5, 95, cranberry)
 	sign(hub, "EQUIPMENT SHOP", "LOADOUTS", 0, 7.2, 118.55, pine)
+	box(hub, "Workshop Fascia", 0, 6.15, 118.63, 28, 1.1, 0.42, timber, Enum.Material.Wood)
+	for _, side in { -1, 1 } do
+		box(hub, "Shop Frame", side * 14, 4.8, 118.7, 0.65, 9.6, 0.6, timber, Enum.Material.Wood)
+		local pane = box(hub, "Shop Amber Panel", side * 8.6, 3.9, 118.66, 4.2, 4.2, 0.2, warm, Enum.Material.Neon)
+		pane.Transparency = 0.24
+		box(hub, "Shop Sill", side * 8.6, 1.78, 118.45, 4.6, 0.26, 0.42, pine)
+	end
 	for _, side in { -1, 1 } do
 		lantern(hub, side * 7, 5, 94, warm)
 		crate(hub, side * 13.9, 114, if side < 0 then cranberry else pine)
 		box(hub, "Snow-Covered Timber Rail", side * 14.7, 4, 107, 0.48, 0.4, 16, timber, Enum.Material.Wood)
 	end
 
-	for i = 1, 11 do
-		local z = -135 + (i - 1) * 19
+	for i = 1, 9 do
+		local z = -135 + (i - 1) * 23 + (i % 3) * 2
 		for _, side in { -1, 1 } do
 			tree(district, side * (123 + i % 3), z, 0.72 + i % 4 * 0.14)
 			local mound = box(
@@ -487,9 +508,9 @@ function Art.Build(village: Folder, outpost: Folder, tag: Tag)
 end
 
 function Art.Light(lighting: Lighting, tag: Tag)
-	lighting.ClockTime = 18.15
+	lighting.ClockTime = 17.85
 	lighting.Brightness = 2
-	lighting.Ambient = Color3.fromRGB(86, 99, 128)
+	lighting.Ambient = Color3.fromRGB(95, 108, 134)
 	lighting.OutdoorAmbient = Color3.fromRGB(116, 130, 155)
 	lighting.EnvironmentDiffuseScale = 0.45
 	lighting.EnvironmentSpecularScale = 0.3
