@@ -114,7 +114,8 @@ function Crosshair.Start()
 		local alpha = if reloading then 0.65 else 0
 		local style = spec.style
 		-- Arms: up, down, left, right.
-		local offsets = { Vector2.new(0, -gap), Vector2.new(0, gap), Vector2.new(-gap, 0), Vector2.new(gap, 0) }
+		local offsets =
+			{ Vector2.new(0, -gap), Vector2.new(0, gap), Vector2.new(-gap, 0), Vector2.new(gap, 0) }
 		for index, arm in arms do
 			local offset = offsets[index]
 			arm.Position = UDim2.fromOffset(offset.X, offset.Y)

@@ -41,7 +41,10 @@ end
 assert(Policy.CanCatch(true, origin, cooldown, config.BOUNDS, config.CATCH_COOLDOWN, config.CATCH_RANGE))
 -- Founder feedback: an empty-handed player flagged hostile (within HOSTILE_RADIUS) can be attacked.
 noGifts.hostile = true
-assert(Policy.CanCatch(true, origin, noGifts, config.BOUNDS, 0, 10), "hostile empty-handed players are catchable")
+assert(
+	Policy.CanCatch(true, origin, noGifts, config.BOUNDS, 0, 10),
+	"hostile empty-handed players are catchable"
+)
 noGifts.hostile = nil
 assert(not Policy.CanCatch(true, origin, noGifts, config.BOUNDS, 0, 10))
 assert(config.ATTACK_DAMAGE > 0 and config.HOSTILE_RADIUS > 0 and config.HOSTILE_RADIUS < config.CHASE_RADIUS)

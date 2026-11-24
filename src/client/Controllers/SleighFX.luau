@@ -53,7 +53,13 @@ local function buildSleigh(): (Model, Model)
 	local model = Instance.new("Model")
 	model.Name = "SantaSleigh"
 	part(model, "Body", Vector3.new(4, 2, 5), CFrame.new(0, 0, 0), RED)
-	part(model, "Front", Vector3.new(4, 2.6, 1), CFrame.new(0, 0.9, -2.8) * CFrame.Angles(math.rad(-25), 0, 0), RED)
+	part(
+		model,
+		"Front",
+		Vector3.new(4, 2.6, 1),
+		CFrame.new(0, 0.9, -2.8) * CFrame.Angles(math.rad(-25), 0, 0),
+		RED
+	)
 	part(model, "Trim", Vector3.new(4.1, 0.3, 5.1), CFrame.new(0, 1.05, 0), GOLD)
 	part(model, "Seat", Vector3.new(3.6, 1.2, 1.2), CFrame.new(0, 1.2, 1.6), PINE)
 	part(model, "Sack", Vector3.new(2.2, 2.2, 2.2), CFrame.new(0, 1.9, 1.9), BROWN, Enum.PartType.Ball)

@@ -489,7 +489,11 @@ function WeaponFX.Start()
 		local offset = CFrame.new(math.sin(bobTime) * bob * 0.5, math.abs(math.cos(bobTime)) * bob, 0)
 		if not moving then
 			-- Idle: a slow, small breathing sway.
-			offset *= CFrame.new(0, math.sin(now * 1.8) * 0.012, 0) * CFrame.Angles(math.rad(math.sin(now * 0.9) * 0.6), 0, 0)
+			offset *= CFrame.new(0, math.sin(now * 1.8) * 0.012, 0) * CFrame.Angles(
+				math.rad(math.sin(now * 0.9) * 0.6),
+				0,
+				0
+			)
 		end
 		-- Recoil pushes the blaster back toward the hand, then settles.
 		if motion.recoil > 0.001 then
