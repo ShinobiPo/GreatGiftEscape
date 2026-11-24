@@ -478,9 +478,6 @@ function ExtractionService.Start()
 				if status == "completed" then
 					nextProgress[player] = nil
 					local count, value, coins, capacity = data.BankCarried(player)
-					if expedition then
-						expedition.OnExtracted(player)
-					end
 					arrivalShown[player] = nil
 					escapeUntil[player] = now + config.ESCAPE_SECONDS
 					restore(player)
@@ -491,8 +488,14 @@ function ExtractionService.Start()
 					notice:FireClient(
 						player,
 						"extraction",
-						string.format("Extracted %d gifts. +%d coins. Get to cover!", count, value)
+						if expedition
+							then string.format("Extracted %d gifts. +%d coins.", count, value)
+							else string.format("Extracted %d gifts. +%d coins. Get to cover!", count, value)
 					)
+					-- Secures carried equipment and flies the player home (same non-yielding step).
+					if expedition then
+						expedition.OnExtracted(player)
+					end
 					Log.info(
 						"ExtractionService",
 						string.format("extracted by %d -> %d gifts, +%d coins", player.UserId, count, value)
