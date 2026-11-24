@@ -93,22 +93,28 @@ for (const x of [-247, 247]) block("Outer lane", x, 0.02, 0, 13, 0.04, 450, "rou
 for (const z of [-191, 191, -109, 69]) block("Cross street", 0, 0.03, z, 510, 0.06, 13, "route", 0, false);
 for (const x of [-94, 94]) block("Mid lane", x, 0.03, 0, 14, 0.06, 389, "route", 0, false);
 
-building("Workshop", 0, -12, 112, 76, "red", true);
+building("Workshop", 0, -12, 136, 92, "red", true);
 for (const z of [-33, -23, -13]) cover(0, z, 7, 9, "steel");
 for (const x of [-20, 20]) for (const z of [-26, 8]) cover(x, z, 8, 4, "gold");
-building("Warehouse", -148, 117, 90, 62, "blue", true);
-for (const x of [-161, -135]) for (const z of [106, 123]) cover(x, z, 5, 12, "wood");
-block("Loading dock", -148, 0.5, 153, 36, 1, 9, "steel");
-ramp("Dock apron", -148, 0, 158.3, 18, 1, 1);
+building("Warehouse", -148, 117, 110, 74, "blue", true);
+// Parallel cargo aisles: shelf rows with gaps, tall enough to block sight, low pallets for cover.
+for (const x of [-168, -148, -128]) for (const z of [106, 130]) block("Shelf", x, 4, z, 4, 8, 14, "wood");
+for (const x of [-158, -138]) cover(x, 116, 5, 5, "gold");
+block("Loading dock", -148, 0.5, 159, 40, 1, 9, "steel");
+ramp("Dock apron", -148, 0, 164.3, 18, 1, 1);
 
 for (const [side, x, z, cottageX, cottageZ, color] of [
   ["West", -160, -62, -199, 27, "green"], ["East", 157, -51, 202, 41, "wood"],
 ]) {
-  building(side + " Lodge", x, z, 50, 40, color, true);
+  building(side + " Lodge", x, z, 64, 48, color, true);
   block("Ground partition", x, 6, z - 8, 1, 12, 10, color);
   cover(x, z + 10, 8, 3, "wood");
-  building(side + " Cottage", cottageX, cottageZ, 36, 32, color, false);
-  for (const sign of [-1, 1]) cover(cottageX + sign * 16, cottageZ + 24, 12, 2, color);
+  building(side + " Cottage", cottageX, cottageZ, 44, 36, color, false);
+  for (const sign of [-1, 1]) cover(cottageX + sign * 18, cottageZ + 26, 12, 2, color);
+  // A third, two-story chalet makes each residential side a cluster with backyards between homes.
+  const chaletX = side === "West" ? -140 : 150;
+  building(side + " Chalet", chaletX, 14, 44, 40, color, true);
+  for (const sign of [-1, 1]) cover(chaletX + sign * 12, 42, 10, 2, "wood");
 }
 
 group = "Rail Yard";
@@ -153,11 +159,45 @@ for (const [x, z] of [
   block("Pine trunk proxy", x, 3, z, 2.5, 6, 2.5, "wood");
   block("Pine canopy proxy", x, 8, z, 8, 6, 8, "green", 0, false);
 }
-for (const [x, z] of [[-238,122],[-93,151],[96,89],[213,-17]]) {
+for (const [x, z] of [[-238,122],[-70,165],[96,89],[213,-17]]) {
   block("Packed snow rise", x, 1, z, 16, 2, 14, "snow");
   ramp("Snow approach south", x, 0, z + 8.6, 12, 2, 1);
   ramp("Snow approach north", x, 0, z - 8.6, 12, 2, -1);
 }
+// Cover clusters fill the open snowfields between POIs (review: no large empty fields). Containers
+// are 8 tall and break sightlines; crate stacks give chest cover; groves screen the outer ring.
+group = "Cover clusters";
+const clusterStart = parts.length;
+function container(x, z, alongX = true, stacked = false) {
+  block("Container", x, 4, z, alongX ? 16 : 8, 8, alongX ? 8 : 16, "red");
+  if (stacked) block("Container", x, 12, z, alongX ? 16 : 8, 8, alongX ? 8 : 16, "green");
+}
+function crates(x, z) {
+  block("Crate stack", x, 2.5, z, 6, 5, 6, "wood");
+  block("Crate", x + 5, 1.5, z + 3, 4, 3, 4, "wood");
+}
+function grove(x, z) {
+  for (const [dx, dz] of [[0, 0], [7, 4], [-5, 6]]) {
+    block("Pine trunk proxy", x + dx, 3, z + dz, 2.5, 6, 2.5, "wood");
+    block("Pine canopy proxy", x + dx, 8, z + dz, 8, 6, 8, "green", 0, false);
+  }
+}
+if (!process.env.NO_CLUSTERS) {
+  container(-60, -82); container(62, -80); crates(-30, -96); crates(30, -97);
+  crates(-80, -30); crates(80, 20);
+  container(-42, 50); container(44, 52);
+  container(-62, 108, false); crates(-60, 140); container(72, 142, false); crates(100, 172);
+  grove(-30, 200); grove(110, 110);
+  container(-128, 66); container(128, 92, false); crates(232, 92);
+  container(-180, -140, true, true); crates(-212, -128);
+  container(236, -100, false); crates(160, -122);
+  // South courtyard: market containers and pallets keep the pad approach lanes (x 22) clear.
+  container(-14, 100); crates(40, 108); crates(-30, 138); container(64, 92, false);
+  container(215, 150, false); crates(200, 168);
+  container(-222, -26, false); container(232, -30, false);
+}
+const clusterParts = parts.slice(clusterStart).filter(p => p.solid);
+
 group = "Extractions";
 const pads = [["SouthCourtyard",22,164],["NortheastRail",192,-151],["WestForest",-236,-102]];
 for (const [name, x, z] of pads) {
@@ -180,14 +220,22 @@ for (const [index, [x, z]] of deployments.entries()) {
 }
 
 for (const [district, x, y, z, tier, kind] of [
-  ["Workshop",-12,3,4,"rare","Gift"],["Workshop",26,17,-46,"rare","Weapon"],
-  ["Workshop",36,3,-20,"uncommon","CraftingMaterial"],["Warehouse",-150,3,106,"uncommon","Gift"],
-  ["Warehouse",-166,17,90,"rare","Gift"],["Warehouse",-126,3,116,"uncommon","CraftingMaterial"],
-  ["West Lodge",-164,3,-65,"common","Cookie"],["West Lodge",-148,17,-78,"uncommon","Milk"],
-  ["East Lodge",152,3,-55,"common","Gift"],["East Lodge",168,17,-67,"rare","Weapon"],
+  ["Workshop",-12,3,4,"rare","Gift"],["Workshop",26,17,-54,"rare","Weapon"],
+  ["Workshop",36,3,-20,"uncommon","CraftingMaterial"],["Warehouse",-158,3,142,"uncommon","Gift"],
+  ["Warehouse",-166,17,85,"rare","Gift"],["Warehouse",-126,3,116,"uncommon","CraftingMaterial"],
+  ["West Lodge",-164,3,-65,"common","Cookie"],["West Lodge",-150,17,-82,"uncommon","Milk"],
+  ["East Lodge",152,3,-55,"common","Gift"],["East Lodge",172,17,-71,"rare","Weapon"],
   ["West Cottage",-195,3,28,"common","CraftingMaterial"],["East Cottage",205,3,42,"common","Cookie"],
   ["Rail Yard",133,7,-148,"rare","Gift"],["Rail Yard",47,3,-139,"uncommon","CraftingMaterial"],
   ["Watchtower",150,15,128,"uncommon","Milk"],["South Courtyard",8,3,143,"common","Cookie"],
+  // Layout v2: more gift spots so a 3–6 player expedition has loot in every district.
+  ["Workshop",-40,3,10,"rare","Gift"],["Workshop",40,3,-40,"rare","Gift"],
+  ["Warehouse",-180,3,140,"uncommon","Gift"],["Warehouse",-115,3,95,"uncommon","Gift"],
+  ["West Chalet",-150,3,25,"common","Gift"],["East Chalet",160,3,25,"common","Gift"],
+  ["West Cottage",-208,3,38,"common","Gift"],["East Cottage",210,3,30,"common","Gift"],
+  ["Rail Yard",-30,3,-157,"uncommon","Gift"],["Rail Yard",80,3,-157,"rare","Gift"],
+  ["Watchtower",158,3,126,"uncommon","Gift"],["South Courtyard",-14,3,112,"common","Gift"],
+  ["South Courtyard",50,3,128,"common","Gift"],
 ]) {
   marker("LootSpawns", kind + String(markers.length + 1), x, y, z,
     { LootTier: tier, District: district, PickupKind: kind });
@@ -407,6 +455,24 @@ const blockedStairs = stairs.filter(p => {
     return obstructed(p.x, y + 4, z, 1.4);
   });
 }).map(p => p.group + ":" + p.name);
+// Clusters must not intersect any other solid (axis-aligned footprints; clusters are unpitched).
+const overlap = (a, b) => Math.abs(a.x - b.x) < (a.w + b.w) / 2 && Math.abs(a.y - b.y) < (a.h + b.h) / 2
+  && Math.abs(a.z - b.z) < (a.d + b.d) / 2;
+const clusterOverlaps = clusterParts.filter(c => solids.some(p => p !== c && p.group !== "Ground"
+  && !(p.group === "Cover clusters" && Math.abs(p.x - c.x) < 0.01 && Math.abs(p.z - c.z) < 0.01)
+  && overlap(c, p))).map(c => c.name + "@" + c.x + "," + c.z);
+// Largest empty circle in the dense core (distance to the nearest solid footprint taller than 1.5).
+const blockers = solids.filter(p => p.group !== "Ground" && p.h > 1.5 && p.pitch === 0);
+let maxOpen = { radius: 0, x: 0, z: 0 };
+for (let x = -240; x <= 240; x += 4) for (let z = -180; z <= 180; z += 4) {
+  let nearest = Infinity;
+  for (const p of blockers) {
+    const dx = Math.max(Math.abs(x - p.x) - p.w / 2, 0);
+    const dz = Math.max(Math.abs(z - p.z) - p.d / 2, 0);
+    nearest = Math.min(nearest, Math.hypot(dx, dz));
+  }
+  if (nearest > maxOpen.radius) maxOpen = { radius: Math.round(nearest * 10) / 10, x, z };
+}
 const evidence = {
   partCount: parts.length, anchorCount: parts.length, solidCount: solids.length,
   markerCount: markers.length, deployments: deploy.length, minPair, minExtraction,
@@ -415,9 +481,11 @@ const evidence = {
   markerFailures: checks.filter(c => c.blocked || !c.supported),
   skyFailures: skyFailures.map(m => m.name),
   padFailures: [...new Set(padFailures)],
+  clusterOverlaps,
+  maxOpenRadius: maxOpen,
 };
 fs.writeFileSync(path.join(out, "geometry-checks.json"), JSON.stringify(evidence, null, 2));
 console.log(JSON.stringify(evidence));
-if (evidence.markerFailures.length || evidence.skyFailures.length || evidence.padFailures.length || blockedRoutes.length || blockedStairs.length) {
+if (clusterOverlaps.length || evidence.markerFailures.length || evidence.skyFailures.length || evidence.padFailures.length || blockedRoutes.length || blockedStairs.length) {
   process.exitCode = 1;
 }

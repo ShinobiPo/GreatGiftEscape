@@ -7,13 +7,16 @@ local Extraction = {
 		{ id = "east", position = { x = 18, y = 3, z = 53 }, radius = 8 },
 	},
 	HEIGHT_TOLERANCE = 8,
-	BASE_SECONDS = 3,
-	ARRIVAL_SECONDS = 5,
+	-- Contested extraction (founder direction v2): ~45 s in total, the sleigh approach plus the elf
+	-- loading the sleigh. Visible and audible to rivals; taking damage interrupts the channel.
+	BASE_SECONDS = 30,
+	ARRIVAL_SECONDS = 15,
+	INTERRUPT_ON_DAMAGE = true,
 	ESCAPE_SECONDS = 4,
 	ACTIVATION_NOTICE_INTERVAL = 6,
 	SIGNAL_DURATION = 4,
-	PER_GIFT_SECONDS = 0.5,
-	ROTATE_SECONDS = 90,
+	PER_GIFT_SECONDS = 0,
+	ROTATE_SECONDS = 150, -- rotation waits for channels at the active pad to finish
 	REQUEST_WINDOW_SECONDS = 1,
 	REQUESTS_PER_WINDOW = 4,
 	REJECTION_LOG_INTERVAL = 1,

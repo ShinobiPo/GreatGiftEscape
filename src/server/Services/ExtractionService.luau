@@ -165,7 +165,39 @@ function ExtractionService.Start()
 	local ice = village:FindFirstChild("IcePatch")
 	local activePoint: string? = nil
 	local rotateAt = math.huge
+	-- Northpole Depot: its three ExtractionSpawns pads replace the legacy village points.
+	local Depot = require(Shared.Config.Depot)
+	local pads = Workspace:FindFirstChild("ExtractionSpawns")
+	if Depot.ENABLED and Workspace:FindFirstChild("NorthpoleDepot") and pads then
+		local list = {}
+		for _, pad in pads:GetChildren() do
+			if pad:IsA("BasePart") then
+				local radius = pad:GetAttribute("Radius")
+				table.insert(list, {
+					id = (Depot.EXTRACTION_POINTS :: any)[pad.Name] or string.lower(pad.Name),
+					position = { x = pad.Position.X, y = pad.Position.Y, z = pad.Position.Z },
+					radius = if type(radius) == "number" then radius else 8,
+				})
+			end
+		end
+		table.sort(list, function(a, b)
+			return a.id < b.id
+		end)
+		if #list >= 2 then
+			Zones.UseExtractionPoints(list)
+			Log.info("ExtractionService", "Northpole Depot pads:", #list)
+		end
+	end
 	local points = Zones.ListExtractionPoints()
+	-- Damage taken while channeling interrupts the extraction (contested extraction).
+	local interrupted: { [Player]: boolean } = {}
+	if config.INTERRUPT_ON_DAMAGE and shields then
+		(shields :: any).Damaged:Connect(function(player: Player)
+			if state.Get(player) then
+				interrupted[player] = true
+			end
+		end)
+	end
 	local random = Random.new()
 	local beacons = Instance.new("Folder")
 	beacons.Name = "ExtractionBeacons"
@@ -281,6 +313,7 @@ function ExtractionService.Start()
 			reject(player, "empty", now)
 			return
 		end
+		interrupted[player] = nil
 		nextProgress[player] = now + config.PROGRESS_INTERVAL
 		changed:FireClient(player, point, "channeling", 0)
 		sleigh(point, player, true)
@@ -402,6 +435,7 @@ function ExtractionService.Start()
 		nextProgress[player] = nil
 		arrivalShown[player] = nil
 		escapeUntil[player] = nil
+		interrupted[player] = nil
 	end)
 	request.OnServerEvent:Connect(begin)
 	retired.OnServerEvent:Connect(function(player)
@@ -416,9 +450,25 @@ function ExtractionService.Start()
 	RunService.Heartbeat:Connect(function()
 		local now = os.clock()
 		local running = round.IsRoundActive()
-		if running and now >= rotateAt then
+		-- Rotate to another pad, but never under a player who is extracting at the active one.
+		local busy = false
+		for _, player in Players:GetPlayers() do
+			if state.Get(player) then
+				busy = true
+			end
+		end
+		if running and now >= rotateAt and not busy then
 			rotateAt = math.huge
-			setPoint(if activePoint == points[1].id then points[2].id else points[1].id)
+			local choices = {}
+			for _, candidate in points do
+				if candidate.id ~= activePoint then
+					table.insert(choices, candidate.id)
+				end
+			end
+			setPoint(choices[random:NextInteger(1, #choices)])
+			if round.IsRoundActive() then
+				rotateAt = now + config.ROTATE_SECONDS
+			end
 		end
 		local point = if running then activePoint else nil
 		for _, player in Players:GetPlayers() do
@@ -471,6 +521,7 @@ function ExtractionService.Start()
 					and root:IsA("BasePart")
 					and inPoint(point, root.Position)
 					and movement.Observe(player, character, root)
+					and not interrupted[player]
 				-- Read the revision after movement validation. Advance checks it and consumes
 				-- the channel, then BankCarried runs in the same non-yielding path.
 				local revision = data.GetCarriedRevision(player)
@@ -509,9 +560,12 @@ function ExtractionService.Start()
 					nextProgress[player] = nil
 					changed:FireClient(player, point, status)
 					sleigh(point, player, false)
-					if running and alive and carried >= channel.carried then
+					if running and alive and interrupted[player] then
+						notice:FireClient(player, "extraction", "Extraction interrupted: you took damage!")
+					elseif running and alive and carried >= channel.carried then
 						notice:FireClient(player, "extraction", "Extraction interrupted.")
 					end
+					interrupted[player] = nil
 				elseif status and now >= (nextProgress[player] or 0) then
 					nextProgress[player] = now + config.PROGRESS_INTERVAL
 					local seconds = math.max(0, math.ceil(channel.started + config.ARRIVAL_SECONDS - now))

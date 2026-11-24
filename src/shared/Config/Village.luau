@@ -57,6 +57,26 @@ local Village = {
 			},
 			gifts = { Rare = 8, Golden = 2 },
 		},
+		-- Northpole Depot: guards circling Santa's Workshop (world coordinates). Only spawned when the
+		-- place contains Workspace.NorthpoleDepot (VillainService checks requires).
+		Depot = {
+			requires = "NorthpoleDepot",
+			bounds = { minX = -96, maxX = 96, minZ = -486, maxZ = -326 },
+			guards = 2,
+			patrolSpeed = 12,
+			chaseSpeed = 16,
+			sight = 55,
+			noise = 30,
+			pursuit = 24,
+			spawns = { { x = -44, z = -408 }, { x = 44, z = -408 } },
+			patrol = {
+				{ x = -74, z = -462 },
+				{ x = 74, z = -462 },
+				{ x = 74, z = -352 },
+				{ x = -74, z = -352 },
+			},
+			gifts = { Special = 2, Rare = 6, Golden = 2 },
+		},
 	},
 	BUILDINGS = {
 		DoorRange = 8,

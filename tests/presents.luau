@@ -6,7 +6,7 @@ local GameConfig = require("../src/shared/Config/GameConfig")
 local catalogue = GameConfig.Presents.TYPES
 assert(catalogue.Standard.coinValue == 5 and catalogue.Standard.spawnWeight == 1)
 local Village = require("../src/shared/Config/Village")
-local expectedValues = { Neighborhood = 5.3, Factory = 7.9, Vault = 14.4 }
+local expectedValues = { Neighborhood = 5.3, Factory = 7.9, Vault = 14.4, Depot = 13.4 }
 for name, district in Village.DISTRICTS do
 	local weighted, total = 0, 0
 	for typeId, weight in district.gifts do

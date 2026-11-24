@@ -7,6 +7,7 @@ local Hud = {
 		Neighborhood = { label = "Neighborhood", risk = "Low" },
 		Factory = { label = "Toy Factory", risk = "Medium" },
 		Vault = { label = "Gift Vault", risk = "High" },
+		Depot = { label = "Santa's Workshop", risk = "High" },
 	},
 	OUTPOST_LABEL = "Santa's Outpost",
 	OPEN_GROUND_LABEL = "Village Edge",

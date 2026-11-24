@@ -24,6 +24,11 @@ local notice: RemoteEvent? = nil
 
 local ShieldService = {}
 
+-- Fires (player, damage) for every validated incoming hit, before shields absorb it. ExtractionService
+-- uses it to interrupt a contested extraction.
+local damaged = Instance.new("BindableEvent")
+ShieldService.Damaged = damaged.Event
+
 function ShieldService.Init(services: { [string]: any })
 	data = services.DataService
 	round = services.RoundService
@@ -46,6 +51,9 @@ end
 -- Applies incoming damage to the player's shield first. Returns the damage left for health,
 -- the amount the shield absorbed and whether it broke. Callers have already validated the hit.
 function ShieldService.Absorb(player: Player, damage: number): (number, number, boolean)
+	if damage > 0 then
+		damaged:Fire(player, damage)
+	end
 	local absorbed, remaining, broken = shields.Absorb(player, damage)
 	if absorbed > 0 then
 		publish(player, if broken then "broken" else "hit")
