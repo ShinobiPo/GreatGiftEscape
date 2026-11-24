@@ -7,13 +7,13 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
-local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local config = require(Shared.Config.Combat)
 local Zones = require(Shared.World.Zones)
 local WeaponAnimator = require(script.Parent.WeaponAnimator)
+local AimPoint = require(script.Parent.AimPoint)
 
 local WeaponFX = {}
 
@@ -171,9 +171,11 @@ local function hitMarker(kind: string?)
 	end
 	local root = gui :: ScreenGui
 	local color = if kind == "shield" or kind == "break" then SHIELD_COLOR else HIT_COLOR
-	local where = if UserInputService.MouseEnabled
-		then UserInputService:GetMouseLocation()
-		else (Workspace.CurrentCamera :: Camera).ViewportSize / 2
+	local camera = Workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	local where = AimPoint.ScreenPoint(camera)
 	local marker = Instance.new("Frame")
 	marker.BackgroundTransparency = 1
 	marker.AnchorPoint = Vector2.new(0.5, 0.5)
