@@ -29,9 +29,9 @@ source: active Git checkpoint (PR 64), Figma handoff from PR 62
 
 ## PR #67 environment quality gate
 
-- Art checkpoint — `87a46f07f5c9517948666c76e2d3c40b4d819866` on `codex/christmas-environment-art`; CI #127 passed. PR #66 stays on the weapon lane.
-- Decisions — Repair the player-facing shop frontage and turn the central cover blocks into striped market stalls. Keep facade detail and snow outside gameplay collision/queries. Reduce repeated perimeter trees and brighten dusk slightly.
+- Art checkpoint — `aa863e581d64c7446d4fe1bb9ca659c4b583a6a9` on `codex/christmas-environment-art`; CI #129 passed. PR #66 stays on the weapon lane.
+- Decisions — Move the shop frontage clear of the back wall, light it, and turn the central cover blocks into striped market stalls. Keep facade detail and snow outside gameplay collision/queries. Reduce repeated perimeter trees and brighten dusk slightly.
 - Assessment — Distinct district palettes and rooflines help orientation. Broad flat surfaces, sparse props, and material depth still trail a premium stylized environment. Lighting and small-scale combat readability need review on a rendering client.
-- Verified — All 165 baseline geometry/collision signatures match. Studio found six enterable-building approaches and both extraction paths. Art costs 461 non-colliding parts, nine point lights and 28 emitted particles/second.
+- Verified — All 165 baseline geometry/collision signatures match. Studio found six enterable-building approaches and both extraction paths. Art costs 464 non-colliding parts, ten point lights and 28 emitted particles/second.
 - Evidence — `C:\Users\juani\Projects\GGE-Environment-Evidence\QualityGate-Before` and `C:\Users\juani\Projects\GGE-Environment-Evidence\QualityGate-After` contain matched Blender renders from exported Studio geometry. `C:\Users\juani\Projects\GGE-Environment-Evidence\Studio-HUD-only.jpg` records the live capture failure.
 - Blocker / next — The connected Play client captures HUD but omits 3D at all four district cameras. The renderer toggle requires RobloxScript capability. Frame pacing in this client is not a device benchmark. Review the same district shots on a rendering Studio client, then profile a low-end device before visual sign-off.
