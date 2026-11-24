@@ -7,14 +7,15 @@ source: active Git checkpoint (PR 66), Figma handoff from PR 62
 
 # AI handoff
 
-- Objective - Founder feedback sprint on top of weapon feel: villain attacks and elimination, two-handed blasters, crosshairs, animated Santa sleigh extraction.
-- Branch / code checkpoint - `claude/founder-feedback` at `48d870a` (last code commit, tested); draft PR #68 (builds on draft PR #66).
-- Completed - Villain catches steal half and hit for 25 through shields (empty-handed players attacked within 18 studs); eliminations forced at 0 HP; 5 s respawn with countdown to Santa's Outpost; carried gifts drop, secured coins kept. Blaster grip fixed (was pointing up); replicated IK rifle hold with left support hand and reload retarget; local aim pitch and idle sway; per-weapon dynamic crosshairs. Sleigh with two reindeer, Santa and an elf animates from beacon attributes (approach, hover, gift run, departure) with chimes and sparkles; banking unchanged. P1 houses: proposal doc only.
-- Founder preview - local `places/GGE_FounderPreview_48d870a.rbxl` (SHA-256 D321BD91…), unpublished.
-- Remaining - NOT VERIFIED: multiplayer regression (needs Server + 2 Clients from the Studio UI), visuals (3D viewport black), left-hand contact (IK lands 0.7–0.9 studs off), mobile/console layout of new UI.
-- Last tests - CI green on PR #68. Studio solo with hostile villains PASS ([[Test_Results]], Founder feedback sprint section).
-- Blockers - Mesh/audio uploads (approved upload directory not taking effect); no Blender MCP for Claude; Studio renders HUD only.
-- Next - Founder plays the preview on a rendering desktop and starts one Server + 2 Clients session for the multiplayer pass.
+- Objective - Combat animation and presentation sprint on top of the founder feedback sprint: two-handed weapon animation framework, sleigh/elf presentation, HUD readability.
+- Branch / code checkpoint - `claude/founder-feedback` at `2cf257a` (tested, CI green); draft PR #68 (builds on draft PR #66).
+- Completed - `Client/Controllers/WeaponAnimator` poses every armed character with an analytic two-bone arm solve (Motor6D and AnimationConstraint rigs), using equip, idle, low-ready, walk, recoil and reload curves from `Shared/Combat/WeaponPose`. The server IKControls are removed. Sleigh: new silhouette, galloping reindeer, hoof sparkles, the elf carries a gift up, snow puff. HUD: emphasised active slot, ammo and reload bar, low-ammo warning.
+- Founder preview - local `places/GGE_FounderPreview_2cf257a.rbxl` (SHA-256 5D5AEFF8…), unpublished.
+- Rendering - Studio rendered Edit and Play this session with project settings unchanged (graphics Automatic). The earlier black viewport was environmental (desktop or window state), not project configuration.
+- Remaining - NOT VERIFIED: founder visual approval, cross-client view (needs Server + 2 Clients), mobile and console layout. Long kit stocks still extend behind the avatar (art scale vs R15; needs an art decision).
+- Last tests - CI green on PR #68; Studio play PASS ([[Test_Results]], Combat animation sprint section).
+- Blockers - Mesh and audio uploads (approved upload directory not taking effect); no Blender MCP for Claude.
+- Next - Founder reviews the preview; environment lane answers the houses coordination request ([[Map_Houses_Evaluation]]).
 
 ## Design references (from PR #62)
 

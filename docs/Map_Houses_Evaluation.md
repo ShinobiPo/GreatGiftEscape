@@ -25,3 +25,11 @@ source: founder feedback sprint (P1), current builder and Config/Village, enviro
 | First step | One pilot house in the Neighborhood district, built in `tools/build-village.luau` behind a flag, with the existing guard/door/vault rules, then a founder playtest before any other house |
 
 **Owner and coordination:** the gameplay shell (collision, doors, nav) belongs to this lane, and the art pass to the environment lane. Needs Command Center assignment before any map edits.
+
+## Coordination request to the environment lane (2026-11-24)
+Gameplay can deliver the pilot house shell (collision, doors, window vaults, nav check, gift spawns) behind a builder flag. We need three things from the environment lane:
+1. confirmation that the Neighborhood pilot slot does not overlap PR #67 dressing;
+2. the target footprint and roof style for the art pass;
+3. who sequences the merge after #67.
+
+No map files change until Command Center assigns the pilot.

@@ -990,3 +990,33 @@ Design: [Figma gameplay UI](https://www.figma.com/design/vHpGlYYxeGqWIfccfgECsd)
 - mobile/console layouts for the new UI.
 
 **P1 houses:** proposal only (`docs/Map_Houses_Evaluation.md`).
+
+## Combat animation and presentation sprint, PR #68 @ `2cf257a` (CLAUDE-RUN, 2026-11-24)
+
+- **CI:** green at `2cf257a`, including the new `tests/weapon-pose.luau` timeline tests.
+- **Studio:** the founder preview copy has the 9 changed scripts byte-exact to `2cf257a` (fingerprints).
+- **Rendering:** Studio rendered both Edit and Play this session, so the checks below include screenshots.
+
+| Check | Method | Result |
+|---|---|---|
+| Hold approach | Edit-mode R15 rigs posed by the solver, screenshots from 4 angles | Replaced the server IKControls, which had a 0.7–0.9 stud residual, with an analytic two-bone solve. The kit's long stocks (North Star 2.4 studs behind the grip) cannot shoulder on a standard avatar, so the hold tucks them under the right arm |
+| Hold in play (defect) | Client, real avatar | **FAIL → fixed:** upgraded avatars use AnimationConstraint arm joints, not Motor6D, so the first build did not pose them. Now both kinds are supported |
+| Hold in play | Client, all three blasters | PASS: right and left hand errors 0.00 studs; muzzle direction (−0.06…−0.04, ≈0, −1.00) in torso space |
+| Hold after respawn | Server kill → client re-equip | PASS: respawn after 5.77 s at the Outpost (11, 3.8, 108); all three blasters hold with 0.00 hand error on the new character |
+| Real fire + recoil | Real mouse clicks outside the safe zone, North Star | PASS: 4 shots, auto reload, ammo restored to 4; recoil drew the blaster back 0.22 studs; the HUD slot showed RELOADING with the cyan bar refilling |
+| Reload sequence | Server Reloading attribute for 2.3 s (Gingerbread Breaker), sampled every 0.15 s | PASS: rolls to 33° and back to −1° by the end; left hand moves from the support point (0.10) to the gift cell (0.10–0.17) and back, within the reload window |
+| Sleigh presentation | Server beacon attributes, Play screenshot | PASS (visual, not founder-approved): scroll-front sleigh, Santa, two galloping reindeer (lead nose glowing), hoof sparkles, the elf on its rope carrying the gift at the beacon |
+| HUD | Play screenshots | PASS: the equipped slot is larger with a gold frame; ammo bars drain and turn red at ≤25 %; the bar refills cyan during reload; crosshair visible |
+| Output | Server + client | No game-code errors |
+
+**Founder preview:** `places/GGE_FounderPreview_2cf257a.rbxl` (SHA-256 `5D5AEFF8…`, unpublished). The earlier previews are unchanged.
+
+**Not re-run this pass:**
+- villain attacks, elimination by villains, extraction banking (that code is unchanged since `48d870a`, where it was verified);
+- latency;
+- multiplayer (needs a Server + 2 Clients session from the Studio UI).
+
+**NOT VERIFIED:**
+- founder visual approval of the poses, sleigh and HUD;
+- other clients' view of the animation (each client poses every armed character locally);
+- mobile and console layouts.
