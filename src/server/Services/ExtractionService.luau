@@ -408,7 +408,8 @@ function ExtractionService.Start()
 		end
 		changed:FireAllClients(point, if point then "active" else "inactive")
 		if point then
-			notice:FireAllClients("extraction", "Extraction is open on the " .. point .. " side.")
+			local where = if point:find(" ") then "at the " .. point else "on the " .. point .. " side"
+			notice:FireAllClients("extraction", "Extraction is open " .. where .. ".")
 		end
 	end
 
