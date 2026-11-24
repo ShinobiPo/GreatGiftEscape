@@ -45,7 +45,7 @@ Each step ships as a playable, tested slice; the loop stays fun at every step. S
 | Step | Slice | Depends on | Status |
 |---|---|---|---|
 | E1 | Inventory record, equipment ownership, loadout selection, deploy escrow, loss on elimination, extraction reconciliation, round recall, recovery kit | — | IMPLEMENTED + TESTED (PR #69) |
-| E2 | DataStore persistence for inventory v1 (session lock, UpdateAsync, migration) | E1, **owner approval** | PLANNED (blocked on approval) |
+| E2 | DataStore persistence for inventory v1 (session lock, UpdateAsync, migration) | E1, owner approval (given 2026-11-24, DEV store) | IMPLEMENTED + unit-tested; live DataStore NOT VERIFIED (needs a published place) |
 | E3 | World blaster and material pickups (Codex-placed markers), rarity tiers in config | E1, [[Environment_Contract]] markers | PLANNED |
 | E4 | Contested extraction: ~45 s, visible and audible to rivals, interruptible; keep the sleigh show | E1 | PLANNED |
 | E5 | Randomized safe deploy points + Village hub split from the expedition map | E3, Codex map | PLANNED |

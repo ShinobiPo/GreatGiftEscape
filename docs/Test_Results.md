@@ -1056,3 +1056,31 @@ Design: [Figma gameplay UI](https://www.figma.com/design/vHpGlYYxeGqWIfccfgECsd)
 - multiplayer;
 - DataStore persistence (not enabled);
 - mobile layout of the Loadout panel.
+
+## E2 profile persistence, PR #69 @ `1e1151e` (CLAUDE-RUN, 2026-11-24)
+
+- **CI:** green, including the new `tests/profile.luau`. It runs against a mock store with UpdateAsync semantics and covers:
+  - a new player locks the profile;
+  - a fresh lock from another server is refused and nothing is written;
+  - a stale lock is taken over after a crash;
+  - the escrow persists and the loader resolves it as lost;
+  - a stale server's write is refused ("lost lock"), so lost gear can't be restored twice;
+  - release on leave;
+  - the same-server rejoin;
+  - v1 → v2 migration keeps coins and ornaments;
+  - unreadable data is never overwritten (neither acquire nor a blind save);
+  - an invalid in-memory profile is never written;
+  - DEV store name and ASCENSION refusal asserted.
+- **Studio:** run in the working copy, with all changed scripts byte-exact to the branch.
+
+| Check | Result |
+|---|---|
+| Backend | Unpublished file: "DataStore unavailable; using the in-memory store (nothing persists)". The profile flow runs the same transforms |
+| Load + coin restore | "loaded … from memory" before DataService's session existed; the restore waited correctly. No errors |
+| Saves | "saved (deploy)" on leaving the Outpost; "saved (eliminated)" on elimination |
+| Lost-loadout fallback (defect) | **FAIL → fixed (`1e1151e`):** after losing both loadout blasters, the player got a recovery Jingle Blitz although the stash still held a Gingerbread Breaker. Now the owned Gingerbread Breaker is issued (re-tested in play) |
+
+**Founder preview:** `places/GGE_FounderPreview_1e1151e.rbxl` (unpublished).
+
+**NOT VERIFIED:**
+- a real DataStore round trip across sessions and servers. It needs the place published to the GGE universe with Studio API access enabled, which is an owner action; I did not publish.

@@ -80,4 +80,5 @@ The founder playtested and approved the sleigh, reindeer, elf retrieval, blaster
   - respawn at the Outpost after `Combat.RespawnSeconds`.
 - **Recovery kit:** a player who owns no blaster deploys with a free Jingle Blitz. It becomes owned if extracted.
 - **Round end:** living deployed players get escrow back; unsecured finds are lost.
-- **Data:** isolated per-server records (not DataStore yet). Schema and migration plan in [[Data_Schema]].
+- **Data:** saved in the DEV DataStore profile (E2) with a session lock; a profile that loads mid-expedition counts as lost. Schema in [[Data_Schema]].
+- **Lost loadout:** if the chosen blasters are gone, owned stash blasters fill the slots before a recovery kit.
