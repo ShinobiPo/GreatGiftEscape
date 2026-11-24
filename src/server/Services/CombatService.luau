@@ -33,6 +33,9 @@ type ShieldService = typeof(require(script.Parent.ShieldService))
 local data: DataService
 local round: RoundService
 local movement: MovementGuard
+-- Equipment ownership (ExpeditionService): which blasters this life carries. Absent → full loadout.
+local expedition: any = nil
+local reissue: ((player: Player) -> ())? = nil
 local shields: ShieldService?
 local CombatService = {}
 
@@ -41,6 +44,7 @@ function CombatService.Init(services: { [string]: any })
 	data = services.DataService
 	round = services.RoundService
 	movement = services.MovementGuard
+	expedition = services.ExpeditionService
 end
 
 local function safe(position: Vector3): boolean
@@ -176,6 +180,72 @@ function CombatService.Start()
 		end)
 	end
 
+	local function equipmentFor(player: Player): { string }
+		return if expedition then expedition.Equipment(player) else config.Loadout
+	end
+
+	-- Builds the blaster tools for the given keys into the backpack (server-owned tools; clients send intents).
+	local function issue(state: Loadout, backpack: Instance, keys: { string })
+		for _, weaponKey in keys do
+			local weapon = config.Weapons[weaponKey]
+			if not weapon then
+				continue
+			end
+			-- Uploaded mesh template if present, else the Christmas blaster proxy (WeaponModels).
+			local tool = WeaponModels.Create(weapon.visualId)
+			tool.Name = weapon.label
+			tool.RequiresHandle = true
+			tool.CanBeDropped = false
+			tool:SetAttribute("GGEWeapon", weaponKey)
+			tool:SetAttribute("Magazine", weapon.magazine)
+			if not tool:FindFirstChild("Handle") then
+				local handle = Instance.new("Part")
+				handle.Name = "Handle"
+				handle.Size = Vector3.new(0.45, 0.48, 1.5)
+				handle.Color = Color3.fromRGB(176, 38, 65)
+				handle.Parent = tool
+			end
+			for _, part in tool:GetDescendants() do
+				if part:IsA("BasePart") then
+					part.Anchored = false
+					part.CanCollide = false
+					part.CanQuery = false
+					part.CanTouch = false
+					part.Massless = true
+				end
+			end
+			local weaponState: WeaponState =
+				{ tool = tool, weapon = weapon, ammo = weapon.magazine, reloadsAt = 0 }
+			state.weapons[tool] = weaponState
+			updateAmmo(weaponState)
+			tool.Parent = backpack
+		end
+	end
+
+	-- Replaces a living player's blasters after a loadout change or a field find (ExpeditionService).
+	reissue = function(player: Player)
+		local state = loadouts[player]
+		local backpack = player:FindFirstChildOfClass("Backpack")
+		if not state or not backpack or player.Character ~= state.character then
+			return
+		end
+		local humanoid = state.character:FindFirstChildOfClass("Humanoid")
+		local held = state.character:FindFirstChildOfClass("Tool")
+		local heldKey = held and held:GetAttribute("GGEWeapon")
+		for tool in state.weapons do
+			tool:Destroy()
+		end
+		state.weapons = {}
+		issue(state, backpack, equipmentFor(player))
+		if humanoid and heldKey then
+			for tool in state.weapons do
+				if tool:GetAttribute("GGEWeapon") == heldKey then
+					humanoid:EquipTool(tool)
+				end
+			end
+		end
+	end
+
 	local function prepare(player: Player, character: Model)
 		local root = character:WaitForChild("HumanoidRootPart", 10)
 		local humanoid = character:WaitForChild("Humanoid", 10)
@@ -238,37 +308,7 @@ function CombatService.Start()
 			protectedUntil = os.clock() + config.SpawnProtection,
 		}
 		loadouts[player] = state
-		for _, weaponKey in config.Loadout do
-			local weapon = config.Weapons[weaponKey]
-			-- Uploaded mesh template if present, else the Christmas blaster proxy (WeaponModels).
-			local tool = WeaponModels.Create(weapon.visualId)
-			tool.Name = weapon.label
-			tool.RequiresHandle = true
-			tool.CanBeDropped = false
-			tool:SetAttribute("GGEWeapon", weaponKey)
-			tool:SetAttribute("Magazine", weapon.magazine)
-			if not tool:FindFirstChild("Handle") then
-				local handle = Instance.new("Part")
-				handle.Name = "Handle"
-				handle.Size = Vector3.new(0.45, 0.48, 1.5)
-				handle.Color = Color3.fromRGB(176, 38, 65)
-				handle.Parent = tool
-			end
-			for _, part in tool:GetDescendants() do
-				if part:IsA("BasePart") then
-					part.Anchored = false
-					part.CanCollide = false
-					part.CanQuery = false
-					part.CanTouch = false
-					part.Massless = true
-				end
-			end
-			local weaponState: WeaponState =
-				{ tool = tool, weapon = weapon, ammo = weapon.magazine, reloadsAt = 0 }
-			state.weapons[tool] = weaponState
-			updateAmmo(weaponState)
-			tool.Parent = backpack
-		end
+		issue(state, backpack, equipmentFor(player))
 
 		local shield = Instance.new("ForceField")
 		shield.Name = "GGESpawnProtection"
@@ -439,6 +479,12 @@ function CombatService.Start()
 		Noise.Emit(origin, nil, 1)
 		shot:FireAllClients(player.UserId, weapon.visualId, origin, endpoints, damaged, hitKind)
 	end)
+end
+
+function CombatService.Reissue(player: Player)
+	if reissue then
+		reissue(player)
+	end
 end
 
 return CombatService

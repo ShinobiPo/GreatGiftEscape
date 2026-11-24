@@ -1020,3 +1020,67 @@ Design: [Figma gameplay UI](https://www.figma.com/design/vHpGlYYxeGqWIfccfgECsd)
 - founder visual approval of the poses, sleigh and HUD;
 - other clients' view of the animation (each client poses every armed character locally);
 - mobile and console layouts.
+
+## Expedition slice 1, PR #69 @ `3618663` (CLAUDE-RUN, 2026-11-24)
+
+- **CI:** green at `3618663`. New `tests/inventory.luau` covers:
+  - starter and migration;
+  - loadout validation (duplicates, slots, unknown keys, ownership, while deployed);
+  - deploy escrow conservation;
+  - stale-id finds;
+  - single-shot extract, lose and recall;
+  - a Died after extraction;
+  - the recovery kit;
+  - stack cap;
+  - snapshot isolation.
+- **Studio:** run in an isolated working copy of the founder preview. All 18 changed scripts were byte-exact to the branch (fingerprints) before play. Villains were live.
+
+| Check | Method | Result |
+|---|---|---|
+| No automatic three-blaster kit | Client join | PASS: tools Jingle Blitz + North Star; stash 1 of each; loadout of 2 |
+| Loadout intent validation | Client fires `SetLoadout` with `{"Fake"}`, a duplicate, and 3 slots | PASS: all rejected, loadout unchanged; a valid `{GB, NS}` reissues tools |
+| Deploy | Walked out of the Outpost during a round | PASS: escrow `StockingSMG = 1`; stash GB 1, NS 1; server log "deploy … expedition 1" |
+| Loadout locked while deployed | `SetLoadout` after deploying | PASS: rejected, loadout unchanged |
+| Elimination loss | Server kill while deployed | PASS: Jingle Blitz lost, stash unchanged; respawn ~5.3 s at the Outpost with a recovery Jingle Blitz |
+| Real expedition + extraction | Pathfinding bot, client intents only: deploy NS + GB, pick 3 real presents (a villain caught the player and stole 2), extract at the live east point | PASS: +8 coins; "Secured: Gingerbread Breaker, North Star"; flown home to (0, 4, 108) inside the safe zone; tools reissued; not deployed afterwards |
+| Round-end recall | Deployed, waited for the round to end | PASS: "Returned to your stash: Gingerbread Breaker, North Star"; stash restored |
+| Loadout UI | Play screenshot, real click | PASS (visual, not founder-approved): LOADOUT button in the Outpost; panel shows stash counts, EQUIPPED/EQUIP and the rules |
+| Output | Server + client | No game-code errors |
+| Notice order (defect) | Observed in the extraction run | **FAIL → fixed (`f440d0f`):** "Get to cover!" arrived after "Santa flew you home". Now the extraction notice comes first and the cover line is dropped when the expedition ends |
+
+**Founder preview:** `places/GGE_FounderPreview_3618663.rbxl` (SHA-256 `B0CD3987…`, unpublished), built from the 2cf257a preview plus this slice.
+
+**NOT VERIFIED:**
+- live field find from a Rare or Golden present (chance-based; logic unit-tested);
+- leaving the server while deployed (logic unit-tested via Lose);
+- multiplayer;
+- DataStore persistence (not enabled);
+- mobile layout of the Loadout panel.
+
+## E2 profile persistence, PR #69 @ `1e1151e` (CLAUDE-RUN, 2026-11-24)
+
+- **CI:** green, including the new `tests/profile.luau`. It runs against a mock store with UpdateAsync semantics and covers:
+  - a new player locks the profile;
+  - a fresh lock from another server is refused and nothing is written;
+  - a stale lock is taken over after a crash;
+  - the escrow persists and the loader resolves it as lost;
+  - a stale server's write is refused ("lost lock"), so lost gear can't be restored twice;
+  - release on leave;
+  - the same-server rejoin;
+  - v1 → v2 migration keeps coins and ornaments;
+  - unreadable data is never overwritten (neither acquire nor a blind save);
+  - an invalid in-memory profile is never written;
+  - DEV store name and ASCENSION refusal asserted.
+- **Studio:** run in the working copy, with all changed scripts byte-exact to the branch.
+
+| Check | Result |
+|---|---|
+| Backend | Unpublished file: "DataStore unavailable; using the in-memory store (nothing persists)". The profile flow runs the same transforms |
+| Load + coin restore | "loaded … from memory" before DataService's session existed; the restore waited correctly. No errors |
+| Saves | "saved (deploy)" on leaving the Outpost; "saved (eliminated)" on elimination |
+| Lost-loadout fallback (defect) | **FAIL → fixed (`1e1151e`):** after losing both loadout blasters, the player got a recovery Jingle Blitz although the stash still held a Gingerbread Breaker. Now the owned Gingerbread Breaker is issued (re-tested in play) |
+
+**Founder preview:** `places/GGE_FounderPreview_1e1151e.rbxl` (unpublished).
+
+**NOT VERIFIED:**
+- a real DataStore round trip across sessions and servers. It needs the place published to the GGE universe with Studio API access enabled, which is an owner action; I did not publish.

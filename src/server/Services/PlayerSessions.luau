@@ -155,6 +155,17 @@ function PlayerSessions.new(
 		return count, value, state.coins, state.capacity
 	end
 
+	-- Restores secured coins loaded from the player's saved profile (added, so coins banked before the
+	-- load finished are kept). Whole non-negative amounts only.
+	function store.AddCoins(player: Player, amount: number): number?
+		local session = sessions[player]
+		if not session or amount < 0 or amount % 1 ~= 0 or amount ~= amount or amount == math.huge then
+			return nil
+		end
+		session.state.coins += amount
+		return session.state.coins
+	end
+
 	-- Deducts secured coins only when the whole price is available, without yielding.
 	-- Returns whether it was spent and the balance afterwards.
 	function store.SpendCoins(player: Player, amount: number): (boolean, number)

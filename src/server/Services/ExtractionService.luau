@@ -122,6 +122,7 @@ type ShieldService = typeof(require(script.Parent.ShieldService))
 local data: DataService
 local round: RoundService
 local movement: MovementGuard
+local expedition: any = nil -- ExpeditionService: secures carried equipment on extraction
 local shields: ShieldService?
 
 function ExtractionService.Init(services: { [string]: any })
@@ -129,6 +130,7 @@ function ExtractionService.Init(services: { [string]: any })
 	round = services.RoundService
 	movement = services.MovementGuard
 	shields = services.ShieldService
+	expedition = services.ExpeditionService
 end
 
 function ExtractionService.Start()
@@ -486,8 +488,18 @@ function ExtractionService.Start()
 					notice:FireClient(
 						player,
 						"extraction",
-						string.format("Extracted %d gifts. +%d coins. Get to cover!", count, value)
+						if expedition
+							then string.format("Extracted %d gifts. +%d coins.", count, value)
+							else string.format(
+								"Extracted %d gifts. +%d coins. Get to cover!",
+								count,
+								value
+							)
 					)
+					-- Secures carried equipment and flies the player home (same non-yielding step).
+					if expedition then
+						expedition.OnExtracted(player)
+					end
 					Log.info(
 						"ExtractionService",
 						string.format("extracted by %d -> %d gifts, +%d coins", player.UserId, count, value)

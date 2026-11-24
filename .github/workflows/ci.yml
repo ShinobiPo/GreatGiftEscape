@@ -80,11 +80,17 @@ jobs:
       - name: Weapon pose timeline tests
         run: luau tests/weapon-pose.luau
 
+      - name: Inventory and expedition transaction tests
+        run: luau tests/inventory.luau
+
+      - name: Profile persistence tests (lock, migration, no overwrite)
+        run: luau tests/profile.luau
+
       - name: Versions
         run: rojo --version && selene --version && stylua --version
 
       - name: Format check (StyLua)
-        run: stylua --check src tools/build-village.luau tests/player-sessions.luau tests/round-cycle.luau tests/presents.luau tests/extraction.luau tests/villain.luau tests/round-results.luau tests/movement.luau tests/zones.luau tests/progression.luau tests/hud.luau tests/shields.luau tests/weapon-shapes.luau tests/weapon-pose.luau
+        run: stylua --check src tools/build-village.luau tests/player-sessions.luau tests/round-cycle.luau tests/presents.luau tests/extraction.luau tests/villain.luau tests/round-results.luau tests/movement.luau tests/zones.luau tests/progression.luau tests/hud.luau tests/shields.luau tests/weapon-shapes.luau tests/weapon-pose.luau tests/inventory.luau tests/profile.luau
 
       - name: Lint (selene)
         run: selene src tools/build-village.luau

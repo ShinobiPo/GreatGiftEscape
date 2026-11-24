@@ -23,6 +23,7 @@ folder.Parent = ReplicatedStorage
 local Services = script.Parent:WaitForChild("Services")
 local ORDER = {
 	"DataService",
+	"ProfileService",
 	"MovementGuard",
 	"ShieldService",
 	"CharacterCollision",
@@ -31,6 +32,7 @@ local ORDER = {
 	"VillainService",
 	"VillageInteractionService",
 	"BuildingService",
+	"ExpeditionService",
 	"CombatService",
 	"RoundService",
 }

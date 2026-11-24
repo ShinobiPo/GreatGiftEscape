@@ -7,15 +7,14 @@ source: active Git checkpoint (PR 66), Figma handoff from PR 62
 
 # AI handoff
 
-- Objective - Combat animation and presentation sprint on top of the founder feedback sprint: two-handed weapon animation framework, sleigh/elf presentation, HUD readability.
-- Branch / code checkpoint - `claude/founder-feedback` at `2cf257a` (tested, CI green); draft PR #68 (builds on draft PR #66).
-- Completed - `Client/Controllers/WeaponAnimator` poses every armed character with an analytic two-bone arm solve (Motor6D and AnimationConstraint rigs), using equip, idle, low-ready, walk, recoil and reload curves from `Shared/Combat/WeaponPose`. The server IKControls are removed. Sleigh: new silhouette, galloping reindeer, hoof sparkles, the elf carries a gift up, snow puff. HUD: emphasised active slot, ammo and reload bar, low-ammo warning.
-- Founder preview - local `places/GGE_FounderPreview_2cf257a.rbxl` (SHA-256 5D5AEFF8…), unpublished.
-- Rendering - Studio rendered Edit and Play this session with project settings unchanged (graphics Automatic). The earlier black viewport was environmental (desktop or window state), not project configuration.
-- Remaining - NOT VERIFIED: founder visual approval, cross-client view (needs Server + 2 Clients), mobile and console layout. Long kit stocks still extend behind the avatar (art scale vs R15; needs an art decision).
-- Last tests - CI green on PR #68; Studio play PASS ([[Test_Results]], Combat animation sprint section).
-- Blockers - Mesh and audio uploads (approved upload directory not taking effect); no Blender MCP for Claude.
-- Next - Founder reviews the preview; environment lane answers the houses coordination request ([[Map_Houses_Evaluation]]).
+- Objective - Founder direction v2: a Christmas PvPvE extraction shooter. Vision, frozen scope and dependency order are in [[Game_Design]] and [[Milestones]] (E1–E10).
+- Branch / code checkpoint - `claude/expedition-inventory` at `1e1151e` (tested, CI green), draft PR #69, stacked on #68 (`2cf257a`) and #66. #67 is untouched.
+- Completed - E2 profile persistence (DEV store, session lock, v1→v2 migration, coins + inventory, a mid-expedition load resolved as lost). E1 expedition slice: inventory record and pure transactions (`Shared/Expedition/Inventory`), `ExpeditionService` (deploy on leaving the Outpost, loss on elimination or leave, extraction secures and flies home, round recall, recovery kit, Rare/Golden finds), a 2-slot loadout instead of all three blasters, and the Outpost Loadout panel.
+- Founder preview - local `places/GGE_FounderPreview_1e1151e.rbxl`, unpublished. Studio working copy: `places/GGE_ExpeditionPreview_wip.rbxl`.
+- Remaining - NOT VERIFIED: live field find, leave-while-deployed, multiplayer, live DataStore round trip, mobile layout. Next slices E3–E10 in [[Milestones]]. Codex contract: [[Environment_Contract]].
+- Last tests - CI green on PR #69; Studio solo with live villains PASS ([[Test_Results]], Expedition slice 1 section).
+- Blockers - A live DataStore check needs the place published to the GGE universe with Studio API access (owner action); mesh and audio uploads still blocked by the approval directory; no Blender MCP for Claude.
+- Next - Founder plays the preview; publish to the GGE dev universe for a live DataStore check; Codex reviews the environment contract; then E3 world pickups or E4 contested extraction.
 
 ## Design references (from PR #62)
 
