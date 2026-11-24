@@ -63,3 +63,10 @@ source: active Git checkpoint (PR 66), Figma handoff from PR 62
 - The arena patch passed a live Studio Server + 2 Clients session. Depot shots registered, the Outpost blocked firing, a hit cancelled extraction without consuming the one gift or paying coins, and an uncontested retry paid +8 coins and sent the extractor home. Both clients observed sleigh and elf movement. See [[Test_Results]].
 - Updated unpublished founder preview: `GreatGiftEscape/places/GGE_NorthpoleDepot_ClaudePreview.rbxl`, SHA-256 `B5240D561EA1F594BE97D8C283CEF900423FBC0220F5214616E7C497F47C3CEB`. CombatService source was verified in Edit and on the live server. The temporary fixture was removed before save.
 - Outpost traversal and representative performance measurements remain open. The founder-approved map size and next dedicated combat-polish priorities are recorded in [[Current_Sprint]].
+
+## CC02 combat experience foundation (2026-11-24)
+
+- Owner: ChatGPT Command Center, isolated branch `cc02/combat-experience-foundation` based on PR #71 at `271337ef414fdae542d89699491d8cbd80993297`. No changes to existing agent branches. See [[Combat_Experience]] for source audit, implementation scope, next slices and acceptance matrix.
+- Candidate code checkpoint: `292b994e25f8f7ee8f85a96cfd90a935f5499dd5`. Unified aim coordinate policy and camera target helper, reticle and confirmed hit feedback, capped reticle gap, eight pure input assertions wired to CI. No server damage/ammo or persistence changes.
+- Evidence: source inspection and committed candidate; CI pending at note creation, Roblox runtime NOT VERIFIED. Existing validated Depot preview unchanged. Read draft PR check results before claiming CI success.
+- Next: verify exact branch head and CI, take released writer slot, sync into a new copy of the validated Depot preview, test pointer/center projection and run the C1 regression gate. Continue camera/ADS only after baseline candidate passes. Skills: combat-engineer and qa-engineer. No local vault write by CC02; reconcile through existing knowledge workflow.
