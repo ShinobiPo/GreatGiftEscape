@@ -47,3 +47,18 @@ owner decision.
 Several Studio windows are often open (ASCENSION, the ASCENSION weapon test file, version copies). Claude
 selects the GGE instance by name and attribute before every call. ASCENSION's instance is never targeted
 from this project.
+
+
+## Christmas environment art pass
+
+Build the map after syncing the matching source. `tools/build-village.luau` calls
+`Shared.World.VillageArt` in Edit mode. The module is the editable source for the
+roof, lantern, sign, tree, gift crate, snowbank, and ground modules. It uses Roblox
+materials and a restrained winter grade. The resulting parts are anchored and excluded
+from collisions, spatial queries, and touch. The builder retains the established
+walkable ground and does not resculpt gameplay elevation.
+
+Keep the existing Blender kits in the local ASCENSION LABS AssetStore. They are
+separate editable references with GLB exports. This pass requires no uploaded meshes,
+custom texture maps, or binary assets in Git. Low-end device frame-time measurements
+remain outstanding.
