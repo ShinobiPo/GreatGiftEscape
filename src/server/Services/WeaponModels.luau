@@ -9,8 +9,9 @@ local Shapes = require(ReplicatedStorage:WaitForChild("Shared").Combat.WeaponSha
 
 local WeaponModels = {}
 
--- Matches the kit's installer: the tool's -Z (muzzle) points forward from the R15 right hand.
-WeaponModels.GRIP = CFrame.Angles(-math.pi / 2, 0, 0)
+-- Identity grip: in the R15 tool-hold pose the blaster's -Z (muzzle) points along the torso's forward
+-- axis. (The kit installer's Angles(-90°, 0, 0) pointed the muzzle at the sky in the real hold pose.)
+WeaponModels.GRIP = CFrame.new()
 
 local function quiet(part: BasePart)
 	part.Anchored = false

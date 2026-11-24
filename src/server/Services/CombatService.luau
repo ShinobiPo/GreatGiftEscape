@@ -274,7 +274,25 @@ function CombatService.Start()
 		-- LeftHandIK support point, and on its ReloadIK point (the gift cell) while the server reloads it.
 		local leftArm = character:FindFirstChild("LeftUpperArm")
 		local leftHand = character:FindFirstChild("LeftHand")
-		if leftArm and leftHand then
+		local rightArm = character:FindFirstChild("RightUpperArm")
+		local rightHand = character:FindFirstChild("RightHand")
+		local torso = character:FindFirstChild("UpperTorso")
+		if leftArm and leftHand and rightArm and rightHand and torso then
+			-- Right hand to a hold point in front of the chest (position and orientation).
+			local hold = Instance.new("Attachment")
+			hold.Name = "GGEHoldPoint"
+			hold.CFrame = CFrame.new(config.HoldPoint[1], config.HoldPoint[2], config.HoldPoint[3])
+				* CFrame.Angles(math.rad(config.HoldPitchDegrees), 0, 0)
+			hold.Parent = torso
+			local aim = Instance.new("IKControl")
+			aim.Name = "GGEAimHand"
+			aim.Type = Enum.IKControlType.Transform
+			aim.ChainRoot = rightArm
+			aim.EndEffector = rightHand
+			aim.Target = hold
+			aim.SmoothTime = 0.05
+			aim.Enabled = false
+			aim.Parent = humanoid
 			local ik = Instance.new("IKControl")
 			ik.Name = "GGESupportHand"
 			ik.Type = Enum.IKControlType.Position
@@ -290,6 +308,7 @@ function CombatService.Start()
 				local target = if tool:GetAttribute("Reloading") and reloadPoint then reloadPoint else support
 				ik.Target = target
 				ik.Enabled = target ~= nil and tool.Parent == character
+				aim.Enabled = tool.Parent == character
 			end
 			for tool in state.weapons do
 				tool.Equipped:Connect(function()
@@ -298,6 +317,7 @@ function CombatService.Start()
 				tool.Unequipped:Connect(function()
 					if not character:FindFirstChildOfClass("Tool") then
 						ik.Enabled = false
+						aim.Enabled = false
 					end
 				end)
 				tool:GetAttributeChangedSignal("Reloading"):Connect(function()

@@ -113,6 +113,10 @@ local Combat = {
 	},
 	IntentInterval = 0.07,
 	SpawnProtection = 5,
+	-- Two-handed rifle hold (UpperTorso space): the right hand is pulled to this point in front of the
+	-- chest so the left hand can reach each blaster's LeftHandIK support point.
+	HoldPoint = { 0.3, 0.3, -1.3 },
+	HoldPitchDegrees = 92,
 	-- Elimination: respawn penalty (Players.RespawnTime) before returning to Santa's Outpost.
 	RespawnSeconds = 5,
 	SpawnOffsets = { -11, 0, 11 },
