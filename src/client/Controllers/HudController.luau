@@ -736,7 +736,9 @@ function HudController.Start()
 			extractAccent.BackgroundColor3 = if activePoint then C.Evergreen else C.Stroke
 			extractClock.Text = HudModel.Clock(roundSeconds)
 			extractHint.Text = if activePoint
-				then "Landing zone: " .. capitalize(activePoint) .. (if activePoint:find(" ") then "" else " side")
+				then "Landing zone: " .. capitalize(activePoint) .. (if activePoint:find(" ")
+					then ""
+					else " side")
 				else "Find gifts, then extract"
 		else
 			extractTitle.Text = string.upper(if phase ~= "" then phase else "Waiting")

@@ -15,7 +15,7 @@ type Channel = {
 
 local ExtractionService = {}
 
--- The channel owns the single transition that permits a payout.  overrides the configured
+-- The channel owns the single transition that permits a payout. The optional timing overrides the configured
 -- base and per-gift seconds (tests pin their own timings).
 function ExtractionService.NewChannels<Key>(timing: { base: number, perGift: number }?)
 	local base = if timing then timing.base else config.BASE_SECONDS

@@ -43,7 +43,9 @@ function PresentService.Start()
 	local homes: { [BasePart]: Instance } = {}
 	local Depot = require(Shared.Config.Depot)
 	local depotLoot = Workspace:FindFirstChild("LootSpawns")
-	local depotActive = Depot.ENABLED and Workspace:FindFirstChild("NorthpoleDepot") ~= nil and depotLoot ~= nil
+	local depotActive = Depot.ENABLED
+		and Workspace:FindFirstChild("NorthpoleDepot") ~= nil
+		and depotLoot ~= nil
 	if not (depotActive and Depot.PRESENTS_IN_DEPOT_ONLY) then
 		for _, marker in markerFolder:GetChildren() do
 			if marker:IsA("BasePart") and marker.Anchored then
@@ -56,7 +58,11 @@ function PresentService.Start()
 		-- Northpole Depot loot markers host presents (weights by LootTier) until their own pickups ship.
 		for _, marker in depotLoot:GetChildren() do
 			local kind = marker:GetAttribute("PickupKind")
-			if marker:IsA("BasePart") and type(kind) == "string" and (Depot.PRESENT_PICKUP_KINDS :: any)[kind] then
+			if
+				marker:IsA("BasePart")
+				and type(kind) == "string"
+				and (Depot.PRESENT_PICKUP_KINDS :: any)[kind]
+			then
 				table.insert(markers, marker)
 				homes[marker] = depotLoot
 			end

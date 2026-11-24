@@ -25,7 +25,10 @@ function Zones.UseExtractionPoints(points: { Point }?)
 		local list: { Point } = {}
 		for _, point in points do
 			assert(type(point.id) == "string" and point.radius > 0, "invalid extraction point")
-			table.insert(list, { id = point.id, position = table.clone(point.position), radius = point.radius })
+			table.insert(
+				list,
+				{ id = point.id, position = table.clone(point.position), radius = point.radius }
+			)
 		end
 		override = list
 	else

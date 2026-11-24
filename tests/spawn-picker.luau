@@ -28,7 +28,10 @@ local seen = function(candidate: number)
 	return candidate == 3
 end
 for _ = 1, 20 do
-	assert(SpawnPicker.Pick(candidates, { p(500, 0) }, {}, 60, 45, seen, math.random()) ~= 3, "visible rejected")
+	assert(
+		SpawnPicker.Pick(candidates, { p(500, 0) }, {}, 60, 45, seen, math.random()) ~= 3,
+		"visible rejected"
+	)
 end
 
 -- Nothing safe: the candidate farthest from everyone.

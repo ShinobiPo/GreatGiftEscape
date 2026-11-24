@@ -162,7 +162,9 @@ end
 -- villains, out of other players' sight (SpawnPicker). No-op in places without the depot.
 local function deployTo(player: Player): string?
 	local folder = Workspace:FindFirstChild("DeploySpawns")
-	if not (Depot.ENABLED and Depot.RANDOM_DEPLOY and folder and Workspace:FindFirstChild("NorthpoleDepot")) then
+	if
+		not (Depot.ENABLED and Depot.RANDOM_DEPLOY and folder and Workspace:FindFirstChild("NorthpoleDepot"))
+	then
 		return nil
 	end
 	local character = player.Character
@@ -221,7 +223,7 @@ local function deployTo(player: Player): string?
 		function(candidate: number, other: number): boolean
 			local from = spawns[candidate].Position + Vector3.new(0, 2, 0)
 			return Workspace:Raycast(from, eyes[other] - from, params) == nil
-			end,
+		end,
 		random:NextNumber()
 	)
 	local marker = if index then spawns[index] else nil
@@ -234,7 +236,8 @@ local function deployTo(player: Player): string?
 	floorParams.FilterDescendantsInstances = { character, folder :: Instance }
 	local hit = Workspace:Raycast(marker.Position, Vector3.new(0, -12, 0), floorParams)
 	local floorY = if hit then hit.Position.Y else marker.Position.Y - 3
-	local position = Vector3.new(marker.Position.X, floorY + root.Size.Y / 2 + humanoid.HipHeight + 0.2, marker.Position.Z)
+	local position =
+		Vector3.new(marker.Position.X, floorY + root.Size.Y / 2 + humanoid.HipHeight + 0.2, marker.Position.Z)
 	local centre = (Workspace:FindFirstChild("NorthpoleDepot") :: Model):GetPivot().Position
 	local facing = CFrame.lookAt(position, Vector3.new(centre.X, position.Y, centre.Z))
 	if movement then
@@ -433,7 +436,10 @@ function ExpeditionService.Start()
 								.. ". Extract to keep your gear."
 						)
 						if dropped then
-							Log.info("ExpeditionService", string.format("deploy %d at %s", player.UserId, dropped))
+							Log.info(
+								"ExpeditionService",
+								string.format("deploy %d at %s", player.UserId, dropped)
+							)
 						end
 						push(player)
 						save(player, "deploy")
