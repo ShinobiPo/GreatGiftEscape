@@ -2,18 +2,18 @@
 title: AI development handoff
 status: implemented
 last_verified: 2026-11-23
-source: active Git checkpoint (PR 64), Figma handoff from PR 62
+source: active Git checkpoint (PR 66), Figma handoff from PR 62
 ---
 
 # AI handoff
 
-- Objective - Shield Economy v1: session-only shields bought at Santa's Outpost with extracted coins, absorbing damage before health.
-- Branch / code checkpoint - `claude/shield-economy` at `7c3aaa5` (last code commit, tested); PR #64.
-- Completed - Light 50/40, Medium 100/90, Heavy 150/160 (3 / 6 / 10 % slower). `ShieldService` validates the `PurchaseShield` intent (args, rate, phase, alive, MovementGuard-observed Outpost position, eligibility) and spends and equips without yielding; `CombatService` routes player damage through the shield; `ExtractionService` applies the slow-down. The HUD shows the shield row with hit/break feedback and a Shield Supply panel. Phone landscape HUD fixed (touch scale 0.9, vitals above the thumbstick).
-- Remaining - NOT VERIFIED: physical phone, gamepad hotbar, fixed layout from a fresh session start. Persistence, Robux, crafting and permanent ownership are out of scope.
-- Last tests - CI green on PR #64. Studio 55/55 byte-exact; solo and 2-player PvP checks PASS ([[Test_Results]], Shield Economy v1 section).
-- Blockers - None.
-- Next - Command Center reviews PR #64 and approves the merge at its exact head.
+- Objective - Christmas Coal Blasters: visible, R15-fitted blaster models and distinct weapon feel (presentation only; balance and server authority unchanged).
+- Branch / code checkpoint - `claude/weapon-feel` at `62bc60f` (last code commit, tested); draft PR #66.
+- Completed - `WeaponModels` builds the blasters as proxies from the GGE-Coal-Blasters kit data (`Shared/Combat/WeaponShapes`), because the kit's EditableMesh templates are empty in Play; an uploaded-mesh template is used automatically when present. Scales 0.62 / 0.74 / 0.82 for R15. Client `WeaponFX`: per-weapon muzzle, tracers, impacts, shield hit/break effects, hit marker, built-in engine sounds, drift-free camera kick, recoil, reload/equip motion, walk bob. `CombatShot` also carries `hitKind`.
+- Remaining - NOT VERIFIED: multiplayer smoke test (owner skipped), screenshots (Studio 3D viewport rendered black), mobile frame rate.
+- Last tests - CI green on PR #66. Studio 58/58 byte-exact; solo R15 fit, no clipping, firing, audio, recoil and camera-drift checks PASS ([[Test_Results]], Christmas Coal Blasters section).
+- Blockers - Real meshes need the three LOD0 GLBs (GGE-Coal-Blasters/*/Exports) uploaded as Roblox mesh assets, and original audio needs uploading. Both are owner-approved uploads.
+- Next - Owner approves the GLB uploads (Studio 3D Importer into `ServerStorage.GGEWeaponTemplates/<visualId>`); then run one 2-player check with screenshots and take PR #66 out of draft.
 
 ## Design references (from PR #62)
 

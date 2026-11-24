@@ -912,3 +912,27 @@ Design: [Figma gameplay UI](https://www.figma.com/design/vHpGlYYxeGqWIfccfgECsd)
 - a physical phone;
 - the gamepad hotbar;
 - "Gingerbread Breaker" truncates at the phone scale (cosmetic).
+
+## Christmas Coal Blasters: models + weapon feel, PR #66 @ `62bc60f` (CLAUDE-RUN, 2026-11-23)
+
+- **Base:** `main` @ `87a853b` (#64 and #65 merged).
+- **CI:** green, including the new `tests/weapon-shapes.luau` (R15 length budget, grip inside the body, muzzle at the front, ≤ 30 parts and ≤ 8 neon parts per blaster, built-in audio only).
+- **Studio dev place:**
+  - backup `places/backups/Place1_2026-11-23_pre-weapon-feel.rbxl`;
+  - **58/58 byte-exact** to `35a4514`, then `WeaponFX` byte-exact to `62bc60f`.
+
+| Check | Method | Result |
+|---|---|---|
+| Kit previews in Play | Server/client inspection | **FAIL (defect found):** the GGE-Coal-Blasters EditableMesh templates have `MeshContent = None` in Play, so the tools were invisible. Fixed: `WeaponModels` uses an uploaded-mesh template when one exists, else a proxy built from the kit's component bounds, palette and manifest attachments |
+| Blasters equip on R15 | Client, Play | PASS: Jingle Blitz 20 parts, North Star 26, Gingerbread 25 (all proxy); handle 0.19 studs from RightHand; muzzle 1.5–1.9 studs in front of the root at shoulder height |
+| Clipping | `GetPartsInPart` vs UpperTorso, LowerTorso, Head, left arm | PASS: 0 overlapping pieces for all three |
+| Firing (server unchanged) | Real `CombatFire` | PASS: ammo 12 → 9, 4 → 3, 5 → 4; Output clean |
+| Effects | Client | PASS: peak effect parts 7 (Jingle), 11 (North Star), 30 (Gingerbread; crumbs then cut to 2 per pellet) |
+| Audio | Client, `Sound.TimeLength` | PASS: all built-in engine sounds load (0.57–2.59 s) |
+| Recoil | Client, muzzle position in root space during a real shot | PASS: muzzle moves 0.22 studs back toward the hand, then settles |
+| Camera kick | Client, camera pitch | **FAIL → fixed:** an 8-shot burst left the aim +3.99° (the default camera keeps the applied rotation). Fixed in `62bc60f`: drift 0.000° (8 Jingle Blitz shots, 3 North Star shots); peak kick 0.11° / 0.42° |
+
+**NOT VERIFIED:**
+- **Screenshots:** Studio's 3D viewport rendered black in this session (Play and Edit; GUI only), so there is no image evidence of the blasters.
+- **Multiplayer:** the smoke test was skipped by the owner (2026-11-23). Shield-hit and break effects, the other player's view, and hit markers on a real hit are untested. The server `hitKind` path mirrors the PvP shield test in PR #64.
+- **Mobile:** no frame-rate measurement and no physical device.
