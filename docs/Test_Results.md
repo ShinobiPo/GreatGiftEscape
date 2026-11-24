@@ -912,3 +912,111 @@ Design: [Figma gameplay UI](https://www.figma.com/design/vHpGlYYxeGqWIfccfgECsd)
 - a physical phone;
 - the gamepad hotbar;
 - "Gingerbread Breaker" truncates at the phone scale (cosmetic).
+
+## Christmas Coal Blasters: models + weapon feel, PR #66 @ `62bc60f` (CLAUDE-RUN, 2026-11-23)
+
+- **Base:** `main` @ `87a853b` (#64 and #65 merged).
+- **CI:** green, including the new `tests/weapon-shapes.luau` (R15 length budget, grip inside the body, muzzle at the front, ≤ 30 parts and ≤ 8 neon parts per blaster, built-in audio only).
+- **Studio dev place:**
+  - backup `places/backups/Place1_2026-11-23_pre-weapon-feel.rbxl`;
+  - **58/58 byte-exact** to `35a4514`, then `WeaponFX` byte-exact to `62bc60f`.
+
+| Check | Method | Result |
+|---|---|---|
+| Kit previews in Play | Server/client inspection | **FAIL (defect found):** the GGE-Coal-Blasters EditableMesh templates have `MeshContent = None` in Play, so the tools were invisible. Fixed: `WeaponModels` uses an uploaded-mesh template when one exists, else a proxy built from the kit's component bounds, palette and manifest attachments |
+| Blasters equip on R15 | Client, Play | PASS: Jingle Blitz 20 parts, North Star 26, Gingerbread 25 (all proxy); handle 0.19 studs from RightHand; muzzle 1.5–1.9 studs in front of the root at shoulder height |
+| Clipping | `GetPartsInPart` vs UpperTorso, LowerTorso, Head, left arm | PASS: 0 overlapping pieces for all three |
+| Firing (server unchanged) | Real `CombatFire` | PASS: ammo 12 → 9, 4 → 3, 5 → 4; Output clean |
+| Effects | Client | PASS: peak effect parts 7 (Jingle), 11 (North Star), 30 (Gingerbread; crumbs then cut to 2 per pellet) |
+| Audio | Client, `Sound.TimeLength` | PASS: all built-in engine sounds load (0.57–2.59 s) |
+| Recoil | Client, muzzle position in root space during a real shot | PASS: muzzle moves 0.22 studs back toward the hand, then settles |
+| Camera kick | Client, camera pitch | **FAIL → fixed:** an 8-shot burst left the aim +3.99° (the default camera keeps the applied rotation). Fixed in `62bc60f`: drift 0.000° (8 Jingle Blitz shots, 3 North Star shots); peak kick 0.11° / 0.42° |
+
+**NOT VERIFIED:**
+- **Screenshots:** Studio's 3D viewport rendered black in this session (Play and Edit; GUI only), so there is no image evidence of the blasters.
+- **Multiplayer:** the smoke test was skipped by the owner (2026-11-23). Shield-hit and break effects, the other player's view, and hit markers on a real hit are untested. The server `hitKind` path mirrors the PvP shield test in PR #64.
+- **Mobile:** no frame-rate measurement and no physical device.
+
+### Resumption: instant fire feedback + founder preview, PR #66 @ `a0c06d4` (CLAUDE-RUN, 2026-11-23)
+
+- **Saved place on resume:** `Place1.rbxl` SHA-256 `FDF1B1E6…` (saved 22:16 by the environment lane). It held PR #66 `62bc60f` scripts exactly, plus PR #67's `VillageArt` and Codex's `GGECoalAssetPreview` rigs. Backed up as `places/backups/Place1_2026-11-23_2216_FDF1B1E6_pre-resume.rbxl` and restored byte-for-byte afterwards.
+- **Change:** client-predicted muzzle flash, sound, camera kick and recoil at fire time. Tracers, impacts and hit markers stay server-confirmed. No prediction when out of ammo, reloading, inside the Outpost or under spawn protection.
+- **CI:** green at `a0c06d4`. Studio: both changed files byte-exact; the other 56 scripts unchanged.
+
+| Check | Result |
+|---|---|
+| Outpost shot (server rejects) | PASS: no predicted flash, ammo 4 → 4 |
+| North Star in the village | PASS: flash 0.033 s after `Activate` (one frame), 1 flash (no duplicate when the server shot arrives), ammo 4 → 3 |
+| Gingerbread Breaker | PASS: 4 port flashes + light at 0.002 s (predicted), server tracers at 0.051 s, crumbs at 0.10 s |
+| Solo gameplay regression (guards anchored for the scripted run, then released) | PASS: 4 pickups → extraction +28 coins (SECURED 28); Jingle 12 → 11, North Star 4 → 3, Gingerbread 5 → 4; Light shield refused at 28 coins (`reject coins`); Output clean; 16 remotes |
+
+**Founder preview (local, unpublished):** `places/GGE_FounderPreview_a0c06d4.rbxl` (SHA-256 `5AD64FD1…`, 211,506 bytes).
+- **Scripts:** PR #66 `a0c06d4`, plus PR #67's `VillageArt` module as saved by the environment lane.
+- **World:** as saved at 22:16 (environment pilot meshes included).
+- **Codex's preview rigs:** moved to ServerStorage in this copy only.
+
+**NOT VERIFIED:**
+- multiplayer;
+- screenshots (Studio 3D viewport black);
+- real GLB meshes (upload refused: "not inside a directory approved for uploads");
+- Blender MCP (no server registered for this Claude session).
+
+## Founder feedback sprint, PR #68 @ `48d870a` (CLAUDE-RUN, 2026-11-24)
+
+- **Base:** PR #66 head `472bd13`.
+- **CI:** green at `48d870a`, including new villain hostile/attack tests and weapon `ReloadIK` checks.
+- **Studio:** run in the founder preview copy (isolated). Changed scripts byte-exact to `48d870a`; the other scripts verified unchanged. Villains **not** anchored in any test below.
+
+| Check | Method | Result |
+|---|---|---|
+| Blaster orientation (defect) | Client, muzzle direction in UpperTorso space | **FAIL → fixed:** the kit installer's grip pointed every blaster at the sky in the real R15 hold pose (dir (0, 0.99, 0.16)). Now dir (0, 0.11–0.19, -0.98…-0.99), up (0, 1, 0), 0 head clipping for all three |
+| Two-handed hold | Client, IK gaps | Right hand at the chest hold point (position IK); **left hand within 0.73–0.94 studs of LeftHandIK (approximate; IKControl does not fully converge here)**. ReloadIK retarget is wired to the server Reloading attribute |
+| Villain attack, empty-handed | Real pursuit within HOSTILE_RADIUS 18 | PASS: "The Wrapscallion hit you!", 25 damage per catch (75 → 58 → 42 → 21 → 0 with natural regen) |
+| Elimination at exactly 0 (defect) | Server log | **FAIL → fixed:** health 0 was regenerated (0 → 1 → 3) before death. Now forced dead; verified Died fires at 0 |
+| Catch while carrying | Real pursuit | PASS: stole 2 of 3 (ceil 50 %), then 1 of 1, each with 25 damage |
+| Elimination drop + secured coins | Client + server | PASS: died, a `DroppedGiftBundle` with "1 dropped gifts"; secured coins 18 → 18 after respawn |
+| Respawn penalty | Client | PASS: ELIMINATED screen with "Respawning at Santa's Outpost in 4"; respawn 5.35 s after death at (0, 4, 108) in the Outpost |
+| Santa sleigh | Client, real extraction of 3 gifts | PASS: sleigh body Y 33 → 13 over 5 s with "SANTA ARRIVING 5…1"; hover with the elf lowering to Y ≈ 2 and back ("LOADING THE SLEIGH"); departs upward after banking; +18 coins once |
+| Crosshair | Client | PASS: visible with a blaster, system cursor hidden; style per weapon from config |
+| Prediction under latency | Network simulator 4G preset (45/55 ms, jitter 20/30, loss 0.4/0.5 %), **measured NetworkPing 124 ms** | PASS: predicted flash 2 ms after fire vs server tracer 166–184 ms (3 North Star shots). Network knobs restored to the recorded starting values (all 0) |
+| Output | Server + client | No game-code errors |
+
+**Founder preview:** `places/GGE_FounderPreview_48d870a.rbxl` (SHA-256 `D321BD91…`, unpublished). The previous preview `GGE_FounderPreview_a0c06d4.rbxl` is restored unchanged.
+
+**NOT VERIFIED:**
+- multiplayer (PvP, shields, simultaneous pickups, cross-client sleigh/IK) — needs a Server + 2 Clients session from the Studio UI;
+- visuals (3D viewport black);
+- left-hand contact quality;
+- mobile/console layouts for the new UI.
+
+**P1 houses:** proposal only (`docs/Map_Houses_Evaluation.md`).
+
+## Combat animation and presentation sprint, PR #68 @ `2cf257a` (CLAUDE-RUN, 2026-11-24)
+
+- **CI:** green at `2cf257a`, including the new `tests/weapon-pose.luau` timeline tests.
+- **Studio:** the founder preview copy has the 9 changed scripts byte-exact to `2cf257a` (fingerprints).
+- **Rendering:** Studio rendered both Edit and Play this session, so the checks below include screenshots.
+
+| Check | Method | Result |
+|---|---|---|
+| Hold approach | Edit-mode R15 rigs posed by the solver, screenshots from 4 angles | Replaced the server IKControls, which had a 0.7–0.9 stud residual, with an analytic two-bone solve. The kit's long stocks (North Star 2.4 studs behind the grip) cannot shoulder on a standard avatar, so the hold tucks them under the right arm |
+| Hold in play (defect) | Client, real avatar | **FAIL → fixed:** upgraded avatars use AnimationConstraint arm joints, not Motor6D, so the first build did not pose them. Now both kinds are supported |
+| Hold in play | Client, all three blasters | PASS: right and left hand errors 0.00 studs; muzzle direction (−0.06…−0.04, ≈0, −1.00) in torso space |
+| Hold after respawn | Server kill → client re-equip | PASS: respawn after 5.77 s at the Outpost (11, 3.8, 108); all three blasters hold with 0.00 hand error on the new character |
+| Real fire + recoil | Real mouse clicks outside the safe zone, North Star | PASS: 4 shots, auto reload, ammo restored to 4; recoil drew the blaster back 0.22 studs; the HUD slot showed RELOADING with the cyan bar refilling |
+| Reload sequence | Server Reloading attribute for 2.3 s (Gingerbread Breaker), sampled every 0.15 s | PASS: rolls to 33° and back to −1° by the end; left hand moves from the support point (0.10) to the gift cell (0.10–0.17) and back, within the reload window |
+| Sleigh presentation | Server beacon attributes, Play screenshot | PASS (visual, not founder-approved): scroll-front sleigh, Santa, two galloping reindeer (lead nose glowing), hoof sparkles, the elf on its rope carrying the gift at the beacon |
+| HUD | Play screenshots | PASS: the equipped slot is larger with a gold frame; ammo bars drain and turn red at ≤25 %; the bar refills cyan during reload; crosshair visible |
+| Output | Server + client | No game-code errors |
+
+**Founder preview:** `places/GGE_FounderPreview_2cf257a.rbxl` (SHA-256 `5D5AEFF8…`, unpublished). The earlier previews are unchanged.
+
+**Not re-run this pass:**
+- villain attacks, elimination by villains, extraction banking (that code is unchanged since `48d870a`, where it was verified);
+- latency;
+- multiplayer (needs a Server + 2 Clients session from the Studio UI).
+
+**NOT VERIFIED:**
+- founder visual approval of the poses, sleigh and HUD;
+- other clients' view of the animation (each client poses every armed character locally);
+- mobile and console layouts.

@@ -2,18 +2,20 @@
 title: AI development handoff
 status: implemented
 last_verified: 2026-11-23
-source: active Git checkpoint (PR 64), Figma handoff from PR 62
+source: active Git checkpoint (PR 66), Figma handoff from PR 62
 ---
 
 # AI handoff
 
-- Objective - Shield Economy v1: session-only shields bought at Santa's Outpost with extracted coins, absorbing damage before health.
-- Branch / code checkpoint - `claude/shield-economy` at `7c3aaa5` (last code commit, tested); PR #64.
-- Completed - Light 50/40, Medium 100/90, Heavy 150/160 (3 / 6 / 10 % slower). `ShieldService` validates the `PurchaseShield` intent (args, rate, phase, alive, MovementGuard-observed Outpost position, eligibility) and spends and equips without yielding; `CombatService` routes player damage through the shield; `ExtractionService` applies the slow-down. The HUD shows the shield row with hit/break feedback and a Shield Supply panel. Phone landscape HUD fixed (touch scale 0.9, vitals above the thumbstick).
-- Remaining - NOT VERIFIED: physical phone, gamepad hotbar, fixed layout from a fresh session start. Persistence, Robux, crafting and permanent ownership are out of scope.
-- Last tests - CI green on PR #64. Studio 55/55 byte-exact; solo and 2-player PvP checks PASS ([[Test_Results]], Shield Economy v1 section).
-- Blockers - None.
-- Next - Command Center reviews PR #64 and approves the merge at its exact head.
+- Objective - Combat animation and presentation sprint on top of the founder feedback sprint: two-handed weapon animation framework, sleigh/elf presentation, HUD readability.
+- Branch / code checkpoint - `claude/founder-feedback` at `2cf257a` (tested, CI green); draft PR #68 (builds on draft PR #66).
+- Completed - `Client/Controllers/WeaponAnimator` poses every armed character with an analytic two-bone arm solve (Motor6D and AnimationConstraint rigs), using equip, idle, low-ready, walk, recoil and reload curves from `Shared/Combat/WeaponPose`. The server IKControls are removed. Sleigh: new silhouette, galloping reindeer, hoof sparkles, the elf carries a gift up, snow puff. HUD: emphasised active slot, ammo and reload bar, low-ammo warning.
+- Founder preview - local `places/GGE_FounderPreview_2cf257a.rbxl` (SHA-256 5D5AEFF8…), unpublished.
+- Rendering - Studio rendered Edit and Play this session with project settings unchanged (graphics Automatic). The earlier black viewport was environmental (desktop or window state), not project configuration.
+- Remaining - NOT VERIFIED: founder visual approval, cross-client view (needs Server + 2 Clients), mobile and console layout. Long kit stocks still extend behind the avatar (art scale vs R15; needs an art decision).
+- Last tests - CI green on PR #68; Studio play PASS ([[Test_Results]], Combat animation sprint section).
+- Blockers - Mesh and audio uploads (approved upload directory not taking effect); no Blender MCP for Claude.
+- Next - Founder reviews the preview; environment lane answers the houses coordination request ([[Map_Houses_Evaluation]]).
 
 ## Design references (from PR #62)
 

@@ -8,6 +8,8 @@ export type Candidate = {
 	position: Position,
 	alive: boolean,
 	carried: number,
+	-- Empty-handed but close enough for the villain to attack anyway (see Villain.HOSTILE_RADIUS).
+	hostile: boolean?,
 	cooldownUntil: number,
 }
 
@@ -17,7 +19,7 @@ end
 
 local function eligible(candidate: Candidate, bounds: Bounds, now: number): boolean
 	return candidate.alive
-		and candidate.carried > 0
+		and (candidate.carried > 0 or candidate.hostile == true)
 		and now >= candidate.cooldownUntil
 		and Policy.Inside(candidate.position.x, candidate.position.z, bounds)
 end

@@ -15,6 +15,10 @@ local Villain = {
 	LOW_CATCH_MAX_RISE = 4,
 	LOW_CATCH_MAX_ROOT_DELTA = 4.5,
 	CATCH_COOLDOWN = 3,
+	-- Founder feedback: a catch also hits. Damage goes through shields first and can eliminate.
+	ATTACK_DAMAGE = 25,
+	-- Empty-handed players are attacked only when this close and in sight; carriers draw the full chase radius.
+	HOSTILE_RADIUS = 18,
 	CHASE_RADIUS = 55,
 	NOISE_RADIUS = 20,
 	MAX_CHASE_SECONDS = 25,

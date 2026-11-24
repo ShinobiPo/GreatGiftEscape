@@ -183,6 +183,39 @@ function ExtractionService.Start()
 		end
 	end
 
+	-- Presentation only: each landing beacon publishes how many players are extracting there, when
+	-- Santa's sleigh was called and how many deliveries completed. Clients animate the sleigh, reindeer
+	-- and elf from these attributes (SleighFX); banking never depends on them.
+	local channelers: { [string]: { [Player]: boolean } } = {}
+	local function sleigh(point: string?, player: Player, active: boolean, delivered: boolean?)
+		if not point then
+			return
+		end
+		local set = channelers[point]
+		if not set then
+			set = {}
+			channelers[point] = set
+		end
+		local wasEmpty = next(set) == nil
+		set[player] = if active then true else nil
+		local marker = markers[point]
+		if not marker then
+			return
+		end
+		local count = 0
+		for _ in set do
+			count += 1
+		end
+		local pillar = marker.pillar
+		if count > 0 and wasEmpty then
+			pillar:SetAttribute("SleighArriveAt", Workspace:GetServerTimeNow())
+		end
+		if delivered then
+			pillar:SetAttribute("SleighDelivered", (pillar:GetAttribute("SleighDelivered") or 0) + 1)
+		end
+		pillar:SetAttribute("SleighChannels", count)
+	end
+
 	local function restore(player: Player)
 		local humanoid = slowed[player]
 		if humanoid then
@@ -248,6 +281,7 @@ function ExtractionService.Start()
 		end
 		nextProgress[player] = now + config.PROGRESS_INTERVAL
 		changed:FireClient(player, point, "channeling", 0)
+		sleigh(point, player, true)
 		arrivalShown[player] = config.ARRIVAL_SECONDS
 		if now >= nextSignal then
 			nextSignal = now + config.ACTIVATION_NOTICE_INTERVAL
@@ -330,6 +364,9 @@ function ExtractionService.Start()
 				nextProgress[player] = nil
 				changed:FireClient(player, point, "cancelled")
 			end
+			for id in channelers do
+				sleigh(id, player, false)
+			end
 		end
 		changed:FireAllClients(point, if point then "active" else "inactive")
 		if point then
@@ -355,6 +392,9 @@ function ExtractionService.Start()
 
 	Players.PlayerRemoving:Connect(function(player)
 		state.Forget(player)
+		for id in channelers do
+			sleigh(id, player, false)
+		end
 		restore(player)
 		rejectionTimes[player] = nil
 		nextProgress[player] = nil
@@ -442,6 +482,7 @@ function ExtractionService.Start()
 					coinsChanged:FireClient(player, coins)
 					carryChanged:FireClient(player, 0, capacity)
 					changed:FireClient(player, point, status, progress)
+					sleigh(point, player, false, true)
 					notice:FireClient(
 						player,
 						"extraction",
@@ -455,6 +496,7 @@ function ExtractionService.Start()
 					arrivalShown[player] = nil
 					nextProgress[player] = nil
 					changed:FireClient(player, point, status)
+					sleigh(point, player, false)
 					if running and alive and carried >= channel.carried then
 						notice:FireClient(player, "extraction", "Extraction interrupted.")
 					end

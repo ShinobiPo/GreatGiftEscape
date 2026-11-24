@@ -25,7 +25,7 @@ Remotes.TREE_CHANGED = "TreeChanged"
 
 Remotes.Events = {
 	Remotes.COMBAT_FIRE, -- client -> server: (unit direction: Vector3)
-	Remotes.COMBAT_SHOT, -- server -> client: shooter, visual profile, origin, endpoints, confirmed hit
+	Remotes.COMBAT_SHOT, -- server -> client: shooter, visual profile, origin, endpoints, confirmed hit, hitKind?
 	Remotes.ROUND_STATE_CHANGED, -- server -> client: (state: string, secondsLeft: number)
 	Remotes.ROUND_RESULTS, -- server -> client: (top: { Entry }?, own: Entry?)
 	Remotes.CARRY_CHANGED, -- server -> client: (carried: number, capacity: number)

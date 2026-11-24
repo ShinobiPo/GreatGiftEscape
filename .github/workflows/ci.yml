@@ -74,11 +74,17 @@ jobs:
       - name: Shield economy unit tests
         run: luau tests/shields.luau
 
+      - name: Weapon shape unit tests
+        run: luau tests/weapon-shapes.luau
+
+      - name: Weapon pose timeline tests
+        run: luau tests/weapon-pose.luau
+
       - name: Versions
         run: rojo --version && selene --version && stylua --version
 
       - name: Format check (StyLua)
-        run: stylua --check src tools/build-village.luau tests/player-sessions.luau tests/round-cycle.luau tests/presents.luau tests/extraction.luau tests/villain.luau tests/round-results.luau tests/movement.luau tests/zones.luau tests/progression.luau tests/hud.luau tests/shields.luau
+        run: stylua --check src tools/build-village.luau tests/player-sessions.luau tests/round-cycle.luau tests/presents.luau tests/extraction.luau tests/villain.luau tests/round-results.luau tests/movement.luau tests/zones.luau tests/progression.luau tests/hud.luau tests/shields.luau tests/weapon-shapes.luau tests/weapon-pose.luau
 
       - name: Lint (selene)
         run: selene src tools/build-village.luau

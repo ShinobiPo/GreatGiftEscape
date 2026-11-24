@@ -12,5 +12,11 @@ local HudController = require(script.Parent:WaitForChild("Controllers"):WaitForC
 HudController.Start()
 local CombatController = require(script.Parent.Controllers.CombatController)
 CombatController.Start()
+local WeaponFX = require(script.Parent.Controllers.WeaponFX)
+WeaponFX.Start()
+require(script.Parent.Controllers.WeaponAnimator).Start()
+require(script.Parent.Controllers.Crosshair).Start()
+require(script.Parent.Controllers.Hud.Elimination).Start()
+require(script.Parent.Controllers.SleighFX).Start()
 
 Log.info("Client", "started")
