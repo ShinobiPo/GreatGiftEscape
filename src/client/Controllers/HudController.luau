@@ -542,8 +542,48 @@ function HudController.Start()
 		return if character then character:FindFirstChildOfClass("Tool") else nil
 	end
 
+	-- HUD/Ammo readout (reference sheet 2): the equipped blaster's magazine in large type with its name
+	-- underneath, left of the hotbar. Reserve ammo is deferred, so it shows the magazine only.
+	local readout = Theme.Panel(bottomCenter, "AmmoReadout", Vector2.new(124, 72))
+	readout.LayoutOrder = 0
+	readout.Visible = false
+	local readoutAmmo = Theme.Text(
+		readout,
+		"Ammo",
+		Theme.UIBold,
+		26,
+		C.Snow,
+		UDim2.fromOffset(10, 8),
+		UDim2.new(1, -20, 0, 32),
+		Enum.TextXAlignment.Right
+	)
+	local readoutName = Theme.Text(
+		readout,
+		"WeaponName",
+		Theme.UIBold,
+		11,
+		C.Muted,
+		UDim2.fromOffset(10, 44),
+		UDim2.new(1, -20, 0, 16),
+		Enum.TextXAlignment.Right
+	)
+
 	local function refreshSlots()
 		local current = equippedTool()
+		readout.Visible = current ~= nil
+		if current then
+			local ammo, magazine = current:GetAttribute("Ammo"), current:GetAttribute("Magazine")
+			local reloading = current:GetAttribute("Reloading") == true
+			readoutAmmo.Text = if reloading
+				then "RELOAD"
+				else string.format(
+					"%d / %d",
+					if type(ammo) == "number" then ammo else 0,
+					if type(magazine) == "number" then magazine else 0
+				)
+			readoutAmmo.TextColor3 = if reloading then C.Cyan elseif ammo == 0 then C.Cranberry else C.Snow
+			readoutName.Text = string.upper(current.Name)
+		end
 		for _, slot in slots do
 			local tool = slot.tool
 			slot.button.Visible = tool ~= nil and tool.Parent ~= nil

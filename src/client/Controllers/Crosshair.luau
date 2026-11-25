@@ -149,11 +149,12 @@ function Crosshair.Start()
 			progressFill.Size = UDim2.fromScale(fraction, 1)
 			progressTrack.Position = UDim2.fromOffset(0, gap + 16 * scale)
 		end
-		-- Movement / bloom: diagonal ticks just outside the gap.
-		local expanded = style ~= "ring" and not ads and (moving or bloom > 1)
+		-- Movement / bloom: diagonal ticks just outside the gap. ADS keeps them as small chevrons hugging
+		-- the tightened gap around the centre dot (reference sheet 2).
+		local expanded = style ~= "ring" and (ads or moving or bloom > 1)
 		for index, tick in ticks do
 			local angle = math.rad(45 + 90 * index)
-			local reach = gap * 0.9 + 4 * scale
+			local reach = if ads then gap + 6 * scale else gap * 0.9 + 4 * scale
 			tick.Visible = expanded == true
 			tick.Position = UDim2.fromOffset(math.cos(angle) * reach, math.sin(angle) * reach)
 			tick.Size = UDim2.fromOffset(2, math.floor(5 * scale + 0.5))
