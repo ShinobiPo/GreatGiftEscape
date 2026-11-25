@@ -91,7 +91,9 @@ function Crosshair.Start()
 		local visual = weapon and (config.Visuals :: any)[weapon.visualId]
 		local spec = visual and visual.crosshair
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-		local visible = spec ~= nil and humanoid ~= nil and humanoid.Health > 0
+		-- CombatCamera publishes the aim mode: the scope has its own reticle; ADS tightens the gap.
+		local aim = player:GetAttribute("GGEAim")
+		local visible = spec ~= nil and humanoid ~= nil and humanoid.Health > 0 and aim ~= "scope"
 		if visible ~= shown then
 			shown = visible
 			root.Visible = visible
@@ -110,6 +112,9 @@ function Crosshair.Start()
 		root.Position = UDim2.fromOffset(where.X, where.Y)
 		local moving = humanoid and humanoid.MoveDirection.Magnitude > 0.1
 		local gap = math.min(spec.maxGap, spec.gap + bloom + (if moving then spec.gap * 0.35 else 0))
+		if aim == "ads" then
+			gap *= config.Camera.ADS_RETICLE_SCALE
+		end
 		local reloading = tool and tool:GetAttribute("Reloading")
 		local alpha = if reloading then 0.65 else 0
 		local style = spec.style

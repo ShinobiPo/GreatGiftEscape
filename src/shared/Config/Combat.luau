@@ -12,6 +12,7 @@ local Combat = {
 			reload = 1.6,
 			projectiles = 1,
 			spreadDegrees = 0,
+			fireMode = "auto", -- hold to fire (client input only; the server enforces interval)
 		},
 		NorthStar = {
 			label = "North Star",
@@ -23,6 +24,8 @@ local Combat = {
 			reload = 2.3,
 			projectiles = 1,
 			spreadDegrees = 0,
+			fireMode = "semi", -- one shot per press
+			scope = true, -- ADS opens the North Star scope
 		},
 		GingerbreadBreaker = {
 			label = "Gingerbread Breaker",
@@ -34,6 +37,7 @@ local Combat = {
 			reload = 2,
 			projectiles = 5,
 			spreadDegrees = 4,
+			fireMode = "semi",
 		},
 	},
 	Visuals = {
@@ -112,6 +116,17 @@ local Combat = {
 		maxKick = 2,
 	},
 	IntentInterval = 0.07,
+	ReloadIntentInterval = 0.25,
+	-- Over-the-shoulder combat camera and ADS (client presentation; Client/Controllers/CombatCamera).
+	Camera = {
+		SHOULDER_OFFSET = { 1.75, 0.35, 0 },
+		ADS_OFFSET = { 1.35, 0.5, 0 },
+		BLEND_SPEED = 12, -- offset smoothing per second
+		ADS_FOV = 55,
+		SCOPE_FOV = 22,
+		FOV_SPEED = 14,
+		ADS_RETICLE_SCALE = 0.55, -- crosshair gap while aiming
+	},
 	SpawnProtection = 5,
 	-- Two-handed blaster hold (Client/Controllers/WeaponAnimator), all in UpperTorso space, studs/degrees.
 	-- grip: the blaster Handle at the aim hold, right of the torso so the kit's long stocks tuck under the

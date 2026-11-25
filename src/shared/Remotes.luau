@@ -12,6 +12,7 @@ Remotes.CARRY_CHANGED = "CarryChanged"
 Remotes.COINS_CHANGED = "CoinsChanged"
 Remotes.NOTICE = "Notice"
 Remotes.COMBAT_FIRE = "CombatFire"
+Remotes.REQUEST_RELOAD = "RequestReload"
 Remotes.COMBAT_SHOT = "CombatShot"
 Remotes.REQUEST_BANK = "RequestBank"
 Remotes.REQUEST_EXTRACT = "RequestExtract"
@@ -28,6 +29,7 @@ Remotes.GET_INVENTORY = "GetInventory"
 
 Remotes.Events = {
 	Remotes.COMBAT_FIRE, -- client -> server: (unit direction: Vector3)
+	Remotes.REQUEST_RELOAD, -- client -> server: () manual reload of the equipped blaster
 	Remotes.COMBAT_SHOT, -- server -> client: shooter, visual profile, origin, endpoints, confirmed hit, hitKind?
 	Remotes.ROUND_STATE_CHANGED, -- server -> client: (state: string, secondsLeft: number)
 	Remotes.ROUND_RESULTS, -- server -> client: (top: { Entry }?, own: Entry?)

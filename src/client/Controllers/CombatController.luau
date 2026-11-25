@@ -65,6 +65,9 @@ function CombatController.Start()
 						Crosshair.Bloom(tool)
 					end
 				end
+				if weapon.fireMode == "semi" then
+					break -- one shot per press; the server still enforces the interval
+				end
 				task.wait(weapon.interval + 0.02)
 			end
 		end)

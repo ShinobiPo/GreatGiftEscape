@@ -27,6 +27,7 @@ type Loadout = {
 	weapons: { [Tool]: WeaponState },
 	nextShot: number,
 	nextIntent: number,
+	nextReloadIntent: number,
 	protectedUntil: number,
 }
 
@@ -92,6 +93,7 @@ end
 function CombatService.Start()
 	local folder = ReplicatedStorage:WaitForChild(Remotes.FOLDER_NAME)
 	local shoot = folder:WaitForChild(Remotes.COMBAT_FIRE) :: RemoteEvent
+	local reloadIntent = folder:WaitForChild(Remotes.REQUEST_RELOAD) :: RemoteEvent
 	local shot = folder:WaitForChild(Remotes.COMBAT_SHOT) :: RemoteEvent
 	local carryChanged = folder:WaitForChild(Remotes.CARRY_CHANGED) :: RemoteEvent
 	local drops = Instance.new("Folder")
@@ -114,6 +116,17 @@ function CombatService.Start()
 		state.ammo = state.weapon.magazine
 		state.reloadsAt = 0
 		updateAmmo(state)
+	end
+
+	-- Starts the server reload timer; a later reload or respawn invalidates this callback via the deadline.
+	local function startReload(player: Player, state: Loadout, selected: WeaponState, now: number)
+		local deadline = now + selected.weapon.reload
+		selected.reloadsAt = deadline
+		task.delay(selected.weapon.reload, function()
+			if loadouts[player] == state and selected.reloadsAt == deadline then
+				reset(selected)
+			end
+		end)
 	end
 
 	local function dropGifts(player: Player, position: Vector3)
@@ -327,6 +340,7 @@ function CombatService.Start()
 			weapons = {},
 			nextShot = 0,
 			nextIntent = 0,
+			nextReloadIntent = 0,
 			protectedUntil = os.clock() + config.SpawnProtection,
 		}
 		loadouts[player] = state
@@ -379,6 +393,30 @@ function CombatService.Start()
 		end
 	end)
 
+	-- Manual reload intent (R / ButtonX / touch): zero arguments, rate-limited, only for the equipped,
+	-- owned blaster of a living current character that is not already full or reloading. It reuses the
+	-- same server timer as the empty-magazine reload, so stale callbacks stay guarded by the deadline.
+	reloadIntent.OnServerEvent:Connect(function(player: Player, ...: unknown)
+		local state = loadouts[player]
+		local now = os.clock()
+		if not state or select("#", ...) ~= 0 or now < state.nextReloadIntent then
+			return
+		end
+		state.nextReloadIntent = now + config.ReloadIntentInterval
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if not character or state.character ~= character or not humanoid or humanoid.Health <= 0 then
+			return
+		end
+		local equipped = character:FindFirstChildOfClass("Tool")
+		local selected = equipped and state.weapons[equipped]
+		if not selected or selected.reloadsAt > 0 or selected.ammo >= selected.weapon.magazine then
+			return
+		end
+		startReload(player, state, selected, now)
+		updateAmmo(selected)
+	end)
+
 	shoot.OnServerEvent:Connect(function(player: Player, direction: unknown, ...: unknown)
 		local state = loadouts[player]
 		local now = os.clock()
@@ -425,13 +463,7 @@ function CombatService.Start()
 		state.nextShot = now + weapon.interval
 		selected.ammo -= 1
 		if selected.ammo == 0 then
-			local deadline = now + weapon.reload
-			selected.reloadsAt = deadline
-			task.delay(weapon.reload, function()
-				if loadouts[player] == state and selected.reloadsAt == deadline then
-					reset(selected)
-				end
-			end)
+			startReload(player, state, selected, now)
 		end
 		updateAmmo(selected)
 
