@@ -90,3 +90,11 @@ source: active Git checkpoint (PR 66), Figma handoff from PR 62
   - Gingerbread Breaker: Uncommon, headshot ×1.25 per pellet.
   - Per-item rarity waits for E3 world pickups, because the inventory schema would need a version bump.
   - Evidence in [[Test_Results]].
+
+## CC02 Codex PowerShell recovery (2026-11-24)
+
+- Codex PowerShell took the writer slot for [PR #72](https://github.com/ShinobiPo/GreatGiftEscape/pull/72) after the matching Claude session reported idle, no other Codex task was active on this lane, and the clean local worktree and GitHub matched `c2c4abaae21e43edc8ba2747ca0da812bb6e703f`.
+- Code checkpoint `211cfb9142d65dbccfa271ed97575016098e7dd3` on `cc02/combat-experience-foundation`. [CI #191 passed](https://github.com/ShinobiPo/GreatGiftEscape/actions/runs/45537844455). See [[Test_Results]] for the North Star and migration regressions and [[Data_Schema]] for the recovered schema.
+- The isolated local copy and generated sync payload are in `ASCENSION_LABS_Checkpoints/CC02_Combat_Recovery`. The copy retains baseline SHA-256 `F9CB4B1CECC370FE32F9DD9D0B9B0EB24AFC2F7A93E45117B8E18EF39BF04AE9`. The copied place failed to open as a new Studio session.
+- Phase C source audit found that accepted blaster fire uses `Noise.Emit(origin, nil, 1)`. Guards can investigate that anonymous position when no higher-priority pursuit branch takes over. The event supplies no shooter to track, and player observations filter out empty-handed players outside close hostile range. Direct hit damage currently supplies no separate attacker signal to the struck guard. Intermittent hit registration still needs reproduction.
+- Open the isolated copy in Edit mode, apply the generated payload, and verify it in Server + 2 Clients. Check both North Star shield cases, equipment and extraction regressions, then reproduce intermittent hit registration and implement the villain changes against the existing pursuit policy.
