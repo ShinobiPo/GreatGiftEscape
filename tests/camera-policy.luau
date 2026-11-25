@@ -53,5 +53,6 @@ assert(camera.SCOPE_FOV < camera.ADS_FOV and camera.ADS_FOV < 70, "zoom narrows 
 assert(camera.ADS_RETICLE_SCALE > 0 and camera.ADS_RETICLE_SCALE < 1)
 assert(#camera.SHOULDER_OFFSET == 3 and camera.SHOULDER_OFFSET[1] > 0, "right shoulder")
 assert(Combat.ReloadIntentInterval > 0)
+assert(camera.ADS_ZOOM < camera.HIP_ZOOM and camera.ADS_ZOOM >= 4, "ADS frames closer")
 
 print("camera policy tests passed")

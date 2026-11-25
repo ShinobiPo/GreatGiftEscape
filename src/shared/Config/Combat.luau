@@ -119,8 +119,11 @@ local Combat = {
 	ReloadIntentInterval = 0.25,
 	-- Over-the-shoulder combat camera and ADS (client presentation; Client/Controllers/CombatCamera).
 	Camera = {
-		SHOULDER_OFFSET = { 1.75, 0.35, 0 },
-		ADS_OFFSET = { 1.35, 0.5, 0 },
+		SHOULDER_OFFSET = { 2.25, 1, 0 },
+		ADS_OFFSET = { 2, 0.8, 0 },
+		-- Fixed combat framing (camera distance, studs); the player's own zoom returns outside combat.
+		HIP_ZOOM = 10,
+		ADS_ZOOM = 7,
 		BLEND_SPEED = 12, -- offset smoothing per second
 		ADS_FOV = 55,
 		SCOPE_FOV = 22,

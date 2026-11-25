@@ -8,6 +8,7 @@
 -- character facing the aim. Everything it changes is restored when the mode returns to "off"
 -- (unarmed, dead, respawned, inside the Outpost or with a menu open). Inputs: hold right mouse /
 -- L2 / touch AIM to aim; R / ButtonX / touch R to reload (a zero-argument intent the server validates).
+-- While active the zoom distance is pinned to a fixed combat framing; the player's zoom range returns after.
 local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -128,6 +129,8 @@ function CombatCamera.Start()
 	local owned = false
 	local savedRotation: Enum.RotationType? = nil
 	local baseFov: number? = nil
+	local savedZoom: { number }? = nil
+	local zoom: number? = nil
 	local offset = Vector3.zero
 	local mode: CameraPolicy.Mode = "off"
 	local hidden: { [BasePart]: boolean } = {}
@@ -242,7 +245,14 @@ function CombatCamera.Start()
 					owned = true
 					savedRotation = gameSettings.RotationType
 					baseFov = camera.FieldOfView
+					savedZoom = { player.CameraMinZoomDistance, player.CameraMaxZoomDistance }
+					zoom = (camera.CFrame.Position - camera.Focus.Position).Magnitude
 				end
+				-- Fixed, smoothed combat framing: pin the zoom range to one blended distance.
+				local wanted = if mode == "hip" then settings.HIP_ZOOM else settings.ADS_ZOOM
+				zoom = (zoom or wanted) + (wanted - (zoom or wanted)) * CameraPolicy.Blend(dt, settings.FOV_SPEED)
+				player.CameraMinZoomDistance = zoom :: number
+				player.CameraMaxZoomDistance = zoom :: number
 				if UserInputService.MouseBehavior ~= Enum.MouseBehavior.LockCenter then
 					UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
 				end
@@ -253,6 +263,11 @@ function CombatCamera.Start()
 				owned = false
 				UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 				gameSettings.RotationType = savedRotation or Enum.RotationType.MovementRelative
+				if savedZoom then
+					player.CameraMaxZoomDistance = savedZoom[2]
+					player.CameraMinZoomDistance = savedZoom[1]
+					savedZoom, zoom = nil, nil
+				end
 			end
 			local base = baseFov or camera.FieldOfView
 			local fov = if mode == "scope"
