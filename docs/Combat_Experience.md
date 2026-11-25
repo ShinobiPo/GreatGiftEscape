@@ -35,6 +35,10 @@ Baseline: draft PR #71, exact head `271337ef414fdae542d89699491d8cbd80993297`. L
 - `tests/aim-mode.luau` checks eight input scenarios; CI includes it and formatting. Pure tests cannot verify Roblox camera projection, UI inset or controller activation.
 - This is NOT the full shoulder camera, ADS, sniper scope, manual reload or hit-location system. Studio integration and actual-device input remain NOT VERIFIED.
 
+## Status (2026-11-24, PR #72 @ `736cbe9`)
+
+C1, C2 (manual reload, fire modes) and C3 (North Star scope) are IMPLEMENTED and TESTED solo in Studio with desktop input; see [[Test_Results]]. Distinct blaster visuals, reload progress UI, reduced-motion options, device input, multiplayer regression and C4 founder approval are NOT VERIFIED / open.
+
 ## Next implementation slices (order matters)
 
 ### C1 — Camera and input

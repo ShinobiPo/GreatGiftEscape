@@ -1152,3 +1152,25 @@ Studio Server + 2 Clients ran the unpublished Depot preview with in-memory profi
 | Cross-client sleigh and elf | Both clients sampled the local animation driven by the replicated beacon. Sleigh descended from Y 36.6 / 40.7 to about 13, the elf cycled down to Y 1.7 / 1.2, and both clients observed ascent and cleanup after payout. |
 
 Hosted CI required a whitespace-only StyLua adjustment after the live run. The formatted CombatService matched Studio Edit byte-for-byte (16,447 bytes, SHA-256 `E35B634B44E112891D235D97D11AA0CABDBBD46EFDDB25EF0A14A4963F84A69E`). The temporary fixture was removed before the final preview save. The previous preview and evidence remain in the CC02 recovery directory. Outpost wall traversal and matched client/server performance sampling remain open from the earlier recovery.
+
+## CC02 combat experience C1–C3, PR #72 @ 736cbe9 (CLAUDE-RUN, 2026-11-24)
+
+Isolated preview `GreatGiftEscape/places/GGE_CombatPreview_736cbe9.rbxl` (SHA-256 `EDB065252FDE7EE2E0EFDBE5B8ADAE826AA5FDC33272C20D7D88A18903904B47`), copied from the validated Depot preview (`B5240D56…3CEB`, hash re-checked before copy). All changed scripts were synced and matched the branch by length + rolling hash. The CombatCamera StyLua re-wrap was re-synced (10,788 bytes, hash 1650472325) before save. Solo Play, one client, desktop mouse/keyboard.
+
+| Check | Method | Result |
+|---|---|---|
+| Outpost, armed | UI | Mode `off`, cursor Default: no combat camera in the safe zone |
+| Deployed hip | UI | Mode `hip`, shoulder offset applied, LockCenter, CameraRelative, camera distance 10.4 studs (fixed framing) |
+| ADS | UI (right-mouse hold) | FOV 55, reticle gap scaled by 0.55; release returns to hip |
+| North Star scope | UI | FOV 22, festive scope overlay on, crosshair hidden, local character hidden; exit restores FOV 70 and removes overlay |
+| Semi-auto | UI | North Star 2.2 s hold fired 1 shot (4 → 3) |
+| Auto | UI | Jingle Blitz (StockingSMG) 1.0 s hold fired 7 shots (12 → 5) |
+| Manual reload | UI (R) | Reloading set, finished after 1.72 s, magazine full |
+| Reload at full | UI (R) | Rejected (no reload) |
+| Reload with arguments | Remote | `RequestReload("hack")` rejected |
+| Reload burst | Remote | 5 valid intents: one reload started, no error |
+| Death/respawn | Server kill + Client read | After respawn in the Outpost: mode off, MouseBehavior Default, RotationType MovementRelative, FOV 70, zoom range 0.5–128, CameraOffset 0 |
+
+Pure tests: `tests/camera-policy.luau` (modes, Blend bounds, config sanity) runs in CI alongside `tests/aim-mode.luau`.
+
+NOT VERIFIED: weapon switch while scoped or reloading; touch AIM/R buttons and gamepad L2/X on real devices; multiplayer combat regression (hit, safe zone, extraction interrupt) with the new camera; HUD panels showing through the scope lens; performance; founder feel approval. The interrupted 3-client session confirmed spaced deploy spawns and cross-client extraction notices but not the damage interrupt (P1 shots did not register; cause not investigated).
