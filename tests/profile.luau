@@ -119,7 +119,10 @@ assert(store.Player_legacy.version == 2, "lock refusal leaves the saved version 
 local upgradedStatus, upgraded = acquire("Player_legacy", "new-owner", 3000 + TTL)
 assert(upgradedStatus == "ok" and upgraded)
 assert(upgraded.version == Profile.VERSION and upgraded.inventory.version == Settings.INVENTORY_VERSION)
-assert(upgraded.inventory.expedition.id == legacyExpedition and upgraded.inventory.expedition.deployed.NorthStar == 1)
+assert(
+	upgraded.inventory.expedition.id == legacyExpedition
+		and upgraded.inventory.expedition.deployed.NorthStar == 1
+)
 assert(upgraded.progression.coins == 23 and upgraded.inventory.stash.GingerbreadBreaker == 1)
 
 -- Unreadable data is never overwritten.

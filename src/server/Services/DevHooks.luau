@@ -82,7 +82,10 @@ function DevHooks.Start()
 		end
 		if action == "item" and type(amount) == "string" and expedition and expedition.DevGrant then
 			local granted = expedition.DevGrant(target, amount)
-			Log.info("DevHooks", string.format("studio item %s for %d -> %s", amount, target.UserId, tostring(granted)))
+			Log.info(
+				"DevHooks",
+				string.format("studio item %s for %d -> %s", amount, target.UserId, tostring(granted))
+			)
 			return granted
 		end
 		return "unknown action"

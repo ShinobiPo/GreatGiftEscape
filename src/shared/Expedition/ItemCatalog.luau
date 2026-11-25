@@ -18,7 +18,12 @@ local function defaultRarity(weapons: { [string]: any }, weapon: string): string
 end
 
 -- The canonical stack key for a weapon at a rarity, or nil for an unknown weapon or rarity.
-function ItemCatalog.Key(weapons: { [string]: any }, order: { string }, weapon: string, rarity: string?): string?
+function ItemCatalog.Key(
+	weapons: { [string]: any },
+	order: { string },
+	weapon: string,
+	rarity: string?
+): string?
 	if weapons[weapon] == nil then
 		return nil
 	end

@@ -136,7 +136,9 @@ function ExpeditionService.OnPresentCollected(player: Player, typeId: string)
 		return
 	end
 	-- The found blaster's rarity is rolled on the server from the present type's weights.
-	local rarity = if find.rarity then ItemCatalog.Roll(find.rarity, Combat.RarityOrder, random:NextNumber()) else nil
+	local rarity = if find.rarity
+		then ItemCatalog.Roll(find.rarity, Combat.RarityOrder, random:NextNumber())
+		else nil
 	local key = ItemCatalog.Key(Combat.Weapons, Combat.RarityOrder, find.item, rarity)
 	if key and Inventory.Find(record, record.expedition.id, key, items) then
 		say(player, string.format("Found a %s! Extract to keep it.", itemName(key)))
