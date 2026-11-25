@@ -1239,3 +1239,15 @@ The founder restarted the session. In-memory store; preview `GreatGiftEscape/pla
 | Uncontested retry | Completed after 47 s; "Extracted 1 gifts. +5 coins." (60 → 65); flown home to (0, 4, 108); gear secured |
 
 NOT VERIFIED: visual capture of observer effects, real devices, founder feel.
+
+## CC02 reference sheet 2 gaps, PR #72 @ ebbb526 (CLAUDE-RUN, 2026-11-24)
+
+Preview `GreatGiftEscape/places/GGE_CombatPreview_ebbb526.rbxl`, SHA-256 `456C4657F6EA306A147921B5C8BE6B3F88379C344A9BE03ACD39910909A796EB`. The test dummy was removed before save. HudController, Crosshair, WeaponFX and CombatCamera byte-matched to the branch. CI green at `ebbb526`. Solo Play on desktop.
+
+| Gap | Change | Evidence |
+|---|---|---|
+| ADS crosshair chevrons | Diagonal ticks stay in ADS around the centre dot. Cross arms now start at the gap, so there is clear space around the dot in hip and ADS | Element read in hip: 11 px arms centred at ±11, 3 px dot. In ADS: 7 px arms at ±7, four diagonal ticks at ±6, dot. Screenshots of both |
+| Weapon name under ammo | `AmmoReadout` panel left of the hotbar: magazine in large type with the weapon name underneath (reserve ammo deferred) | Screenshot shows "12 / 12" / "JINGLE BLITZ", then "9 / 12" after firing |
+| Target bar inside the scope | Damage numbers and the target bar moved from BillboardGuis to a screen-space overlay (`GGEDamage`, DisplayOrder 7, above the scope), projected each frame | Hip screenshot: yellow "20" and red bar above the dummy. Scope screenshot: "55" and red bar above the head inside the lens. This replaces the earlier billboard NOT VERIFIED |
+
+NOT VERIFIED: real devices and founder feel.
