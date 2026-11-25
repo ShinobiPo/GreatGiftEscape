@@ -215,7 +215,8 @@ local function flashTarget(model: Model, kind: string)
 	highlight.OutlineTransparency = 0.2
 	highlight.Adornee = model
 	highlight.Parent = folder()
-	TweenService:Create(highlight, TweenInfo.new(0.2), { FillTransparency = 1, OutlineTransparency = 1 }):Play()
+	TweenService:Create(highlight, TweenInfo.new(0.2), { FillTransparency = 1, OutlineTransparency = 1 })
+		:Play()
 	Debris:AddItem(highlight, 0.22)
 end
 
@@ -227,7 +228,8 @@ local function shatter(position: Vector3)
 			Enum.PartType.Block,
 			Vector3.new(0.08, random:NextNumber(0.5, 1.1), random:NextNumber(0.3, 0.6)),
 			BREAK_COLOR,
-			CFrame.new(position + direction * 0.8) * CFrame.Angles(random:NextNumber(0, 6), random:NextNumber(0, 6), 0)
+			CFrame.new(position + direction * 0.8)
+				* CFrame.Angles(random:NextNumber(0, 6), random:NextNumber(0, 6), 0)
 		)
 		shard.Transparency = 0.15
 		TweenService:Create(shard, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
@@ -301,8 +303,11 @@ local function damageNumber(head: BasePart, amount: number, kind: string)
 	scale.Scale = 1.35
 	scale.Parent = label
 	TweenService:Create(scale, TweenInfo.new(0.12), { Scale = 1 }):Play()
-	TweenService:Create(gui, TweenInfo.new(numbers.LIFETIME), { StudsOffset = gui.StudsOffset + Vector3.new(0, numbers.RISE, 0) })
-		:Play()
+	TweenService:Create(
+		gui,
+		TweenInfo.new(numbers.LIFETIME),
+		{ StudsOffset = gui.StudsOffset + Vector3.new(0, numbers.RISE, 0) }
+	):Play()
 	local fade = TweenInfo.new(
 		numbers.LIFETIME * 0.4,
 		Enum.EasingStyle.Linear,
@@ -586,7 +591,11 @@ function WeaponFX.Start()
 			local token = reloads
 			for _, cue in { { 0.34, 1.5 }, { 0.62, 0.75 }, { 0.92, 1.15 } } do
 				task.delay(duration * cue[1], function()
-					if reloads == token and tool:GetAttribute("Reloading") and tool.Parent == player.Character then
+					if
+						reloads == token
+						and tool:GetAttribute("Reloading")
+						and tool.Parent == player.Character
+					then
 						local spec = feedback.equipSound
 						playSound({ id = spec.id, volume = spec.volume, pitch = cue[2] }, nil)
 					end

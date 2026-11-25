@@ -144,7 +144,13 @@ function CombatCamera.Start()
 	local playerGui = player:WaitForChild("PlayerGui")
 	local scope, scopeAmmo = buildScope(playerGui)
 	-- Screens kept while scoped: the scope itself, hit feedback, touch controls and the crosshair (hidden).
-	local keep = { GGEScope = true, GGEHitMarker = true, GGECombatControls = true, GGECrosshair = true, GGEShieldEdge = true }
+	local keep = {
+		GGEScope = true,
+		GGEHitMarker = true,
+		GGECombatControls = true,
+		GGECrosshair = true,
+		GGEShieldEdge = true,
+	}
 	local hud: { [ScreenGui]: boolean } = {}
 	local function hideHud(hide: boolean)
 		if hide then
@@ -225,7 +231,13 @@ function CombatCamera.Start()
 				Enum.UserInputType.MouseButton2,
 				Enum.KeyCode.ButtonL2
 			)
-			ContextActionService:BindAction("GGEReload", onReload, false, Enum.KeyCode.R, Enum.KeyCode.ButtonX)
+			ContextActionService:BindAction(
+				"GGEReload",
+				onReload,
+				false,
+				Enum.KeyCode.R,
+				Enum.KeyCode.ButtonX
+			)
 		else
 			ContextActionService:UnbindAction("GGEAim")
 			ContextActionService:UnbindAction("GGEReload")
@@ -348,7 +360,9 @@ function CombatCamera.Start()
 				local tool = character and character:FindFirstChildOfClass("Tool")
 				local ammo = tool and tool:GetAttribute("Ammo")
 				local magazine = tool and tool:GetAttribute("Magazine")
-				scopeAmmo.Text = if ammo then string.format("%d / %d", ammo :: number, (magazine or ammo) :: number) else ""
+				scopeAmmo.Text = if ammo
+					then string.format("%d / %d", ammo :: number, (magazine or ammo) :: number)
+					else ""
 			end
 		end
 	)

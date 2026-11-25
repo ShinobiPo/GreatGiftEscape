@@ -378,7 +378,8 @@ function HudController.Start()
 	local function edgeFlash(broken: boolean)
 		edgeStroke.Thickness = if broken then 34 else 18
 		edgeStroke.Transparency = if broken then 0.15 else 0.45
-		TweenService:Create(edgeStroke, TweenInfo.new(if broken then 0.6 else 0.3), { Transparency = 1 }):Play()
+		TweenService:Create(edgeStroke, TweenInfo.new(if broken then 0.6 else 0.3), { Transparency = 1 })
+			:Play()
 	end
 
 	local shieldVersion = 0

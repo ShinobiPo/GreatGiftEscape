@@ -48,7 +48,9 @@ local function poseCrouch(character: Model, dt: number)
 	end
 	local root = joint("LowerTorso", "Root")
 	if root then
-		root.Transform = CFrame.new(0, -0.85 * blend, 0) * CFrame.Angles(math.rad(-8 * blend), 0, 0) * root.Transform
+		root.Transform = CFrame.new(0, -0.85 * blend, 0)
+			* CFrame.Angles(math.rad(-8 * blend), 0, 0)
+			* root.Transform
 	end
 	for _, side in { "Left", "Right" } do
 		local hip = joint(side .. "UpperLeg", side .. "Hip")
@@ -63,7 +65,14 @@ local function poseCrouch(character: Model, dt: number)
 end
 
 type Button = { frame: TextButton, stroke: UIStroke }
-local function button(parent: Instance, name: string, text: string, size: number, x: number, y: number): Button
+local function button(
+	parent: Instance,
+	name: string,
+	text: string,
+	size: number,
+	x: number,
+	y: number
+): Button
 	local frame = Instance.new("TextButton")
 	frame.Name = name
 	frame.AutoButtonColor = false
@@ -122,7 +131,11 @@ function CombatControls.Start()
 	local sent: StancePolicy.Stance = "none"
 	local sentAt = -math.huge
 
-	local function onSprint(_: string, state: Enum.UserInputState, input: InputObject): Enum.ContextActionResult
+	local function onSprint(
+		_: string,
+		state: Enum.UserInputState,
+		input: InputObject
+	): Enum.ContextActionResult
 		if input.KeyCode == Enum.KeyCode.LeftShift then
 			sprintKey = state == Enum.UserInputState.Begin
 		elseif state == Enum.UserInputState.Begin then

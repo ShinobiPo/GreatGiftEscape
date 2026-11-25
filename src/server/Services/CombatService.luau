@@ -444,7 +444,12 @@ function CombatService.Start()
 	stanceIntent.OnServerEvent:Connect(function(player: Player, stance: unknown, ...: unknown)
 		local state = loadouts[player]
 		local now = os.clock()
-		if not state or select("#", ...) ~= 0 or not StancePolicy.Valid(stance) or now < state.nextStanceIntent then
+		if
+			not state
+			or select("#", ...) ~= 0
+			or not StancePolicy.Valid(stance)
+			or now < state.nextStanceIntent
+		then
 			return
 		end
 		state.nextStanceIntent = now + config.Stance.INTENT_INTERVAL

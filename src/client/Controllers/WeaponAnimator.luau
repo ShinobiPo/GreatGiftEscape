@@ -139,8 +139,11 @@ function WeaponAnimator.Compose(m: Motion): (CFrame, CFrame, CFrame)
 	if m.reload then
 		local r = Pose.Reload(m.reload)
 		weapon = CFrame.new(-r.inward, 0, 0.1 * r.inward) * weapon
-		weapon *= CFrame.new(0, -r.drop - r.jolt * 0.03, -0.12 * r.rack)
-			* CFrame.Angles(rad(r.pitch + 6 * r.rack), 0, rad(r.roll))
+		weapon *= CFrame.new(0, -r.drop - r.jolt * 0.03, -0.12 * r.rack) * CFrame.Angles(
+			rad(r.pitch + 6 * r.rack),
+			0,
+			rad(r.roll)
+		)
 		if m.cell then
 			left = CFrame.new(m.support:Lerp(m.cell, r.hand) - Vector3.new(0, r.pull, 0))
 		end

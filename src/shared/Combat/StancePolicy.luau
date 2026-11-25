@@ -35,15 +35,29 @@ end
 -- Client input: what to request this frame. Aiming, firing or standing still ends a sprint.
 function StancePolicy.Desired(
 	current: Stance,
-	inputs: { sprintHeld: boolean, aiming: boolean, firing: boolean, moving: boolean, alive: boolean }
+	inputs: {
+		sprintHeld: boolean,
+		aiming: boolean,
+		firing: boolean,
+		moving: boolean,
+		alive: boolean,
+	}
 ): Stance
 	if not inputs.alive then
 		return "none"
 	end
-	if current == "sprint" and (not inputs.sprintHeld or inputs.aiming or inputs.firing or not inputs.moving) then
+	if
+		current == "sprint" and (not inputs.sprintHeld or inputs.aiming or inputs.firing or not inputs.moving)
+	then
 		return "none"
 	end
-	if current ~= "sprint" and inputs.sprintHeld and inputs.moving and not inputs.aiming and not inputs.firing then
+	if
+		current ~= "sprint"
+		and inputs.sprintHeld
+		and inputs.moving
+		and not inputs.aiming
+		and not inputs.firing
+	then
 		return "sprint"
 	end
 	return current
