@@ -106,6 +106,22 @@ local migrated, m = acquire("Player_2", "A", 2000)
 assert(migrated == "ok" and m and m.progression.coins == 7 and m.progression.ornaments == 2)
 assert(Inventory.Validate(m.inventory, S, items) and store.Player_2.version == Profile.VERSION)
 
+-- A v2 profile retains its owned equipment, deployed escrow, progression and lock.
+local legacy = Profile.New(S)
+legacy.version = 2
+legacy.inventory.version = 1
+legacy.progression.coins = 23
+legacy.lock = { job = "legacy-owner", at = 3000 }
+local legacyExpedition = assert(Inventory.Deploy(legacy.inventory, S))
+store.Player_legacy = legacy
+assert(acquire("Player_legacy", "new-owner", 3001) == "locked", "migration preserves a fresh lock")
+assert(store.Player_legacy.version == 2, "lock refusal leaves the saved version alone")
+local upgradedStatus, upgraded = acquire("Player_legacy", "new-owner", 3000 + TTL)
+assert(upgradedStatus == "ok" and upgraded)
+assert(upgraded.version == Profile.VERSION and upgraded.inventory.version == Settings.INVENTORY_VERSION)
+assert(upgraded.inventory.expedition.id == legacyExpedition and upgraded.inventory.expedition.deployed.NorthStar == 1)
+assert(upgraded.progression.coins == 23 and upgraded.inventory.stash.GingerbreadBreaker == 1)
+
 -- Unreadable data is never overwritten.
 store.Player_3 = { version = 9, junk = true }
 local unreadable = acquire("Player_3", "A", 3000)

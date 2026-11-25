@@ -586,13 +586,7 @@ function CombatService.Start()
 				if eligible then
 					-- Player shields absorb damage before health.
 					local headshot = isHead(hit.Instance :: BasePart)
-					local amount = DamageModel.Hit(
-						weapon :: any,
-						config.Rarity,
-						selected.rarity,
-						headshot,
-						config.LethalHeadshotDamage
-					)
+					local amount = DamageModel.Hit(weapon :: any, config.Rarity, selected.rarity, headshot)
 					local absorbed, broken = 0, false
 					if targetPlayer and shields then
 						amount, absorbed, broken = shields.Absorb(targetPlayer, amount)

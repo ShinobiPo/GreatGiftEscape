@@ -2,9 +2,10 @@
 
 local Combat = require("../src/shared/Config/Combat")
 local Settings = require("../src/shared/Config/Expedition")
+local ItemCatalog = require("../src/shared/Expedition/ItemCatalog")
 local Inventory = require("../src/shared/Expedition/Inventory")
 
-local items = Combat.Weapons
+local items = ItemCatalog.Build(Combat.Weapons, Combat.RarityOrder)
 local S = Settings :: any
 
 local function total(record: Inventory.Record): number
@@ -115,5 +116,20 @@ assert(Inventory.Validate(r, S, items))
 for typeId, find in Settings.PRESENT_FINDS do
 	assert(items[find.item] and find.chance > 0 and find.chance <= 1, typeId)
 end
+
+-- Legacy keys keep the default rarity and other rarities use distinct stack keys.
+local weapon, rarity = ItemCatalog.Parse(Combat.Weapons, Combat.RarityOrder, "NorthStar")
+assert(weapon == "NorthStar" and rarity == Combat.Weapons.NorthStar.rarity)
+assert(ItemCatalog.Parse(Combat.Weapons, Combat.RarityOrder, "NorthStar@" .. assert(rarity)) == nil)
+for _, tier in Combat.RarityOrder do
+	local stack = assert(ItemCatalog.Key(Combat.Weapons, Combat.RarityOrder, "NorthStar", tier))
+	assert(items[stack].weapon == "NorthStar" and items[stack].rarity == tier)
+end
+
+-- Weighted draws ignore unknown tiers and honor the configured adjacent intervals.
+local weights = { Common = 1, Rare = 3, Unknown = 999 }
+assert(ItemCatalog.Roll(weights, Combat.RarityOrder, 0) == "Common")
+assert(ItemCatalog.Roll(weights, Combat.RarityOrder, 0.25) == "Rare")
+assert(ItemCatalog.Roll({ Unknown = 1 }, Combat.RarityOrder, 0) == nil)
 
 print("inventory tests passed")

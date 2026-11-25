@@ -19,9 +19,9 @@ local Combat = {
 		NorthStar = {
 			label = "North Star",
 			visualId = "north_star",
-			damage = 90, -- the heavy hitter: two body hits eliminate an unshielded player
+			damage = 90,
 			rarity = "Rare",
-			headshotLethal = true, -- a North Star headshot is an instant elimination, shields included
+			headshotDamage = 130, -- provisional damage before rarity and shield absorption
 			range = 190,
 			interval = 0.95,
 			magazine = 4,
@@ -46,7 +46,7 @@ local Combat = {
 			fireMode = "semi",
 		},
 	},
-	-- Blaster rarity tiers: damage multiplier per tier (Shared/Combat/DamageModel).
+	-- Provisional blaster rarity tiers: damage multiplier per tier (Shared/Combat/DamageModel).
 	Rarity = {
 		Common = { damage = 1, color = { 190, 198, 208 } },
 		Uncommon = { damage = 1.1, color = { 94, 201, 104 } },
@@ -55,8 +55,6 @@ local Combat = {
 		Legendary = { damage = 1.45, color = { 255, 176, 46 } },
 	},
 	RarityOrder = { "Common", "Uncommon", "Rare", "Epic", "Legendary" }, -- lowest to highest
-	-- Instant-elimination amount: above the Heavy Shield (150) plus full health (100).
-	LethalHeadshotDamage = 1000,
 	Visuals = {
 		-- Presentation only (client effects); damage, range, cadence and ammo stay in Weapons above.
 		-- Sounds are Roblox built-in engine sounds (rbxasset://sounds), pitched per weapon.

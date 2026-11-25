@@ -16,8 +16,7 @@ local Expedition = {
 	-- Round end returns living players' deployed equipment to the stash; unsecured finds are lost.
 	RECALL_ON_ROUND_END = true,
 	-- Equipment found in the field: collecting a present of this type may also yield a blaster
-	-- (unsecured until extraction). Chances are placeholders pending balance.
-	-- The found blaster's rarity is rolled from its weights (placeholders pending balance).
+	-- (unsecured until extraction). Drop odds and rarity weights are provisional.
 	PRESENT_FINDS = {
 		Rare = { item = "GingerbreadBreaker", chance = 0.2, rarity = { Uncommon = 6, Rare = 3, Epic = 1 } },
 		Golden = { item = "NorthStar", chance = 0.25, rarity = { Rare = 5, Epic = 4, Legendary = 1 } },
