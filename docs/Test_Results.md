@@ -1251,3 +1251,33 @@ Preview `GreatGiftEscape/places/GGE_CombatPreview_ebbb526.rbxl`, SHA-256 `456C46
 | Target bar inside the scope | Damage numbers and the target bar moved from BillboardGuis to a screen-space overlay (`GGEDamage`, DisplayOrder 7, above the scope), projected each frame | Hip screenshot: yellow "20" and red bar above the dummy. Scope screenshot: "55" and red bar above the head inside the lens. This replaces the earlier billboard NOT VERIFIED |
 
 NOT VERIFIED: real devices and founder feel.
+
+## CC02 blaster damage, headshots and rarity, PR #72 @ 8c3c451 (CLAUDE-RUN, 2026-11-24)
+
+Founder direction:
+- North Star deals far more damage than the other blasters.
+- A North Star headshot is an instant elimination.
+- Other blasters' damage depends on blaster type and rarity.
+
+Implementation:
+- `Shared/Combat/DamageModel` (pure): damage = base × rarity multiplier, then a headshot multiplier, or the lethal amount for headshot-lethal blasters.
+- Head hits are the Head part or a hat/hair accessory welded to it.
+- Rarity tiers: Common ×1, Uncommon ×1.1, Rare ×1.2, Epic ×1.3, Legendary ×1.45.
+- Blasters carry a server-set `Rarity` tool attribute. Defaults: Jingle Blitz Common, Gingerbread Breaker Uncommon, North Star Rare.
+- Per-item rarity from world pickups is E3: it needs an inventory schema change, which was not made.
+- North Star base damage 55 → 90. `LethalHeadshotDamage` 1000 exceeds Heavy Shield 150 plus 100 health.
+- CombatShot `hits` entries add `headshot`; headshot numbers are larger and orange.
+
+Preview `GreatGiftEscape/places/GGE_CombatPreview_8c3c451.rbxl`, SHA-256 `F9CB4B1CECC370FE32F9DD9D0B9B0EB24AFC2F7A93E45117B8E18EF39BF04AE9`. The four changed scripts byte-matched the branch. CI green at `8c3c451` with `tests/damage-model.luau`, which checks the tier order, North Star ≥ 3× any other projectile, a Common North Star above a Legendary of any other type, a lethal headshot through the Heavy Shield, and a non-lethal SMG headshot.
+
+| Shot (solo Play, villain dummies at 1000 HP) | Server result |
+|---|---|
+| Jingle Blitz (Common) body | 1000 → 980 (20) |
+| Jingle Blitz head | 980 → 950 (30, headshot) |
+| North Star (Rare) body | 1000 → 892 (108) |
+| North Star head | 1000 → 0 (instant elimination, headshot); orange "1000" in the scope screenshot |
+
+NOT VERIFIED:
+- A North Star headshot against a shielded player in live multiplayer; the unit test covers the arithmetic.
+- Gingerbread Breaker pellets in Studio: it is not in the default deploy loadout.
+- Balance feel.

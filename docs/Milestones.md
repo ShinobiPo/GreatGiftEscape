@@ -50,7 +50,7 @@ Each step ships as a playable, tested slice; the loop stays fun at every step. S
 | E4 | Contested extraction: ~45 s, visible and audible to rivals, interruptible; keep the sleigh show | E1 | IMPLEMENTED + TESTED solo (PR #71); damage interrupt NOT VERIFIED live |
 | E5 | Randomized safe deploy points + Village hub split from the expedition map | Northpole Depot | IMPLEMENTED + TESTED solo (PR #71, 18 Depot spawns) |
 | E6 | Consumables (cookies, milk) with interruptible server-validated use | E1 | PLANNED |
-| E7 | North Star scope, hit-location damage, crit balance vs shields and rarity | E3 | PLANNED |
+| E7 | North Star scope, hit-location damage, crit balance vs shields and rarity | E3 | PARTIAL: scope, headshots and rarity damage tiers IMPLEMENTED on PR #72; per-item rarity waits for E3 |
 | E8 | Villain archetypes and district spawn policies | Codex districts | PLANNED |
 | E9 | Crafting, merchants, storage, personal trees and ornaments | E2, E3 | PLANNED |
 | E10 | Santa's Wish Drop (earnable first; paid only after the compliance gate) | E2, E9 | PLANNED |
