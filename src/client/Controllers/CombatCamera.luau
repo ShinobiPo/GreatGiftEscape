@@ -76,7 +76,14 @@ local function buildScope(parent: Instance): (ScreenGui, Frame)
 	ringStroke.Parent = ring
 	ring.Parent = lens
 	-- Candy-stripe crosshair: four arms that stop short of the centre, alternating cranberry and snow.
-	for _, arm in { { 0.5, 0.25, 0.006, 0.42 }, { 0.5, 0.75, 0.006, 0.42 }, { 0.25, 0.5, 0.42, 0.006 }, { 0.75, 0.5, 0.42, 0.006 } } do
+	for _, arm in
+		{
+			{ 0.5, 0.25, 0.006, 0.42 },
+			{ 0.5, 0.75, 0.006, 0.42 },
+			{ 0.25, 0.5, 0.42, 0.006 },
+			{ 0.75, 0.5, 0.42, 0.006 },
+		}
+	do
 		local bar = Instance.new("Frame")
 		bar.AnchorPoint = Vector2.new(0.5, 0.5)
 		bar.Position = UDim2.fromScale(arm[1], arm[2])
@@ -159,7 +166,13 @@ function CombatCamera.Start()
 		end
 		bound = on
 		if on then
-			ContextActionService:BindAction("GGEAim", onAim, true, Enum.UserInputType.MouseButton2, Enum.KeyCode.ButtonL2)
+			ContextActionService:BindAction(
+				"GGEAim",
+				onAim,
+				true,
+				Enum.UserInputType.MouseButton2,
+				Enum.KeyCode.ButtonL2
+			)
 			ContextActionService:SetTitle("GGEAim", "AIM")
 			ContextActionService:BindAction("GGEReload", onReload, true, Enum.KeyCode.R, Enum.KeyCode.ButtonX)
 			ContextActionService:SetTitle("GGEReload", "R")
@@ -180,72 +193,83 @@ function CombatCamera.Start()
 	end)
 
 	-- Before the camera update: decide the mode and set the shoulder offset the camera reads.
-	RunService:BindToRenderStep("GGECombatCameraMode", Enum.RenderPriority.Camera.Value - 1, function(dt: number)
-		local character = player.Character
-		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-		local root = character and character:FindFirstChild("HumanoidRootPart")
-		local tool = character and character:FindFirstChildOfClass("Tool")
-		local key = tool and tool:GetAttribute("GGEWeapon")
-		local weapon = if type(key) == "string" then (config.Weapons :: any)[key] else nil
-		local position = if root and root:IsA("BasePart") then root.Position else Vector3.zero
-		mode = CameraPolicy.Mode({
-			armed = weapon ~= nil,
-			alive = humanoid ~= nil and humanoid.Health > 0,
-			inSafeZone = Zones.IsInSafeZone({ x = position.X, y = position.Y, z = position.Z }),
-			menuOpen = GuiService.MenuIsOpen or UserInputService:GetFocusedTextBox() ~= nil,
-			aimHeld = aimHeld,
-			scoped = weapon ~= nil and weapon.scope == true,
-			reloading = tool ~= nil and tool:GetAttribute("Reloading") == true,
-		})
-		bind(mode ~= "off")
-		local target = if mode == "off" then Vector3.zero elseif mode == "hip" then SHOULDER else ADS
-		offset = offset:Lerp(target, CameraPolicy.Blend(dt, settings.BLEND_SPEED))
-		if mode == "off" and offset.Magnitude < 0.01 then
-			offset = Vector3.zero
+	RunService:BindToRenderStep(
+		"GGECombatCameraMode",
+		Enum.RenderPriority.Camera.Value - 1,
+		function(dt: number)
+			local character = player.Character
+			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			local tool = character and character:FindFirstChildOfClass("Tool")
+			local key = tool and tool:GetAttribute("GGEWeapon")
+			local weapon = if type(key) == "string" then (config.Weapons :: any)[key] else nil
+			local position = if root and root:IsA("BasePart") then root.Position else Vector3.zero
+			mode = CameraPolicy.Mode({
+				armed = weapon ~= nil,
+				alive = humanoid ~= nil and humanoid.Health > 0,
+				inSafeZone = Zones.IsInSafeZone({ x = position.X, y = position.Y, z = position.Z }),
+				menuOpen = GuiService.MenuIsOpen or UserInputService:GetFocusedTextBox() ~= nil,
+				aimHeld = aimHeld,
+				scoped = weapon ~= nil and weapon.scope == true,
+				reloading = tool ~= nil and tool:GetAttribute("Reloading") == true,
+			})
+			bind(mode ~= "off")
+			local target = if mode == "off" then Vector3.zero elseif mode == "hip" then SHOULDER else ADS
+			offset = offset:Lerp(target, CameraPolicy.Blend(dt, settings.BLEND_SPEED))
+			if mode == "off" and offset.Magnitude < 0.01 then
+				offset = Vector3.zero
+			end
+			if humanoid and humanoid.CameraOffset ~= offset then
+				humanoid.CameraOffset = offset
+			end
+			if player:GetAttribute("GGEAim") ~= mode then
+				player:SetAttribute("GGEAim", mode)
+			end
 		end
-		if humanoid and humanoid.CameraOffset ~= offset then
-			humanoid.CameraOffset = offset
-		end
-		if player:GetAttribute("GGEAim") ~= mode then
-			player:SetAttribute("GGEAim", mode)
-		end
-	end)
+	)
 
 	-- After the camera (and WeaponFX's kick at Camera+1): cursor lock, facing, field of view, scope.
-	RunService:BindToRenderStep("GGECombatCameraView", Enum.RenderPriority.Camera.Value + 2, function(dt: number)
-		local camera = Workspace.CurrentCamera
-		if not camera then
-			return
-		end
-		if mode ~= "off" then
-			if not owned then
-				owned = true
-				savedRotation = gameSettings.RotationType
-				baseFov = camera.FieldOfView
+	RunService:BindToRenderStep(
+		"GGECombatCameraView",
+		Enum.RenderPriority.Camera.Value + 2,
+		function(dt: number)
+			local camera = Workspace.CurrentCamera
+			if not camera then
+				return
 			end
-			if UserInputService.MouseBehavior ~= Enum.MouseBehavior.LockCenter then
-				UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
+			if mode ~= "off" then
+				if not owned then
+					owned = true
+					savedRotation = gameSettings.RotationType
+					baseFov = camera.FieldOfView
+				end
+				if UserInputService.MouseBehavior ~= Enum.MouseBehavior.LockCenter then
+					UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
+				end
+				if gameSettings.RotationType ~= Enum.RotationType.CameraRelative then
+					gameSettings.RotationType = Enum.RotationType.CameraRelative
+				end
+			elseif owned then
+				owned = false
+				UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+				gameSettings.RotationType = savedRotation or Enum.RotationType.MovementRelative
 			end
-			if gameSettings.RotationType ~= Enum.RotationType.CameraRelative then
-				gameSettings.RotationType = Enum.RotationType.CameraRelative
+			local base = baseFov or camera.FieldOfView
+			local fov = if mode == "scope"
+				then settings.SCOPE_FOV
+				elseif mode == "ads" then settings.ADS_FOV
+				else base
+			if math.abs(camera.FieldOfView - fov) > 0.05 then
+				camera.FieldOfView += (fov - camera.FieldOfView) * CameraPolicy.Blend(dt, settings.FOV_SPEED)
+			elseif mode == "off" and baseFov then
+				camera.FieldOfView = baseFov
+				baseFov = nil
 			end
-		elseif owned then
-			owned = false
-			UserInputService.MouseBehavior = Enum.MouseBehavior.Default
-			gameSettings.RotationType = savedRotation or Enum.RotationType.MovementRelative
+			local scoped = mode == "scope" and camera.FieldOfView < settings.ADS_FOV - 4
+			scope.Enabled = scoped
+			setHidden(player.Character, scoped)
 		end
-		local base = baseFov or camera.FieldOfView
-		local fov = if mode == "scope" then settings.SCOPE_FOV elseif mode == "ads" then settings.ADS_FOV else base
-		if math.abs(camera.FieldOfView - fov) > 0.05 then
-			camera.FieldOfView += (fov - camera.FieldOfView) * CameraPolicy.Blend(dt, settings.FOV_SPEED)
-		elseif mode == "off" and baseFov then
-			camera.FieldOfView = baseFov
-			baseFov = nil
-		end
-		local scoped = mode == "scope" and camera.FieldOfView < settings.ADS_FOV - 4
-		scope.Enabled = scoped
-		setHidden(player.Character, scoped)
-	end)
+	)
 end
 
 return CombatCamera
