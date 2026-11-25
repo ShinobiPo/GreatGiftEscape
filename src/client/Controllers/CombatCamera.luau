@@ -150,6 +150,7 @@ function CombatCamera.Start()
 		GGECombatControls = true,
 		GGECrosshair = true,
 		GGEShieldEdge = true,
+		GGEDamage = true,
 	}
 	local hud: { [ScreenGui]: boolean } = {}
 	local function hideHud(hide: boolean)

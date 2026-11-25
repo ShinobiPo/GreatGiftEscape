@@ -152,23 +152,29 @@ function Crosshair.Start()
 		-- Movement / bloom: diagonal ticks just outside the gap. ADS keeps them as small chevrons hugging
 		-- the tightened gap around the centre dot (reference sheet 2).
 		local expanded = style ~= "ring" and (ads or moving or bloom > 1)
+		local long = math.floor((if style == "ring" then 5 elseif ads then 8 else 12) * scale + 0.5)
+		-- Cross arms start at the gap (a clear space around the dot); ring ticks sit on the ring.
+		local armCentre = if style == "ring" then gap else gap + long / 2
 		for index, tick in ticks do
 			local angle = math.rad(45 + 90 * index)
-			local reach = if ads then gap + 6 * scale else gap * 0.9 + 4 * scale
+			local reach = if ads then gap + long * 0.8 else gap * 0.9 + 4 * scale
 			tick.Visible = expanded == true
 			tick.Position = UDim2.fromOffset(math.cos(angle) * reach, math.sin(angle) * reach)
 			tick.Size = UDim2.fromOffset(2, math.floor(5 * scale + 0.5))
 			tick.BackgroundTransparency = alpha
 		end
 		-- Arms: up, down, left, right.
-		local offsets =
-			{ Vector2.new(0, -gap), Vector2.new(0, gap), Vector2.new(-gap, 0), Vector2.new(gap, 0) }
+		local offsets = {
+			Vector2.new(0, -armCentre),
+			Vector2.new(0, armCentre),
+			Vector2.new(-armCentre, 0),
+			Vector2.new(armCentre, 0),
+		}
 		for index, arm in arms do
 			local offset = offsets[index]
 			arm.Position = UDim2.fromOffset(offset.X, offset.Y)
 			arm.Visible = style ~= "dot"
 			arm.BackgroundTransparency = alpha
-			local long = math.floor((if style == "ring" then 5 elseif ads then 8 else 12) * scale + 0.5)
 			arm.Size = if index <= 2 then UDim2.fromOffset(2, long) else UDim2.fromOffset(long, 2)
 		end
 		dot.Visible = true -- every reticle keeps a centre dot

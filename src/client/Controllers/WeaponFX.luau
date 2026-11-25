@@ -240,74 +240,100 @@ local function shatter(position: Vector3)
 	end
 end
 
-type Bar = { gui: BillboardGui, fill: Frame, shown: number }
-local bars: { [Model]: Bar } = {}
+-- Damage numbers and the target health bar are screen-space labels in one overlay above the scope
+-- (DisplayOrder 7), projected onto the target's head every frame. Unlike BillboardGuis they stay readable
+-- through the scope lens and at any zoom.
+local overlayGui: ScreenGui? = nil
+local function overlay(): ScreenGui
+	local existing = overlayGui
+	if existing and existing.Parent then
+		return existing
+	end
+	local created = Instance.new("ScreenGui")
+	created.Name = "GGEDamage"
+	created.IgnoreGuiInset = true
+	created.ResetOnSpawn = false
+	created.DisplayOrder = 7
+	created.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+	overlayGui = created
+	return created
+end
+
+type Tracked = { frame: GuiObject, head: BasePart, height: number, rise: number, born: number, life: number }
+local tracked: { Tracked } = {}
+local function track(frame: GuiObject, head: BasePart, height: number, rise: number, life: number): Tracked
+	local entry = { frame = frame, head = head, height = height, rise = rise, born = os.clock(), life = life }
+	table.insert(tracked, entry)
+	return entry
+end
+
+-- Called every frame from Start: follow the target, hide behind the camera, drop expired entries.
+local function placeOverlay()
+	local camera = Workspace.CurrentCamera
+	local now = os.clock()
+	for index = #tracked, 1, -1 do
+		local entry = tracked[index]
+		local age = now - entry.born
+		if age >= entry.life or not entry.head.Parent or not entry.frame.Parent then
+			entry.frame:Destroy()
+			table.remove(tracked, index)
+		elseif camera then
+			local world = entry.head.Position
+				+ Vector3.new(0, entry.height + entry.rise * math.min(age / entry.life, 1), 0)
+			local point, visible = camera:WorldToViewportPoint(world)
+			entry.frame.Visible = visible
+			entry.frame.Position = UDim2.fromOffset(point.X, point.Y)
+		end
+	end
+end
+
+local bars: { [Model]: { entry: Tracked, fill: Frame } } = {}
 local function healthBar(model: Model, head: BasePart)
 	local humanoid = model:FindFirstChildOfClass("Humanoid")
 	if not humanoid then
 		return
 	end
-	local entry = bars[model]
-	if not entry or not entry.gui.Parent then
-		local gui = Instance.new("BillboardGui")
-		gui.Name = "GGETargetBar"
-		gui.AlwaysOnTop = true
-		gui.Size = UDim2.fromOffset(78, 8)
-		gui.StudsOffset = Vector3.new(0, 2.4, 0)
-		gui.Adornee = head
-		local track = Instance.new("Frame")
-		track.Size = UDim2.fromScale(1, 1)
-		track.BackgroundColor3 = Color3.fromRGB(20, 24, 34)
-		track.BackgroundTransparency = 0.25
-		track.BorderSizePixel = 0
-		track.Parent = gui
+	local bar = bars[model]
+	if not bar or not bar.entry.frame.Parent then
+		local backing = Instance.new("Frame")
+		backing.Name = "GGETargetBar"
+		backing.AnchorPoint = Vector2.new(0.5, 0.5)
+		backing.Size = UDim2.fromOffset(78, 8)
+		backing.BackgroundColor3 = Color3.fromRGB(20, 24, 34)
+		backing.BackgroundTransparency = 0.25
+		backing.BorderSizePixel = 0
 		local fill = Instance.new("Frame")
 		fill.BackgroundColor3 = HEALTH_RED
 		fill.BorderSizePixel = 0
-		fill.Parent = track
-		gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui") -- billboards render from PlayerGui
-		entry = { gui = gui, fill = fill, shown = 0 }
-		bars[model] = entry
+		fill.Parent = backing
+		backing.Parent = overlay()
+		bar = { entry = track(backing, head, 2.4, 0, numbers.BAR_SECONDS), fill = fill }
+		bars[model] = bar
 	end
-	local bar = entry :: Bar
-	bar.fill.Size = UDim2.fromScale(math.clamp(humanoid.Health / math.max(humanoid.MaxHealth, 1), 0, 1), 1)
-	bar.shown = os.clock()
-	local stamp = bar.shown
-	task.delay(numbers.BAR_SECONDS, function()
-		if bars[model] == bar and bar.shown == stamp then
-			bars[model] = nil
-			bar.gui:Destroy()
-		end
-	end)
+	local current = bar :: { entry: Tracked, fill: Frame }
+	current.fill.Size = UDim2.fromScale(math.clamp(humanoid.Health / math.max(humanoid.MaxHealth, 1), 0, 1), 1)
+	-- Each hit keeps the bar up for another BAR_SECONDS.
+	current.entry.born = os.clock()
 end
 
 local function damageNumber(head: BasePart, amount: number, kind: string)
-	local gui = Instance.new("BillboardGui")
-	gui.Name = "GGEDamageNumber"
-	gui.AlwaysOnTop = true
-	gui.Size = UDim2.fromOffset(90, 40)
-	gui.StudsOffset = Vector3.new(random:NextNumber(-0.6, 0.6), 3.4, 0)
-	gui.Adornee = head
 	local label = Instance.new("TextLabel")
+	label.Name = "GGEDamageNumber"
+	label.AnchorPoint = Vector2.new(0.5, 0.5)
 	label.BackgroundTransparency = 1
-	label.Size = UDim2.fromScale(1, 1)
+	label.Size = UDim2.fromOffset(90, 40)
 	label.Font = Enum.Font.FredokaOne
 	label.TextScaled = true
 	label.Text = tostring(amount)
 	label.TextColor3 = if kind == "health" then Color3.fromRGB(255, 226, 92) else SHIELD_COLOR
 	label.TextStrokeColor3 = Color3.fromRGB(17, 28, 43)
 	label.TextStrokeTransparency = 0
-	label.Parent = gui
-	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 	local scale = Instance.new("UIScale")
 	scale.Scale = 1.35
 	scale.Parent = label
+	label.Parent = overlay()
+	track(label, head, 3.4, numbers.RISE, numbers.LIFETIME)
 	TweenService:Create(scale, TweenInfo.new(0.12), { Scale = 1 }):Play()
-	TweenService:Create(
-		gui,
-		TweenInfo.new(numbers.LIFETIME),
-		{ StudsOffset = gui.StudsOffset + Vector3.new(0, numbers.RISE, 0) }
-	):Play()
 	local fade = TweenInfo.new(
 		numbers.LIFETIME * 0.4,
 		Enum.EasingStyle.Linear,
@@ -317,7 +343,6 @@ local function damageNumber(head: BasePart, amount: number, kind: string)
 		numbers.LIFETIME * 0.6
 	)
 	TweenService:Create(label, fade, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
-	Debris:AddItem(gui, numbers.LIFETIME + 0.05)
 end
 
 local function breakPop()
@@ -658,6 +683,8 @@ function WeaponFX.Start()
 			joint.C0 = rest
 		end
 	end
+
+	RunService.RenderStepped:Connect(placeOverlay)
 
 	RunService.RenderStepped:Connect(function()
 		local character = player.Character
