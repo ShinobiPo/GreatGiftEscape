@@ -35,6 +35,7 @@ local ORDER = {
 	"ExpeditionService",
 	"CombatService",
 	"RoundService",
+	"DevHooks", -- Studio-only QA hook; inert outside Studio dev places
 }
 
 local loaded = {}
