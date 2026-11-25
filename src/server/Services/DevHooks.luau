@@ -57,7 +57,10 @@ function DevHooks.Start()
 			if balance then
 				coinsChanged:FireClient(target, balance)
 			end
-			Log.info("DevHooks", string.format("studio coins +%d for %d -> %s", count, target.UserId, tostring(balance)))
+			Log.info(
+				"DevHooks",
+				string.format("studio coins +%d for %d -> %s", count, target.UserId, tostring(balance))
+			)
 			return balance
 		elseif action == "gift" then
 			local added = 0
