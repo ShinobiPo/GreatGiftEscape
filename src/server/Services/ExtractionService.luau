@@ -146,6 +146,9 @@ function ExtractionService.Start()
 	local Remotes = require(Shared.Remotes)
 	local Zones = require(Shared.World.Zones)
 	local Village = require(Shared.Config.Village)
+	local StancePolicy = require(Shared.Combat.StancePolicy)
+	local stanceConfig = require(Shared.Config.Combat).Stance
+	local movementCap = require(Shared.Config.Movement).MAX_HORIZONTAL_SPEED
 	local Noise = require(script.Parent.Parent.Villain.Noise)
 	local Log = require(Shared.Util.Log)
 	local roundConfig = require(Shared.Config.Round)
@@ -506,6 +509,11 @@ function ExtractionService.Start()
 				then
 					speed *= Village.INTERACTIONS.IceSpeedMultiplier
 				end
+			end
+			-- Server-owned stance (CombatService): sprint stays under the movement guard cap.
+			if character and alive then
+				local stance = StancePolicy.Read(character:GetAttribute("GGEStance"))
+				speed = StancePolicy.Speed(speed, stance, stanceConfig, movementCap)
 			end
 			if slowed[player] ~= humanoid or not alive or speed == config.BASE_WALK_SPEED then
 				restore(player)

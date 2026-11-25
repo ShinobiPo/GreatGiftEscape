@@ -16,7 +16,9 @@ end
 
 -- Mid-reload the left hand is on the gift cell, the cell is drawn out and seated, and the slap lands once.
 assert(near(Pose.Reload(0.5).hand, 1), "left hand on the cell mid-reload")
-assert(Pose.Reload(0.45).pull > 0.2, "cell drawn out")
+assert(Pose.Reload(0.45).pull > 0.45, "cell drawn clearly out")
+assert(near(Pose.Reload(0.92).rack, 1), "ready rack after the seat")
+assert(near(Pose.Reload(0).rack, 0) and near(Pose.Reload(1).rack, 0), "rack returns to the hold")
 assert(near(Pose.Reload(0.62).pull, 0, 1e-3), "cell seated before the slap")
 assert(near(Pose.Reload(0.62).jolt, 1), "slap at the seat")
 local slaps = 0

@@ -7,8 +7,9 @@
 -- AimPoint contract then aims through screen centre), and RotationType.CameraRelative keeps the
 -- character facing the aim. Everything it changes is restored when the mode returns to "off"
 -- (unarmed, dead, respawned, inside the Outpost or with a menu open). Inputs: hold right mouse /
--- L2 / touch AIM to aim; R / ButtonX / touch R to reload (a zero-argument intent the server validates).
--- While active the zoom distance is pinned to a fixed combat framing; the player's zoom range returns after.
+-- L2 to aim; R / ButtonX to reload (a zero-argument intent the server validates). Touch buttons live in
+-- CombatControls and call SetAimHeld / Reload. While active the zoom distance is pinned to a fixed
+-- combat framing; the player's zoom range returns after. The scope hides the other HUD screens.
 local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -31,13 +32,13 @@ local function vec(values: { number }): Vector3
 end
 local SHOULDER = vec(settings.SHOULDER_OFFSET)
 local ADS = vec(settings.ADS_OFFSET)
-local GOLD = Color3.fromHex("FFD27A")
 local INK = Color3.fromHex("111C2B")
 local CRANBERRY = Color3.fromHex("F16675")
 local SNOW = Color3.fromHex("F5F7F2")
 
--- Original festive scope: frosted lens, gold ring, candy-stripe crosshair, dark surround.
-local function buildScope(parent: Instance): (ScreenGui, Frame)
+-- Original clean scope: clear lens, thin dark crosshair with a fine centre gap, soft dark edge and a
+-- near-black surround; a small ammo readout replaces the hidden HUD.
+local function buildScope(parent: Instance): (ScreenGui, TextLabel)
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "GGEScope"
 	gui.IgnoreGuiInset = true
@@ -49,80 +50,120 @@ local function buildScope(parent: Instance): (ScreenGui, Frame)
 	lens.AnchorPoint = Vector2.new(0.5, 0.5)
 	lens.Position = UDim2.fromScale(0.5, 0.5)
 	lens.SizeConstraint = Enum.SizeConstraint.RelativeYY
-	lens.Size = UDim2.fromScale(0.86, 0.86)
-	lens.BackgroundColor3 = Color3.fromHex("CFF5FA")
-	lens.BackgroundTransparency = 0.93
+	lens.Size = UDim2.fromScale(0.9, 0.9)
+	lens.BackgroundTransparency = 1
 	local round = Instance.new("UICorner")
 	round.CornerRadius = UDim.new(1, 0)
 	round.Parent = lens
 	-- A very thick border paints everything just outside the lens dark.
 	local surround = Instance.new("UIStroke")
 	surround.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	surround.Color = INK
+	surround.Color = Color3.fromHex("05080D")
 	surround.Thickness = 2000
-	surround.Transparency = 0.04
 	surround.Parent = lens
-	local ring = Instance.new("Frame")
-	ring.Name = "Ring"
-	ring.AnchorPoint = Vector2.new(0.5, 0.5)
-	ring.Position = UDim2.fromScale(0.5, 0.5)
-	ring.Size = UDim2.fromScale(1, 1)
-	ring.BackgroundTransparency = 1
-	local ringRound = Instance.new("UICorner")
-	ringRound.CornerRadius = UDim.new(1, 0)
-	ringRound.Parent = ring
-	local ringStroke = Instance.new("UIStroke")
-	ringStroke.Color = GOLD
-	ringStroke.Thickness = 5
-	ringStroke.Parent = ring
-	ring.Parent = lens
-	-- Candy-stripe crosshair: four arms that stop short of the centre, alternating cranberry and snow.
+	-- Soft inner edge: a few rings fading toward the centre.
+	for index, transparency in { 0.15, 0.45, 0.7 } do
+		local edge = Instance.new("Frame")
+		edge.AnchorPoint = Vector2.new(0.5, 0.5)
+		edge.Position = UDim2.fromScale(0.5, 0.5)
+		edge.Size = UDim2.new(1, -(index - 1) * 16, 1, -(index - 1) * 16)
+		edge.BackgroundTransparency = 1
+		local edgeRound = Instance.new("UICorner")
+		edgeRound.CornerRadius = UDim.new(1, 0)
+		edgeRound.Parent = edge
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = Color3.fromHex("05080D")
+		stroke.Thickness = 10
+		stroke.Transparency = transparency
+		stroke.Parent = edge
+		edge.Parent = lens
+	end
+	-- Thin crosshair: full-width hairlines with a small centre gap, heavier toward the edge.
 	for _, arm in
 		{
-			{ 0.5, 0.25, 0.006, 0.42 },
-			{ 0.5, 0.75, 0.006, 0.42 },
-			{ 0.25, 0.5, 0.42, 0.006 },
-			{ 0.75, 0.5, 0.42, 0.006 },
+			{ 0.5, 0.25, 2, 0.46 },
+			{ 0.5, 0.75, 2, 0.46 },
+			{ 0.25, 0.5, 0.46, 2 },
+			{ 0.75, 0.5, 0.46, 2 },
 		}
 	do
+		local vertical = arm[3] == 2
 		local bar = Instance.new("Frame")
 		bar.AnchorPoint = Vector2.new(0.5, 0.5)
 		bar.Position = UDim2.fromScale(arm[1], arm[2])
-		bar.Size = UDim2.fromScale(arm[3], arm[4])
+		bar.Size = if vertical then UDim2.new(0, 2, arm[4], 0) else UDim2.new(arm[3], 0, 0, 2)
 		bar.BorderSizePixel = 0
-		bar.BackgroundColor3 = SNOW
-		local stripes = Instance.new("UIGradient")
-		local keys = {}
-		for i = 0, 10 do
-			local color = if i % 2 == 0 then CRANBERRY else SNOW
-			table.insert(keys, ColorSequenceKeypoint.new(math.min(i / 10, 1), color))
-		end
-		stripes.Color = ColorSequence.new(keys)
-		stripes.Rotation = if arm[3] < arm[4] then 90 else 0
-		stripes.Parent = bar
+		bar.BackgroundColor3 = INK
 		bar.Parent = lens
+		local post = Instance.new("Frame")
+		post.AnchorPoint = Vector2.new(0.5, 0.5)
+		local outer = if arm[1] < 0.5 or arm[2] < 0.5 then 0.06 else 0.94
+		post.Position = if vertical then UDim2.fromScale(0.5, outer) else UDim2.fromScale(outer, 0.5)
+		post.Size = if vertical then UDim2.new(0, 6, 0.12, 0) else UDim2.new(0.12, 0, 0, 6)
+		post.BorderSizePixel = 0
+		post.BackgroundColor3 = INK
+		post.Parent = lens
 	end
 	local dot = Instance.new("Frame")
 	dot.AnchorPoint = Vector2.new(0.5, 0.5)
 	dot.Position = UDim2.fromScale(0.5, 0.5)
-	dot.Size = UDim2.fromOffset(6, 6)
-	dot.BackgroundColor3 = GOLD
+	dot.Size = UDim2.fromOffset(4, 4)
+	dot.BackgroundColor3 = CRANBERRY
 	dot.BorderSizePixel = 0
 	local dotRound = Instance.new("UICorner")
 	dotRound.CornerRadius = UDim.new(1, 0)
 	dotRound.Parent = dot
 	dot.Parent = lens
 	lens.Parent = gui
+	local ammo = Instance.new("TextLabel")
+	ammo.Name = "Ammo"
+	ammo.AnchorPoint = Vector2.new(1, 1)
+	ammo.Position = UDim2.new(1, -28, 1, -24)
+	ammo.Size = UDim2.fromOffset(160, 36)
+	ammo.BackgroundTransparency = 1
+	ammo.Font = Enum.Font.FredokaOne
+	ammo.TextSize = 30
+	ammo.TextXAlignment = Enum.TextXAlignment.Right
+	ammo.TextColor3 = SNOW
+	ammo.TextStrokeColor3 = INK
+	ammo.TextStrokeTransparency = 0.3
+	ammo.Parent = gui
 	gui.Parent = parent
-	return gui, lens
+	return gui, ammo
 end
+
+-- Assigned by Start: touch controls (CombatControls) drive aim and reload through these.
+function CombatCamera.SetAimHeld(_: boolean) end
+function CombatCamera.Reload() end
 
 function CombatCamera.Start()
 	local player = Players.LocalPlayer
 	local gameSettings = UserSettings():GetService("UserGameSettings")
 	local folder = ReplicatedStorage:WaitForChild(Remotes.FOLDER_NAME)
 	local reloadIntent = folder:WaitForChild(Remotes.REQUEST_RELOAD) :: RemoteEvent
-	local scope = buildScope(player:WaitForChild("PlayerGui"))
+	local playerGui = player:WaitForChild("PlayerGui")
+	local scope, scopeAmmo = buildScope(playerGui)
+	-- Screens kept while scoped: the scope itself, hit feedback, touch controls and the crosshair (hidden).
+	local keep = { GGEScope = true, GGEHitMarker = true, GGECombatControls = true, GGECrosshair = true, GGEShieldEdge = true }
+	local hud: { [ScreenGui]: boolean } = {}
+	local function hideHud(hide: boolean)
+		if hide then
+			for _, screen in playerGui:GetChildren() do
+				if screen:IsA("ScreenGui") and screen.Enabled and not keep[screen.Name] then
+					hud[screen] = true
+					screen.Enabled = false
+				end
+			end
+		elseif next(hud) then
+			for screen in hud do
+				if screen.Parent then
+					screen.Enabled = true
+				end
+			end
+			table.clear(hud)
+		end
+	end
+	local scopedShown = false
 
 	local aimHeld = false
 	local bound = false
@@ -163,6 +204,14 @@ function CombatCamera.Start()
 		end
 		return Enum.ContextActionResult.Sink
 	end
+	function CombatCamera.SetAimHeld(held: boolean)
+		aimHeld = held and bound
+	end
+	function CombatCamera.Reload()
+		if bound then
+			reloadIntent:FireServer()
+		end
+	end
 	local function bind(on: boolean)
 		if on == bound then
 			return
@@ -172,13 +221,11 @@ function CombatCamera.Start()
 			ContextActionService:BindAction(
 				"GGEAim",
 				onAim,
-				true,
+				false,
 				Enum.UserInputType.MouseButton2,
 				Enum.KeyCode.ButtonL2
 			)
-			ContextActionService:SetTitle("GGEAim", "AIM")
-			ContextActionService:BindAction("GGEReload", onReload, true, Enum.KeyCode.R, Enum.KeyCode.ButtonX)
-			ContextActionService:SetTitle("GGEReload", "R")
+			ContextActionService:BindAction("GGEReload", onReload, false, Enum.KeyCode.R, Enum.KeyCode.ButtonX)
 		else
 			ContextActionService:UnbindAction("GGEAim")
 			ContextActionService:UnbindAction("GGEReload")
@@ -218,6 +265,9 @@ function CombatCamera.Start()
 			})
 			bind(mode ~= "off")
 			local target = if mode == "off" then Vector3.zero elseif mode == "hip" then SHOULDER else ADS
+			if mode ~= "off" and character and character:GetAttribute("GGEStance") == "crouch" then
+				target -= Vector3.new(0, settings.CROUCH_DROP, 0)
+			end
 			offset = offset:Lerp(target, CameraPolicy.Blend(dt, settings.BLEND_SPEED))
 			if mode == "off" and offset.Magnitude < 0.01 then
 				offset = Vector3.zero
@@ -244,7 +294,7 @@ function CombatCamera.Start()
 				if not owned then
 					owned = true
 					savedRotation = gameSettings.RotationType
-					baseFov = camera.FieldOfView
+					baseFov = baseFov or camera.FieldOfView
 					savedZoom = { player.CameraMinZoomDistance, player.CameraMaxZoomDistance }
 					zoom = (camera.CFrame.Position - camera.Focus.Position).Magnitude
 				end
@@ -270,20 +320,36 @@ function CombatCamera.Start()
 					savedZoom, zoom = nil, nil
 				end
 			end
+			local character = player.Character
+			local sprinting = character ~= nil and character:GetAttribute("GGEStance") == "sprint"
+			if sprinting and not baseFov then
+				baseFov = camera.FieldOfView -- restored once the sprint ends
+			end
 			local base = baseFov or camera.FieldOfView
 			local fov = if mode == "scope"
 				then settings.SCOPE_FOV
 				elseif mode == "ads" then settings.ADS_FOV
+				elseif sprinting then base + settings.SPRINT_FOV_BONUS
 				else base
 			if math.abs(camera.FieldOfView - fov) > 0.05 then
 				camera.FieldOfView += (fov - camera.FieldOfView) * CameraPolicy.Blend(dt, settings.FOV_SPEED)
-			elseif mode == "off" and baseFov then
+			elseif mode == "off" and baseFov and not sprinting then
 				camera.FieldOfView = baseFov
 				baseFov = nil
 			end
 			local scoped = mode == "scope" and camera.FieldOfView < settings.ADS_FOV - 4
 			scope.Enabled = scoped
-			setHidden(player.Character, scoped)
+			setHidden(character, scoped)
+			if scoped ~= scopedShown then
+				scopedShown = scoped
+				hideHud(scoped)
+			end
+			if scoped then
+				local tool = character and character:FindFirstChildOfClass("Tool")
+				local ammo = tool and tool:GetAttribute("Ammo")
+				local magazine = tool and tool:GetAttribute("Magazine")
+				scopeAmmo.Text = if ammo then string.format("%d / %d", ammo :: number, (magazine or ammo) :: number) else ""
+			end
 		end
 	)
 end

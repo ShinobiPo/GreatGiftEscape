@@ -16,6 +16,7 @@ export type ReloadFrame = {
 	hand: number, -- 0 = left hand on LeftHandIK, 1 = on ReloadIK (the cell)
 	pull: number, -- studs the left hand draws the cell out (down) before seating it again
 	jolt: number, -- 0..1 slap impulse when the cell seats
+	rack: number, -- 0..1 "ready" snap after the cell is seated
 }
 
 local function smooth(x: number): number
@@ -36,20 +37,23 @@ function WeaponPose.Equip(elapsed: number): number
 end
 
 -- Reload sequence over normalized time t (0..1) of the server reload duration:
--- tilt in → left hand to the cell → draw it out → seat it with a slap → hand back → tilt out.
+-- 1 empty/start: tilt in, left hand to the cell → 2 mag out: draw it clearly clear of the blaster →
+-- 3 mag in: seat it with a slap → 4 ready: hand back, tilt out and a short forward rack.
 function WeaponPose.Reload(t: number): ReloadFrame
 	local tilt = window(t, 0, 0.16) - window(t, 0.84, 1)
 	local hand = window(t, 0.06, 0.26) - window(t, 0.76, 0.92)
-	local pull = window(t, 0.28, 0.42) - window(t, 0.48, 0.6)
+	local pull = window(t, 0.26, 0.4) - window(t, 0.48, 0.6)
 	local jolt = math.max(0, 1 - math.abs(t - 0.62) / 0.06)
+	local rack = window(t, 0.86, 0.92) - window(t, 0.92, 1)
 	return {
 		roll = 34 * tilt,
 		pitch = 10 * tilt + 3 * jolt,
 		drop = 0.2 * tilt,
 		inward = 0.35 * tilt,
 		hand = hand,
-		pull = 0.3 * pull,
+		pull = 0.55 * pull,
 		jolt = jolt,
+		rack = rack,
 	}
 end
 

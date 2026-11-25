@@ -9,6 +9,7 @@ local Depot = require(Shared.Config.Depot)
 local Village = require(Shared.Config.Village)
 local Zones = require(Shared.World.Zones)
 local Remotes = require(Shared.Remotes)
+local StancePolicy = require(Shared.Combat.StancePolicy)
 local Noise = require(script.Parent.Parent.Villain.Noise)
 local WeaponModels = require(script.Parent.WeaponModels)
 
@@ -28,6 +29,7 @@ type Loadout = {
 	nextShot: number,
 	nextIntent: number,
 	nextReloadIntent: number,
+	nextStanceIntent: number,
 	protectedUntil: number,
 }
 
@@ -94,6 +96,7 @@ function CombatService.Start()
 	local folder = ReplicatedStorage:WaitForChild(Remotes.FOLDER_NAME)
 	local shoot = folder:WaitForChild(Remotes.COMBAT_FIRE) :: RemoteEvent
 	local reloadIntent = folder:WaitForChild(Remotes.REQUEST_RELOAD) :: RemoteEvent
+	local stanceIntent = folder:WaitForChild(Remotes.REQUEST_STANCE) :: RemoteEvent
 	local shot = folder:WaitForChild(Remotes.COMBAT_SHOT) :: RemoteEvent
 	local carryChanged = folder:WaitForChild(Remotes.CARRY_CHANGED) :: RemoteEvent
 	local drops = Instance.new("Folder")
@@ -341,10 +344,28 @@ function CombatService.Start()
 			nextShot = 0,
 			nextIntent = 0,
 			nextReloadIntent = 0,
+			nextStanceIntent = 0,
 			protectedUntil = os.clock() + config.SpawnProtection,
 		}
 		loadouts[player] = state
 		issue(state, backpack, equipmentFor(player))
+
+		-- Switching away cancels a reload in progress (the deadline guard drops its timer); drawing an
+		-- empty blaster starts its reload, so a cancelled reload never leaves a blaster stuck empty.
+		character.ChildRemoved:Connect(function(child)
+			local selected = loadouts[player] == state and child:IsA("Tool") and state.weapons[child]
+			if selected and selected.reloadsAt > 0 then
+				selected.reloadsAt = 0
+				updateAmmo(selected)
+			end
+		end)
+		character.ChildAdded:Connect(function(child)
+			local selected = loadouts[player] == state and child:IsA("Tool") and state.weapons[child]
+			if selected and selected.reloadsAt == 0 and selected.ammo <= 0 then
+				startReload(player, state, selected, os.clock())
+				updateAmmo(selected)
+			end
+		end)
 
 		local shield = Instance.new("ForceField")
 		shield.Name = "GGESpawnProtection"
@@ -417,6 +438,24 @@ function CombatService.Start()
 		updateAmmo(selected)
 	end)
 
+	-- Stance intent (sprint / crouch / none): one validated string, rate-limited, for the living current
+	-- character. The server stores it on the character; ExtractionService applies the speed and this
+	-- service the crouch spread, so the client never sets its own speed.
+	stanceIntent.OnServerEvent:Connect(function(player: Player, stance: unknown, ...: unknown)
+		local state = loadouts[player]
+		local now = os.clock()
+		if not state or select("#", ...) ~= 0 or not StancePolicy.Valid(stance) or now < state.nextStanceIntent then
+			return
+		end
+		state.nextStanceIntent = now + config.Stance.INTENT_INTERVAL
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if not character or state.character ~= character or not humanoid or humanoid.Health <= 0 then
+			return
+		end
+		character:SetAttribute("GGEStance", if stance == "none" then nil else stance)
+	end)
+
 	shoot.OnServerEvent:Connect(function(player: Player, direction: unknown, ...: unknown)
 		local state = loadouts[player]
 		local now = os.clock()
@@ -456,10 +495,20 @@ function CombatService.Start()
 
 		local equipped = character:FindFirstChildOfClass("Tool")
 		local selected = equipped and state.weapons[equipped]
+		if selected and selected.reloadsAt == 0 and selected.ammo <= 0 then
+			startReload(player, state, selected, now)
+			updateAmmo(selected)
+			return
+		end
 		if not selected or selected.reloadsAt > 0 or selected.ammo <= 0 then
 			return
 		end
 		local weapon = selected.weapon
+		-- Firing ends a sprint; crouching tightens pellet spread.
+		local stance = StancePolicy.Read(character:GetAttribute("GGEStance"))
+		if stance == "sprint" then
+			character:SetAttribute("GGEStance", nil)
+		end
 		state.nextShot = now + weapon.interval
 		selected.ammo -= 1
 		if selected.ammo == 0 then
@@ -471,12 +520,14 @@ function CombatService.Start()
 		local up = if math.abs(direction.Y) > 0.99 then Vector3.zAxis else Vector3.yAxis
 		local aim = CFrame.lookAt(Vector3.zero, direction.Unit, up)
 		local rotation = random:NextNumber(0, 2 * math.pi)
-		local spread = math.tan(math.rad(weapon.spreadDegrees))
+		local spread = math.tan(math.rad(StancePolicy.Spread(weapon.spreadDegrees, stance, config.Stance)))
 		local ray = rayExcept({ character, drops, presentFolder })
 		local endpoints: { Vector3 } = {}
 		local damaged = false
 		-- Presentation only: "break" > "shield" > "health", so clients can show shield hits distinctly.
 		local hitKind: string? = nil
+		-- Server-confirmed damage per target (shield absorbed + health lost), for damage numbers.
+		local dealt: { [Model]: { damage: number, kind: string } } = {}
 		for index = 1, weapon.projectiles do
 			local heading = aim.LookVector
 			if index > 1 then
@@ -520,6 +571,17 @@ function CombatService.Start()
 						end
 					end
 					damaged = absorbed > 0 or target.Health < before or damaged
+					local lost = absorbed + math.max(0, before - target.Health)
+					if lost > 0 then
+						local entry = dealt[model] or { damage = 0, kind = "health" }
+						entry.damage += lost
+						if broken then
+							entry.kind = "break"
+						elseif absorbed > 0 and entry.kind ~= "break" then
+							entry.kind = "shield"
+						end
+						dealt[model] = entry
+					end
 					if broken then
 						hitKind = "break"
 					elseif absorbed > 0 and hitKind ~= "break" then
@@ -531,7 +593,11 @@ function CombatService.Start()
 			end
 		end
 		Noise.Emit(origin, nil, 1)
-		shot:FireAllClients(player.UserId, weapon.visualId, origin, endpoints, damaged, hitKind)
+		local hits = {}
+		for model, entry in dealt do
+			table.insert(hits, { target = model, damage = math.floor(entry.damage + 0.5), kind = entry.kind })
+		end
+		shot:FireAllClients(player.UserId, weapon.visualId, origin, endpoints, damaged, hitKind, hits)
 	end)
 end
 

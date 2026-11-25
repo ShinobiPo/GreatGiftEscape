@@ -200,6 +200,181 @@ local function hitMarker(kind: string?)
 	Debris:AddItem(marker, 0.25)
 end
 
+-- Server-confirmed hit presentation. Every nearby client sees the target flash (red on health, cyan
+-- on shield); only the shooter sees the damage number, a short target health bar and the shield-break pop.
+local numbers = config.DamageNumbers
+local BREAK_COLOR = Color3.fromRGB(96, 214, 255)
+local HEALTH_RED = Color3.fromRGB(232, 58, 70)
+local function flashTarget(model: Model, kind: string)
+	local highlight = Instance.new("Highlight")
+	highlight.Name = "GGEHitFlash"
+	highlight.DepthMode = Enum.HighlightDepthMode.Occluded
+	highlight.FillColor = if kind == "health" then HEALTH_RED else SHIELD_COLOR
+	highlight.OutlineColor = highlight.FillColor
+	highlight.FillTransparency = 0.35
+	highlight.OutlineTransparency = 0.2
+	highlight.Adornee = model
+	highlight.Parent = folder()
+	TweenService:Create(highlight, TweenInfo.new(0.2), { FillTransparency = 1, OutlineTransparency = 1 }):Play()
+	Debris:AddItem(highlight, 0.22)
+end
+
+-- Cracked-glass shards flying outward from a broken shield.
+local function shatter(position: Vector3)
+	for _ = 1, 10 do
+		local direction = random:NextUnitVector()
+		local shard = fxPart(
+			Enum.PartType.Block,
+			Vector3.new(0.08, random:NextNumber(0.5, 1.1), random:NextNumber(0.3, 0.6)),
+			BREAK_COLOR,
+			CFrame.new(position + direction * 0.8) * CFrame.Angles(random:NextNumber(0, 6), random:NextNumber(0, 6), 0)
+		)
+		shard.Transparency = 0.15
+		TweenService:Create(shard, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			CFrame = shard.CFrame + direction * 4,
+			Transparency = 1,
+		}):Play()
+		Debris:AddItem(shard, 0.37)
+	end
+end
+
+type Bar = { gui: BillboardGui, fill: Frame, shown: number }
+local bars: { [Model]: Bar } = {}
+local function healthBar(model: Model, head: BasePart)
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	if not humanoid then
+		return
+	end
+	local entry = bars[model]
+	if not entry or not entry.gui.Parent then
+		local gui = Instance.new("BillboardGui")
+		gui.Name = "GGETargetBar"
+		gui.AlwaysOnTop = true
+		gui.Size = UDim2.fromOffset(78, 8)
+		gui.StudsOffset = Vector3.new(0, 2.4, 0)
+		gui.Adornee = head
+		local track = Instance.new("Frame")
+		track.Size = UDim2.fromScale(1, 1)
+		track.BackgroundColor3 = Color3.fromRGB(20, 24, 34)
+		track.BackgroundTransparency = 0.25
+		track.BorderSizePixel = 0
+		track.Parent = gui
+		local fill = Instance.new("Frame")
+		fill.BackgroundColor3 = HEALTH_RED
+		fill.BorderSizePixel = 0
+		fill.Parent = track
+		gui.Parent = folder()
+		entry = { gui = gui, fill = fill, shown = 0 }
+		bars[model] = entry
+	end
+	local bar = entry :: Bar
+	bar.fill.Size = UDim2.fromScale(math.clamp(humanoid.Health / math.max(humanoid.MaxHealth, 1), 0, 1), 1)
+	bar.shown = os.clock()
+	local stamp = bar.shown
+	task.delay(numbers.BAR_SECONDS, function()
+		if bars[model] == bar and bar.shown == stamp then
+			bars[model] = nil
+			bar.gui:Destroy()
+		end
+	end)
+end
+
+local function damageNumber(head: BasePart, amount: number, kind: string)
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "GGEDamageNumber"
+	gui.AlwaysOnTop = true
+	gui.Size = UDim2.fromOffset(90, 40)
+	gui.StudsOffset = Vector3.new(random:NextNumber(-0.6, 0.6), 3.4, 0)
+	gui.Adornee = head
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 1)
+	label.Font = Enum.Font.FredokaOne
+	label.TextScaled = true
+	label.Text = tostring(amount)
+	label.TextColor3 = if kind == "health" then Color3.fromRGB(255, 226, 92) else SHIELD_COLOR
+	label.TextStrokeColor3 = Color3.fromRGB(17, 28, 43)
+	label.TextStrokeTransparency = 0
+	label.Parent = gui
+	gui.Parent = folder()
+	local scale = Instance.new("UIScale")
+	scale.Scale = 1.35
+	scale.Parent = label
+	TweenService:Create(scale, TweenInfo.new(0.12), { Scale = 1 }):Play()
+	TweenService:Create(gui, TweenInfo.new(numbers.LIFETIME), { StudsOffset = gui.StudsOffset + Vector3.new(0, numbers.RISE, 0) })
+		:Play()
+	local fade = TweenInfo.new(
+		numbers.LIFETIME * 0.4,
+		Enum.EasingStyle.Linear,
+		Enum.EasingDirection.In,
+		0,
+		false,
+		numbers.LIFETIME * 0.6
+	)
+	TweenService:Create(label, fade, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+	Debris:AddItem(gui, numbers.LIFETIME + 0.05)
+end
+
+local function breakPop()
+	local gui = hitGui
+	local camera = Workspace.CurrentCamera
+	if not gui or not camera then
+		return
+	end
+	local where = AimPoint.ScreenPoint(camera)
+	local label = Instance.new("TextLabel")
+	label.Name = "ShieldBroken"
+	label.BackgroundTransparency = 1
+	label.AnchorPoint = Vector2.new(0.5, 0)
+	label.Position = UDim2.fromOffset(where.X, where.Y + 34)
+	label.Size = UDim2.fromOffset(180, 22)
+	label.Font = Enum.Font.FredokaOne
+	label.TextSize = 20
+	label.Text = "SHIELD BROKEN"
+	label.TextColor3 = BREAK_COLOR
+	label.TextStrokeColor3 = Color3.fromRGB(17, 28, 43)
+	label.TextStrokeTransparency = 0
+	label.Parent = gui
+	local fade = TweenInfo.new(0.6, Enum.EasingStyle.Linear, Enum.EasingDirection.In, 0, false, 0.35)
+	TweenService:Create(label, fade, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+	Debris:AddItem(label, 1)
+end
+
+local function confirmedHits(hits: unknown, mine: boolean, near: boolean)
+	if type(hits) ~= "table" then
+		return -- an older server (v1 contract) sends no per-target results
+	end
+	for _, entry in hits :: { any } do
+		if type(entry) ~= "table" then
+			continue
+		end
+		local model, amount, kind = entry.target, entry.damage, entry.kind
+		if
+			typeof(model) == "Instance"
+			and model:IsA("Model")
+			and type(amount) == "number"
+			and type(kind) == "string"
+		then
+			local head = model:FindFirstChild("Head") or model:FindFirstChild("HumanoidRootPart")
+			if near then
+				flashTarget(model, kind)
+			end
+			if head and head:IsA("BasePart") then
+				if kind == "break" and near then
+					shatter(head.Position)
+				end
+				if mine then
+					damageNumber(head, amount, kind)
+					healthBar(model, head)
+					if kind == "break" then
+						breakPop()
+					end
+				end
+			end
+		end
+	end
+end
+
 -- Local shooter only: when the shot will clearly be accepted (ammo, not reloading, outside the
 -- Outpost, no spawn protection), play the muzzle flash, sound, kick and recoil at once instead of
 -- after the server round trip. The confirmed CombatShot then skips those parts for this shooter.
@@ -265,7 +440,8 @@ function WeaponFX.Shot(
 	origin: Vector3,
 	endpoints: { Vector3 },
 	hit: boolean,
-	hitKind: string?
+	hitKind: string?,
+	hits: unknown?
 )
 	local visual = (config.Visuals :: any)[visualId]
 	if not visual then
@@ -365,6 +541,9 @@ function WeaponFX.Shot(
 		end
 	end
 
+	-- Target flashes and (for the shooter) damage numbers, just after the tracer lands.
+	task.delay(0.05, confirmedHits, hits, shooter == player, near == true)
+
 	-- Local shooter: camera kick, weapon recoil and a hit marker coloured by what the hit landed on.
 	if shooter == player then
 		if not predicted then
@@ -393,9 +572,25 @@ function WeaponFX.Start()
 		tool.Equipped:Connect(function()
 			playSound(feedback.equipSound, nil)
 		end)
+		-- Reload: start, mag out, mag in (seat) and ready clicks on the WeaponPose timeline.
+		local reloads = 0
 		tool:GetAttributeChangedSignal("Reloading"):Connect(function()
-			if tool:GetAttribute("Reloading") and tool.Parent == player.Character then
-				playSound(feedback.reloadSound, nil)
+			reloads += 1
+			if not tool:GetAttribute("Reloading") or tool.Parent ~= player.Character then
+				return
+			end
+			playSound(feedback.reloadSound, nil)
+			local key = tool:GetAttribute("GGEWeapon")
+			local weapon = if type(key) == "string" then (config.Weapons :: any)[key] else nil
+			local duration = if weapon then weapon.reload else 1.6
+			local token = reloads
+			for _, cue in { { 0.34, 1.5 }, { 0.62, 0.75 }, { 0.92, 1.15 } } do
+				task.delay(duration * cue[1], function()
+					if reloads == token and tool:GetAttribute("Reloading") and tool.Parent == player.Character then
+						local spec = feedback.equipSound
+						playSound({ id = spec.id, volume = spec.volume, pitch = cue[2] }, nil)
+					end
+				end)
 			end
 		end)
 	end

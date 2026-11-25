@@ -9,6 +9,7 @@ local Remotes = require(Shared.Remotes)
 local WeaponFX = require(script.Parent.WeaponFX)
 local Crosshair = require(script.Parent.Crosshair)
 local AimPoint = require(script.Parent.AimPoint)
+local CombatControls = require(script.Parent.CombatControls)
 local CombatController = {}
 
 function CombatController.Start()
@@ -63,6 +64,7 @@ function CombatController.Start()
 						-- Instant local muzzle/sound/kick; tracers and hits still wait for the server.
 						WeaponFX.Predict(tool, character :: Model, root.Position)
 						Crosshair.Bloom(tool)
+						CombatControls.NotifyFire()
 					end
 				end
 				if weapon.fireMode == "semi" then

@@ -119,16 +119,31 @@ local Combat = {
 	ReloadIntentInterval = 0.25,
 	-- Over-the-shoulder combat camera and ADS (client presentation; Client/Controllers/CombatCamera).
 	Camera = {
-		SHOULDER_OFFSET = { 2.25, 1, 0 },
-		ADS_OFFSET = { 2, 0.8, 0 },
+		SHOULDER_OFFSET = { 2.5, 1.1, 0 },
+		ADS_OFFSET = { 2.3, 0.9, 0 },
 		-- Fixed combat framing (camera distance, studs); the player's own zoom returns outside combat.
-		HIP_ZOOM = 10,
-		ADS_ZOOM = 7,
+		HIP_ZOOM = 8.5,
+		ADS_ZOOM = 5,
 		BLEND_SPEED = 12, -- offset smoothing per second
-		ADS_FOV = 55,
+		ADS_FOV = 60, -- moderate zoom: keeps peripheral vision
+		SPRINT_FOV_BONUS = 6,
+		CROUCH_DROP = 1.1, -- studs the shoulder view lowers while crouched
 		SCOPE_FOV = 22,
 		FOV_SPEED = 14,
 		ADS_RETICLE_SCALE = 0.55, -- crosshair gap while aiming
+	},
+	-- Sprint and crouch (server-owned stance; Shared/Combat/StancePolicy).
+	Stance = {
+		SPRINT_MULTIPLIER = 1.2, -- capped below Movement.MAX_HORIZONTAL_SPEED by StancePolicy
+		CROUCH_MULTIPLIER = 0.55,
+		CROUCH_SPREAD = 0.6, -- pellet spread multiplier while crouched
+		INTENT_INTERVAL = 0.1,
+	},
+	-- Server-confirmed damage numbers and target flashes (client presentation).
+	DamageNumbers = {
+		LIFETIME = 0.75,
+		RISE = 2.5, -- studs
+		BAR_SECONDS = 1.6, -- target health bar after a hit
 	},
 	SpawnProtection = 5,
 	-- Two-handed blaster hold (Client/Controllers/WeaponAnimator), all in UpperTorso space, studs/degrees.
