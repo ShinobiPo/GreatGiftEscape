@@ -250,7 +250,8 @@ function CombatCamera.Start()
 				end
 				-- Fixed, smoothed combat framing: pin the zoom range to one blended distance.
 				local wanted = if mode == "hip" then settings.HIP_ZOOM else settings.ADS_ZOOM
-				zoom = (zoom or wanted) + (wanted - (zoom or wanted)) * CameraPolicy.Blend(dt, settings.FOV_SPEED)
+				zoom = (zoom or wanted)
+					+ (wanted - (zoom or wanted)) * CameraPolicy.Blend(dt, settings.FOV_SPEED)
 				player.CameraMinZoomDistance = zoom :: number
 				player.CameraMaxZoomDistance = zoom :: number
 				if UserInputService.MouseBehavior ~= Enum.MouseBehavior.LockCenter then
