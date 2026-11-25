@@ -83,3 +83,4 @@ source: active Git checkpoint (PR 66), Figma handoff from PR 62
   - landscape touch controls.
 
   Preview `GGE_CombatPreview_27181bc.rbxl`. Open: multiplayer regression (needs a Server + 2 Clients session), damage-number visuals, devices, founder feel, and the second reference image. The reference is registered in the vault as `Games/GGE_Combat_Feel_Reference.md`.
+- Multiplayer follow-up (`75ea7a2`): the Studio-only `DevHooks` (ServerStorage.GGEDevHook) grants QA coins and gifts. Shield break, shooter and victim feedback, contested extraction interrupt and the paid retry all passed in Server + 2 Clients; see [[Test_Results]]. Remaining: damage-number visuals, real devices, founder feel, and the second reference image.

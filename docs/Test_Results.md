@@ -1221,7 +1221,21 @@ The founder started the session from the combat preview. The server ran on the i
 
 The PR #71 Depot boundary fix (`inArena` in CombatService) is unchanged in the diff. Fire from the Outpost stayed blocked, and shots inside the Depot still registered.
 
-NOT VERIFIED in multiplayer:
-- Shield break: purchases were rejected because the in-memory profile had 0 coins, and there is no dev coin hook.
-- Contested extraction interrupt and successful retry: these need a carried gift. ExtractionService changed only by the stance speed multiplier.
-- Visual capture of observer effects.
+The shield break and extraction interrupt were not covered in this session; the follow-up run below covers them. Visual capture of observer effects remains NOT VERIFIED.
+
+### Shield break and contested extraction, Server + 2 Clients @ 75ea7a2 (CLAUDE-RUN, 2026-11-24)
+
+New: `Server/Services/DevHooks`, a ServerStorage BindableFunction. It is created only when `RunService:IsStudio()`, the place is marked `GGE_DevPlace` and the place is not ASCENSION. There is no remote. It grants coins (max 1000) or Standard gifts (max 5) for QA. A bad player argument returned `bad player`.
+
+The founder restarted the session. In-memory store; preview `GreatGiftEscape/places/GGE_CombatPreview_75ea7a2.rbxl`, SHA-256 `F1C95E73A20552B0D8C9AEB89348619B8030468D347470EFE35E0580E947192C`, Studio sources byte-matched to the branch. CI green at `75ea7a2`.
+
+| Check | Result |
+|---|---|
+| Shield purchase | Hook +100 coins; P2 bought a Light Shield through the shop remote (equipped 50/50; 60 coins left) |
+| Shield absorb | A villain catch absorbed 25 into the shield (log "damage 0, health 100"); P1 shot 1 took the shield 25 → 5 (`hit`) |
+| Shield break | P1 shot 2: `broken` event, P2 HUD shield row hidden, "Your shield broke!" notice, P2 edge flash at break thickness 34 |
+| Shooter feedback | Kinds shield → break → health; numbers 20 (cyan), 20 (cyan), 20 (yellow); `ShieldBroken` pop created |
+| Contested extraction | P2 carried 1 gift at the South Courtyard pad, channeling; a P1 hit at ~24% → `cancelled` and "Extraction interrupted: you took damage!" Gift kept (1/5), coins unchanged (60) |
+| Uncontested retry | Completed after 47 s; "Extracted 1 gifts. +5 coins." (60 → 65); flown home to (0, 4, 108); gear secured |
+
+NOT VERIFIED: visual capture of observer effects, real devices, founder feel.
