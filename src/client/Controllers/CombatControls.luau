@@ -41,10 +41,11 @@ local function poseCrouch(character: Model, dt: number)
 		return
 	end
 	poses[character] = blend
-	local function joint(partName: string, jointName: string): Motor6D?
+	-- Rigs use Motor6D or AnimationConstraint joints; both expose Transform.
+	local function joint(partName: string, jointName: string): (Motor6D | AnimationConstraint)?
 		local part = character:FindFirstChild(partName)
-		local motor = part and part:FindFirstChild(jointName)
-		return if motor and motor:IsA("Motor6D") then motor else nil
+		local found = part and part:FindFirstChild(jointName)
+		return if found and (found:IsA("Motor6D") or found:IsA("AnimationConstraint")) then found else nil
 	end
 	local root = joint("LowerTorso", "Root")
 	if root then

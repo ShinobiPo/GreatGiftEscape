@@ -265,7 +265,7 @@ local function healthBar(model: Model, head: BasePart)
 		fill.BackgroundColor3 = HEALTH_RED
 		fill.BorderSizePixel = 0
 		fill.Parent = track
-		gui.Parent = folder()
+		gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui") -- billboards render from PlayerGui
 		entry = { gui = gui, fill = fill, shown = 0 }
 		bars[model] = entry
 	end
@@ -298,7 +298,7 @@ local function damageNumber(head: BasePart, amount: number, kind: string)
 	label.TextStrokeColor3 = Color3.fromRGB(17, 28, 43)
 	label.TextStrokeTransparency = 0
 	label.Parent = gui
-	gui.Parent = folder()
+	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 	local scale = Instance.new("UIScale")
 	scale.Scale = 1.35
 	scale.Parent = label
