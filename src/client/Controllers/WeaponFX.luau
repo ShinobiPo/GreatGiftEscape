@@ -311,7 +311,8 @@ local function healthBar(model: Model, head: BasePart)
 		bars[model] = bar
 	end
 	local current = bar :: { entry: Tracked, fill: Frame }
-	current.fill.Size = UDim2.fromScale(math.clamp(humanoid.Health / math.max(humanoid.MaxHealth, 1), 0, 1), 1)
+	current.fill.Size =
+		UDim2.fromScale(math.clamp(humanoid.Health / math.max(humanoid.MaxHealth, 1), 0, 1), 1)
 	-- Each hit keeps the bar up for another BAR_SECONDS.
 	current.entry.born = os.clock()
 end
