@@ -5,9 +5,9 @@ local Settings = require("../src/shared/Config/Expedition")
 local Persistence = require("../src/shared/Config/Persistence")
 local GameConfig = require("../src/shared/Config/GameConfig")
 local Inventory = require("../src/shared/Expedition/Inventory")
+local ItemCatalog = require("../src/shared/Expedition/ItemCatalog")
 local Profile = require("../src/shared/Persistence/Profile")
-
-local items = Combat.Weapons
+local items = ItemCatalog.Build(Combat.Weapons, Combat.RarityOrder)
 local S = Settings :: any
 local TTL = Persistence.LOCK_TTL_SECONDS
 
@@ -72,7 +72,7 @@ assert(store.Player_1.lock.job == "A", "refusal writes nothing")
 -- The owner saves gameplay changes: coins, a deployed expedition (escrow persists).
 local profile = assert(a)
 profile.progression.coins = 42
-local id = assert(Inventory.Deploy(profile.inventory, S))
+local id = assert(Inventory.Deploy(profile.inventory, S, items))
 assert(commit("Player_1", profile, "A", 1010, false) == "ok")
 assert(store.Player_1.progression.coins == 42 and store.Player_1.inventory.expedition.active)
 assert(store.Player_1.lock.job == "A" and store.Player_1.lock.at == 1010, "autosave refreshes the lock")
@@ -112,7 +112,7 @@ legacy.version = 2
 legacy.inventory.version = 1
 legacy.progression.coins = 23
 legacy.lock = { job = "legacy-owner", at = 3000 }
-local legacyExpedition = assert(Inventory.Deploy(legacy.inventory, S))
+local legacyExpedition = assert(Inventory.Deploy(legacy.inventory, S, items))
 store.Player_legacy = legacy
 assert(acquire("Player_legacy", "new-owner", 3001) == "locked", "migration preserves a fresh lock")
 assert(store.Player_legacy.version == 2, "lock refusal leaves the saved version alone")

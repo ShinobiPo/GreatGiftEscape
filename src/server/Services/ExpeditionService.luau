@@ -106,7 +106,7 @@ end
 -- Keys the player's blasters should be right now (CombatService issues these tools).
 function ExpeditionService.Equipment(player: Player): { string }
 	local record = recordOf(player)
-	return if record then Inventory.Equipment(record, S) else { settings.RECOVERY_ITEM }
+	return if record then Inventory.Equipment(record, S, items) else { settings.RECOVERY_ITEM }
 end
 
 function ExpeditionService.Snapshot(player: Player): { [string]: any }?
@@ -140,10 +140,11 @@ function ExpeditionService.OnPresentCollected(player: Player, typeId: string)
 		then ItemCatalog.Roll(find.rarity, Combat.RarityOrder, random:NextNumber())
 		else nil
 	local key = ItemCatalog.Key(Combat.Weapons, Combat.RarityOrder, find.item, rarity)
+	local before = table.concat(Inventory.Equipment(record, S, items), ",")
 	if key and Inventory.Find(record, record.expedition.id, key, items) then
 		say(player, string.format("Found a %s! Extract to keep it.", itemName(key)))
 		Log.info("ExpeditionService", string.format("find %s by %d", key, player.UserId))
-		if combat then
+		if combat and table.concat(Inventory.Equipment(record, S, items), ",") ~= before then
 			combat.Reissue(player)
 		end
 		push(player)
@@ -401,22 +402,7 @@ function ExpeditionService.Start()
 		if not record then
 			return
 		end
-		-- One stack per blaster type: two rarities of the same blaster would share a hotbar slot.
-		local types = {}
-		local mixed = false
-		if type(keys) == "table" then
-			for _, key in keys :: { any } do
-				local entry = items[key]
-				if entry then
-					mixed = mixed or types[entry.weapon] == true
-					types[entry.weapon] = true
-				end
-			end
-		end
-		local ok, reason = false, "duplicate"
-		if not mixed then
-			ok, reason = Inventory.SetLoadout(record, keys, S, items)
-		end
+		local ok, reason = Inventory.SetLoadout(record, keys, S, items)
 		if ok then
 			if combat then
 				combat.Reissue(player)
@@ -460,8 +446,8 @@ function ExpeditionService.Start()
 			then
 				local p = root.Position
 				if not Zones.IsInSafeZone({ x = p.X, y = p.Y, z = p.Z }) then
-					local before = table.concat(Inventory.Equipment(record, S), ",")
-					local id, deployed = Inventory.Deploy(record, S)
+					local before = table.concat(Inventory.Equipment(record, S, items), ",")
+					local id, deployed = Inventory.Deploy(record, S, items)
 					if id and deployed then
 						Log.info(
 							"ExpeditionService",
@@ -483,7 +469,7 @@ function ExpeditionService.Start()
 						push(player)
 						save(player, "deploy")
 						-- Tools only change when a recovery kit was issued.
-						if combat and table.concat(Inventory.Equipment(record, S), ",") ~= before then
+						if combat and table.concat(Inventory.Equipment(record, S, items), ",") ~= before then
 							combat.Reissue(player)
 						end
 					end

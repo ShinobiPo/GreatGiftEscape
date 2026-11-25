@@ -66,3 +66,4 @@ Pure transactions live in `src/shared/Expedition/Inventory.luau`; tunables are i
 - A plain weapon key keeps its configured default rarity. Other rarities use the canonical `<weapon>@<Rarity>` stack key. Existing keys keep their meaning.
 - The server rolls provisional world-drop odds and rarity weights. Finds remain unsecured until extraction.
 - The profile store name stays `GGE_Profiles_DEV_v1`.
+- Loadouts and automatic deployment select one stack per blaster type. A find matching a deployed blaster stays unsecured until extraction, when its exact rarity can be selected from the stash.
