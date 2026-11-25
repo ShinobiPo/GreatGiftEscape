@@ -37,7 +37,7 @@ Baseline: draft PR #71, exact head `271337ef414fdae542d89699491d8cbd80993297`. L
 
 ## Status (2026-11-24, PR #72 @ `736cbe9`)
 
-C1, C2 (manual reload, fire modes) and C3 (North Star scope) are IMPLEMENTED and TESTED solo in Studio with desktop input; see [[Test_Results]]. Distinct blaster visuals, reload progress UI, reduced-motion options, device input, multiplayer regression and C4 founder approval are NOT VERIFIED / open.
+C1, C2 (manual reload, fire modes) and C3 (North Star scope) are IMPLEMENTED and TESTED solo in Studio with desktop input; see [[Test_Results]]. Reference pass (`27181bc`): the founder sheet items for framing, crosshair, scope, hit feedback, shields, reload, mobile layout and sprint/crouch are IMPLEMENTED and TESTED solo. The CombatShot remote is now v2: an appended per-target `hits` list that older clients ignore. Reserve ammo is deferred by the founder. Open: reduced-motion options, real devices, multiplayer regression and C4 founder approval.
 
 ## Next implementation slices (order matters)
 

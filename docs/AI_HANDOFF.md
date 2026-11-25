@@ -71,3 +71,15 @@ source: active Git checkpoint (PR 66), Figma handoff from PR 62
 - Evidence: source inspection and committed candidate; CI pending at note creation, Roblox runtime NOT VERIFIED. Existing validated Depot preview unchanged. Read draft PR check results before claiming CI success.
 - Next: verify exact branch head and CI, take released writer slot, sync into a new copy of the validated Depot preview, test pointer/center projection and run the C1 regression gate. Continue camera/ADS only after baseline candidate passes. Skills: combat-engineer and qa-engineer. No local vault write by CC02; reconcile through existing knowledge workflow.
 - Claude Main 1 update (2026-11-24, head `736cbe9`): C1–C3 implemented on PR #72 — `Shared/Combat/CameraPolicy`, `Client/Controllers/CombatCamera` (shoulder camera, fixed hip/ADS zoom, hold-to-aim, North Star scope, R/ButtonX/touch reload), server `RequestReload` intent in CombatService (zero args, rate-limited, equipped owned weapon, alive, not full/reloading; shared deadline-guarded timer), semi/auto fire modes. Solo Studio evidence in [[Test_Results]]; preview `GGE_CombatPreview_736cbe9.rbxl`. Open: weapon switch during scope/reload, devices, multiplayer regression, HUD-under-scope, founder feel (C4).
+- Claude Main 1 reference pass (2026-11-24, code `27181bc`, CI green): founder reference sheet applied. Changes:
+  - closer hip/ADS framing;
+  - crosshair with centre dot, movement ticks and reload bar;
+  - clean scope that hides the HUD;
+  - CombatShot v2 with server-confirmed per-target damage (numbers, target flash, health bar, shield-break shards and pop);
+  - shield row above health with an edge flash;
+  - four-step reload;
+  - reload cancel on swap, with an empty blaster reloading on draw or fire;
+  - server-validated sprint/crouch (`RequestStance`, `StancePolicy`);
+  - landscape touch controls.
+
+  Preview `GGE_CombatPreview_27181bc.rbxl`. Open: multiplayer regression (needs a Server + 2 Clients session), damage-number visuals, devices, founder feel, and the second reference image. The reference is registered in the vault as `Games/GGE_Combat_Feel_Reference.md`.

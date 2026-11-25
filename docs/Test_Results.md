@@ -1174,3 +1174,31 @@ Isolated preview `GreatGiftEscape/places/GGE_CombatPreview_736cbe9.rbxl` (SHA-25
 Pure tests: `tests/camera-policy.luau` (modes, Blend bounds, config sanity) runs in CI alongside `tests/aim-mode.luau`.
 
 NOT VERIFIED: weapon switch while scoped or reloading; touch AIM/R buttons and gamepad L2/X on real devices; multiplayer combat regression (hit, safe zone, extraction interrupt) with the new camera; HUD panels showing through the scope lens; performance; founder feel approval. The interrupted 3-client session confirmed spaced deploy spawns and cross-client extraction notices but not the damage interrupt (P1 shots did not register; cause not investigated).
+
+## CC02 combat reference pass, PR #72 @ 27181bc (CLAUDE-RUN, 2026-11-24)
+
+Scope: founder reference sheet ([[Combat_Experience]]). Isolated preview `GreatGiftEscape/places/GGE_CombatPreview_27181bc.rbxl`, SHA-256 `72D85639857FE11E08D92DB9E04E8E2742AC9805256F3CAEB06B65FD834DD88F`. It was saved from the same isolated copy, with the test dummy removed before save. All 14 changed scripts matched the branch by length and rolling hash. CI green at `27181bc`, including the new `tests/stance-policy.luau` and the updated `tests/weapon-pose.luau`. The test used solo Play with one client on desktop. The R15 dummy was server-spawned and marked as a villain.
+
+| Check | Method | Result |
+|---|---|---|
+| Hip framing | UI + screenshot | Camera 8.5 studs with offset (2.5, 1.1, 0). Character on the left and larger, comparable to the reference. Founder feel NOT VERIFIED |
+| Scope | UI (RMB, North Star) + screenshot | Clean hairline reticle, dark edge and surround, HUD screens hidden, `4 / 4` ammo readout |
+| Switch while scoped | UI (key 1 with RMB held) | Mode ADS, scope off, HUD restored, character visible |
+| Reload cancel on swap | UI (R then key 2) | Reloading false, ammo kept at 8; no refill 2 s later (stale timer guarded) |
+| Empty blaster on draw | Remote + UI | Empty → stow cancels reload → redraw starts reload → full after 1.8 s |
+| Reload progress | Screenshot | Gold bar under the reticle, dimmed reticle, reload tilt pose |
+| Damage numbers | UI + client read | Dummy 1000 → 920 for 4 hits. Four `GGEDamageNumber` billboards created, text `20`, plus `GGETargetBar`. Visual NOT VERIFIED: the Studio capture tool rendered no BillboardGui, including a plain red probe |
+| Sprint | UI (Shift+W) | Server stance `sprint`, WalkSpeed 19.0 (cap 20 − 1), FOV 76 |
+| Fire cancels sprint | UI (hold LMB with Shift held) | Stance cleared, WalkSpeed 16 |
+| Crouch | UI (C) + screenshot | Stance `crouch`, WalkSpeed 8.8, bent-knee pose on the AnimationConstraint rig after fix `27181bc`, lowered view |
+| Stance exploits | Remote | `"fly"`, extra argument and number rejected; a client-set attribute leaves the server at WalkSpeed 16 |
+| Touch layout | UI (forced flag) + screenshot | FIRE (104 px), AIM, RELOAD, SPRINT and CROUCH arc on the right; active stance outlined gold. Real touch input NOT VERIFIED |
+
+Fixed during the run: billboards are now parented to PlayerGui, and the crouch pose accepts AnimationConstraint joints.
+
+NOT VERIFIED:
+- Multiplayer: shield break, PvP damage numbers, target flash seen by observers, safe zone, extraction interrupt and the PR #71 Depot boundary fix under the new code.
+- Real mobile and gamepad devices.
+- Damage-number visuals.
+- Performance.
+- Founder feel approval.
