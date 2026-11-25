@@ -1202,3 +1202,26 @@ NOT VERIFIED:
 - Damage-number visuals.
 - Performance.
 - Founder feel approval.
+
+### Multiplayer regression, Server + 2 Clients @ 27181bc (CLAUDE-RUN, 2026-11-24)
+
+The founder started the session from the combat preview. The server ran on the in-memory profile store: "DataStore unavailable … nothing persists", so no live data was used. Players were moved by client-side steps under the movement cap; server-side teleports were reverted by MovementGuard.
+
+| Check | Method | Result |
+|---|---|---|
+| Outpost blocks fire | Remote (P1 → P2, both inside the Outpost) | Ammo stayed 12/12; P2 at 100 HP; P1 camera mode `off` |
+| Deploy | Server | P1 at D13, P2 at D08 (`deploy … at` log lines) |
+| PvP hit inside the Depot | Remote, 33 studs apart in the South Courtyard | 2 accepted shots (rate limit applied to the third): P2 100 → 61 (2 × 20, then regen) |
+| Shooter damage numbers | Client read (P1) | Two `GGEDamageNumber` labels `20` and a `GGETargetBar` were created |
+| Observer feedback | Client read (P2) | 2 CombatShot v2 events with a 1-entry `hits` list, 2 target flashes, 0 damage numbers (shooter only) |
+| Crouch replication | UI (P2 presses C) + client read (P1) | P1 sees P2 stance `crouch`; P2's knee transform −31° → −125° on P1's screen |
+| Elimination | Remote | P2 reached 0 HP; log "eliminated -2 lost Jingle Blitz, North Star" |
+| Respawn cleanup | Client read (P2) | Outpost spawn (0, 4, 108); aim off, stance cleared, MouseBehavior Default, FOV 70, offset 0, scope off |
+| Server output | Console | No errors |
+
+The PR #71 Depot boundary fix (`inArena` in CombatService) is unchanged in the diff. Fire from the Outpost stayed blocked, and shots inside the Depot still registered.
+
+NOT VERIFIED in multiplayer:
+- Shield break: purchases were rejected because the in-memory profile had 0 coins, and there is no dev coin hook.
+- Contested extraction interrupt and successful retry: these need a carried gift. ExtractionService changed only by the stance speed multiplier.
+- Visual capture of observer effects.
