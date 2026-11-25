@@ -582,7 +582,15 @@ function HudController.Start()
 					if type(magazine) == "number" then magazine else 0
 				)
 			readoutAmmo.TextColor3 = if reloading then C.Cyan elseif ammo == 0 then C.Cranberry else C.Snow
-			readoutName.Text = string.upper(current.Name)
+			-- Per-item rarity: "EPIC · NORTH STAR" in the rarity colour.
+			local rarity = current:GetAttribute("Rarity")
+			local tier = if type(rarity) == "string" then (Combat.Rarity :: any)[rarity] else nil
+			readoutName.Text = if tier
+				then string.format("%s · %s", string.upper(rarity :: string), string.upper(current.Name))
+				else string.upper(current.Name)
+			readoutName.TextColor3 = if tier
+				then Color3.fromRGB(tier.color[1], tier.color[2], tier.color[3])
+				else C.Muted
 		end
 		for _, slot in slots do
 			local tool = slot.tool

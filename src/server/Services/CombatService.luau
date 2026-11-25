@@ -11,6 +11,7 @@ local Zones = require(Shared.World.Zones)
 local Remotes = require(Shared.Remotes)
 local StancePolicy = require(Shared.Combat.StancePolicy)
 local DamageModel = require(Shared.Combat.DamageModel)
+local ItemCatalog = require(Shared.Expedition.ItemCatalog)
 local Noise = require(script.Parent.Parent.Villain.Noise)
 local WeaponModels = require(script.Parent.WeaponModels)
 
@@ -238,12 +239,16 @@ function CombatService.Start()
 	end
 
 	-- Builds the blaster tools for the given keys into the backpack (server-owned tools; clients send intents).
+	-- keys are inventory stack keys (weapon at a rarity); one tool per blaster type.
 	local function issue(state: Loadout, backpack: Instance, keys: { string })
-		for _, weaponKey in keys do
-			local weapon = config.Weapons[weaponKey]
-			if not weapon then
+		local issued = {}
+		for _, stackKey in keys do
+			local weaponKey, stackRarity = ItemCatalog.Parse(config.Weapons, config.RarityOrder, stackKey)
+			local weapon = weaponKey and (config.Weapons :: any)[weaponKey]
+			if not weaponKey or not weapon or issued[weaponKey] then
 				continue
 			end
+			issued[weaponKey] = true
 			-- Uploaded mesh template if present, else the Christmas blaster proxy (WeaponModels).
 			local tool = WeaponModels.Create(weapon.visualId)
 			tool.Name = weapon.label
@@ -267,8 +272,8 @@ function CombatService.Start()
 					part.Massless = true
 				end
 			end
-			-- Rarity is server-owned; world pickups will pass their own tier (E3), until then the type default.
-			local rarity = (weapon :: any).rarity or "Common"
+			-- Rarity is server-owned and comes from the inventory stack (per-item rarity).
+			local rarity = stackRarity or "Common"
 			tool:SetAttribute("Rarity", rarity)
 			local weaponState: WeaponState =
 				{ tool = tool, weapon = weapon, ammo = weapon.magazine, reloadsAt = 0, rarity = rarity }

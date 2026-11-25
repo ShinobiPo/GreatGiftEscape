@@ -21,6 +21,7 @@ local Remotes = require(Shared.Remotes)
 local Combat = require(Shared.Config.Combat)
 local settings = require(Shared.Config.Expedition)
 local Inventory = require(Shared.Expedition.Inventory)
+local ItemCatalog = require(Shared.Expedition.ItemCatalog)
 local Zones = require(Shared.World.Zones)
 local SpawnPicker = require(Shared.World.SpawnPicker)
 local Depot = require(Shared.Config.Depot)
@@ -31,8 +32,16 @@ local ExpeditionService = {}
 type Record = Inventory.Record
 
 local S = settings :: any
-local items = Combat.Weapons
+-- Valid inventory keys: every blaster at every rarity (per-item rarity, inventory v2).
+local items = ItemCatalog.Build(Combat.Weapons, Combat.RarityOrder)
 local random = Random.new()
+
+-- "Epic North Star"; the default-rarity key reads "Rare North Star".
+local function itemName(key: string): string
+	local entry = items[key]
+	local weapon = entry and (Combat.Weapons :: any)[entry.weapon]
+	return if weapon then string.format("%s %s", entry.rarity, weapon.label) else key
+end
 
 local combat: any = nil
 local profiles: any = nil
@@ -44,8 +53,7 @@ local notice: RemoteEvent? = nil
 local function label(counts: { [string]: number }): string
 	local names = {}
 	for key, count in counts do
-		local weapon = (items :: any)[key]
-		local name = if weapon then weapon.label else key
+		local name = itemName(key)
 		table.insert(names, if count > 1 then string.format("%s ×%d", name, count) else name)
 	end
 	table.sort(names)
@@ -127,10 +135,12 @@ function ExpeditionService.OnPresentCollected(player: Player, typeId: string)
 	if not record or not find or not record.expedition.active or random:NextNumber() >= find.chance then
 		return
 	end
-	if Inventory.Find(record, record.expedition.id, find.item, items) then
-		local weapon = (items :: any)[find.item]
-		say(player, string.format("Found a %s! Extract to keep it.", weapon.label))
-		Log.info("ExpeditionService", string.format("find %s by %d", find.item, player.UserId))
+	-- The found blaster's rarity is rolled on the server from the present type's weights.
+	local rarity = if find.rarity then ItemCatalog.Roll(find.rarity, Combat.RarityOrder, random:NextNumber()) else nil
+	local key = ItemCatalog.Key(Combat.Weapons, Combat.RarityOrder, find.item, rarity)
+	if key and Inventory.Find(record, record.expedition.id, key, items) then
+		say(player, string.format("Found a %s! Extract to keep it.", itemName(key)))
+		Log.info("ExpeditionService", string.format("find %s by %d", key, player.UserId))
 		if combat then
 			combat.Reissue(player)
 		end
@@ -249,6 +259,18 @@ local function deployTo(player: Player): string?
 end
 
 -- Called by ExtractionService in the same non-yielding path that banks the gifts.
+-- Studio QA only (DevHooks): adds one secured item to the stash. Not reachable from clients.
+function ExpeditionService.DevGrant(player: Player, key: string): boolean
+	local record = recordOf(player)
+	if not record or items[key] == nil then
+		return false
+	end
+	record.stash[key] = math.min((record.stash[key] or 0) + 1, settings.MAX_STACK)
+	save(player, "dev grant")
+	push(player)
+	return true
+end
+
 function ExpeditionService.OnExtracted(player: Player)
 	local record = recordOf(player)
 	if not record or not record.expedition.active then
@@ -377,7 +399,22 @@ function ExpeditionService.Start()
 		if not record then
 			return
 		end
-		local ok, reason = Inventory.SetLoadout(record, keys, S, items)
+		-- One stack per blaster type: two rarities of the same blaster would share a hotbar slot.
+		local types = {}
+		local mixed = false
+		if type(keys) == "table" then
+			for _, key in keys :: { any } do
+				local entry = items[key]
+				if entry then
+					mixed = mixed or types[entry.weapon] == true
+					types[entry.weapon] = true
+				end
+			end
+		end
+		local ok, reason = false, "duplicate"
+		if not mixed then
+			ok, reason = Inventory.SetLoadout(record, keys, S, items)
+		end
 		if ok then
 			if combat then
 				combat.Reissue(player)

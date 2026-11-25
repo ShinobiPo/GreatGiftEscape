@@ -3,7 +3,7 @@
 -- RunService:IsStudio() and the place is a marked GGE dev place, never the ASCENSION place. The hook is a
 -- BindableFunction in ServerStorage: clients cannot see or call it, and there is no remote. Live servers
 -- never create it. Usage from a server command: ServerStorage.GGEDevHook:Invoke("coins", player, 200)
--- or :Invoke("gift", player, 1).
+-- or :Invoke("gift", player, 1), or :Invoke("item", player, "NorthStar@Legendary") (stash, secured).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -79,6 +79,11 @@ function DevHooks.Start()
 			end
 			Log.info("DevHooks", string.format("studio gifts +%d for %d", added, target.UserId))
 			return added
+		end
+		if action == "item" and type(amount) == "string" and expedition and expedition.DevGrant then
+			local granted = expedition.DevGrant(target, amount)
+			Log.info("DevHooks", string.format("studio item %s for %d -> %s", amount, target.UserId, tostring(granted)))
+			return granted
 		end
 		return "unknown action"
 	end

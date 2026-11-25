@@ -99,13 +99,22 @@ function Inventory.Validate(record: unknown, settings: Settings, items: { [strin
 end
 
 -- Load path: a valid record is kept; a missing record (new player, or data version 1 which had no
--- inventory) becomes the starter record. Anything else is rejected so callers never overwrite data.
+-- inventory) becomes the starter record. Inventory v1 → v2 (per-item rarity): v1 keys are plain weapon
+-- keys, which v2 reads as each blaster's default rarity, so only the version changes; the result must
+-- still validate. Anything else is rejected so callers never overwrite data.
 function Inventory.Migrate(record: unknown, settings: Settings, items: { [string]: any }): Record?
 	if record == nil then
 		return Inventory.New(settings)
 	end
 	if Inventory.Validate(record, settings, items) then
 		return record :: Record
+	end
+	if type(record) == "table" and (record :: any).version == 1 and settings.INVENTORY_VERSION == 2 then
+		local upgraded = table.clone(record :: any)
+		upgraded.version = 2
+		if Inventory.Validate(upgraded, settings, items) then
+			return upgraded :: Record
+		end
 	end
 	return nil
 end

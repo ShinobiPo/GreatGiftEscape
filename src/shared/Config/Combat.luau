@@ -48,12 +48,13 @@ local Combat = {
 	},
 	-- Blaster rarity tiers: damage multiplier per tier (Shared/Combat/DamageModel).
 	Rarity = {
-		Common = { damage = 1 },
-		Uncommon = { damage = 1.1 },
-		Rare = { damage = 1.2 },
-		Epic = { damage = 1.3 },
-		Legendary = { damage = 1.45 },
+		Common = { damage = 1, color = { 190, 198, 208 } },
+		Uncommon = { damage = 1.1, color = { 94, 201, 104 } },
+		Rare = { damage = 1.2, color = { 76, 151, 255 } },
+		Epic = { damage = 1.3, color = { 176, 98, 240 } },
+		Legendary = { damage = 1.45, color = { 255, 176, 46 } },
 	},
+	RarityOrder = { "Common", "Uncommon", "Rare", "Epic", "Legendary" }, -- lowest to highest
 	-- Instant-elimination amount: above the Heavy Shield (150) plus full health (100).
 	LethalHeadshotDamage = 1000,
 	Visuals = {

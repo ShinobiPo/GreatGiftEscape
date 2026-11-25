@@ -9,7 +9,7 @@ GameConfig.GAME_NAME = "The Great Gift Escape"
 -- DataStore: dev store only. This experience has its own universe, so it never shares
 -- DataStores with ASCENSION. Bump DATA_VERSION only with a migration plan (see docs/Data_Schema.md).
 GameConfig.DATASTORE_NAME = "GGE_Profiles_DEV_v1"
-GameConfig.DATA_VERSION = 2 -- profile { progression v1, inventory v1, lock } (docs/Data_Schema.md)
+GameConfig.DATA_VERSION = 3 -- profile { progression v1, inventory v2 (per-item rarity), lock } (docs/Data_Schema.md)
 
 -- Studio resolves ModuleScripts in the Rojo tree. Luau CLI resolves sibling files.
 -- Selene 0.27 models Roblox require and rejects the CLI-only string paths.

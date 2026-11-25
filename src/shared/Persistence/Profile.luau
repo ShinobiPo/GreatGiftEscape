@@ -1,7 +1,7 @@
 --!strict
--- Profile v2: the saved shape and its pure transforms (no Instances, no yields; tests/profile.luau).
+-- Profile v3: the saved shape and its pure transforms (no Instances, no yields; tests/profile.luau).
 --
---   { version = 2, progression = <ProgressionState v1>, inventory = <Inventory v1>,
+--   { version = 3, progression = <ProgressionState v1>, inventory = <Inventory v2>,
 --     lock = { job = string, at = number } }        -- job "" = unlocked
 --
 -- Every DataStore write goes through UpdateAsync with one of these transforms, so the decision is made
@@ -26,7 +26,7 @@ export type Profile = {
 	lock: Lock,
 }
 
-local VERSION = 2
+local VERSION = 3
 local Profile = {}
 Profile.VERSION = VERSION
 
@@ -59,13 +59,22 @@ function Profile.Validate(value: unknown, settings: Inventory.Settings, items: {
 end
 
 -- nil (new player) → new profile; a data version 1 progression record → wrapped with a starter
--- inventory; a valid v2 profile → itself. Anything else → nil: callers must not overwrite it.
+-- inventory; a v2 profile → v3 with its inventory migrated (v1 → v2, per-item rarity) and its lock kept;
+-- a valid v3 profile → itself. Anything else → nil: callers must not overwrite it.
 function Profile.Migrate(value: unknown, settings: Inventory.Settings, items: { [string]: any }): Profile?
 	if value == nil then
 		return Profile.New(settings)
 	end
 	if Profile.Validate(value, settings, items) then
 		return value :: Profile
+	end
+	if type(value) == "table" and (value :: any).version == 2 then
+		local v = value :: { [string]: any }
+		local inventory = Inventory.Migrate(v.inventory, settings, items)
+		if inventory and ProgressionState.Validate(v.progression) and validLock(v.lock) then
+			return { version = VERSION, progression = v.progression, inventory = inventory, lock = v.lock }
+		end
+		return nil
 	end
 	local progression = ProgressionState.Migrate(value)
 	if progression then

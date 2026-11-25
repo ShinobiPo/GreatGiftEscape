@@ -61,7 +61,7 @@ end
 -- New player: a fresh profile, locked by this server.
 local status, a = acquire("Player_1", "A", 1000)
 assert(status == "ok" and a, "new profile acquired")
-assert(store.Player_1.lock.job == "A" and store.Player_1.version == 2)
+assert(store.Player_1.lock.job == "A" and store.Player_1.version == Profile.VERSION)
 assert(Profile.Validate(store.Player_1, S, items))
 
 -- Another server is refused while the lock is fresh, and can take over an abandoned one.
@@ -104,7 +104,7 @@ assert(acquire("Player_1", "C", 1032 + TTL) == "ok")
 store.Player_2 = { version = 1, coins = 7, ornaments = 2, tree = { stage = 1, ornamentsPlaced = 2 } }
 local migrated, m = acquire("Player_2", "A", 2000)
 assert(migrated == "ok" and m and m.progression.coins == 7 and m.progression.ornaments == 2)
-assert(Inventory.Validate(m.inventory, S, items) and store.Player_2.version == 2)
+assert(Inventory.Validate(m.inventory, S, items) and store.Player_2.version == Profile.VERSION)
 
 -- Unreadable data is never overwritten.
 store.Player_3 = { version = 9, junk = true }

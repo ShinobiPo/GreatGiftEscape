@@ -1,12 +1,15 @@
 --!strict
 -- Loadout panel (Santa's Outpost): choose which owned blasters to carry out. Sends a SetLoadout intent
 -- only; the server validates ownership, slot count and that the player is not deployed.
--- Shows stash counts, what is deployed (at risk) and the expedition rules in one place.
+-- Shows stash counts, what is deployed (at risk) and the expedition rules in one place. One row per
+-- owned stack (a blaster at a rarity), coloured by rarity; picking a second rarity of the same blaster
+-- swaps it in, since the server allows one stack per blaster type.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Combat = require(Shared.Config.Combat)
 local Expedition = require(Shared.Config.Expedition)
+local ItemCatalog = require(Shared.Expedition.ItemCatalog)
 local Theme = require(script.Parent.Theme)
 
 local C = Theme.Colors
@@ -116,14 +119,153 @@ function Loadout.Create(
 	local snapshot: { [string]: any } =
 		{ stash = {}, loadout = {}, active = false, deployed = {}, found = {} }
 
+	local list = Instance.new("ScrollingFrame")
+	list.Name = "Rows"
+	list.Position = UDim2.fromOffset(18, 68)
+	list.Size = UDim2.new(1, -36, 0, HEIGHT - 68 - 56)
+	list.BackgroundTransparency = 1
+	list.BorderSizePixel = 0
+	list.ScrollBarThickness = 4
+	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	list.CanvasSize = UDim2.new()
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0, 8)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = list
+	list.Parent = panel
+
 	local function selected(key: string): boolean
 		return table.find(snapshot.loadout, key) ~= nil
+	end
+
+	local function rarityColor(rarity: string): Color3
+		local tier = (Combat.Rarity :: any)[rarity]
+		local c = tier and tier.color
+		return if c then Color3.fromRGB(c[1], c[2], c[3]) else C.Snow
+	end
+
+	-- Sort: blaster order (Combat.Loadout), then highest rarity first.
+	local function order(key: string): number
+		local weapon, rarity = ItemCatalog.Parse(Combat.Weapons, Combat.RarityOrder, key)
+		local w = (weapon and table.find(Combat.Loadout, weapon)) or 9
+		local r = (rarity and table.find(Combat.RarityOrder, rarity)) or 0
+		return w * 10 + (9 - r)
+	end
+
+	local function makeRow(key: string): Row
+		local weaponKey, rarity = ItemCatalog.Parse(Combat.Weapons, Combat.RarityOrder, key)
+		local weapon = weaponKey and (Combat.Weapons :: any)[weaponKey]
+		local button = Instance.new("TextButton")
+		button.Name = key
+		button.Text = ""
+		button.LayoutOrder = order(key)
+		button.Size = UDim2.new(1, -6, 0, 52)
+		button.BackgroundColor3 = C.Panel
+		button.BorderSizePixel = 0
+		corner(button, 10)
+		local stroke = Instance.new("UIStroke")
+		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		stroke.Color = C.Stroke
+		stroke.Parent = button
+		local accent = Instance.new("Frame")
+		accent.Name = "Rarity"
+		accent.Size = UDim2.new(0, 4, 1, -16)
+		accent.Position = UDim2.fromOffset(6, 8)
+		accent.BorderSizePixel = 0
+		accent.BackgroundColor3 = rarityColor(rarity or "Common")
+		accent.Parent = button
+		local name = Theme.Text(
+			button,
+			"Name",
+			Theme.UIBold,
+			15,
+			C.Snow,
+			UDim2.fromOffset(18, 7),
+			UDim2.new(1, -150, 0, 20)
+		)
+		name.Text = if weapon then weapon.label else key
+		local tag = Theme.Text(
+			button,
+			"RarityTag",
+			Theme.UIBold,
+			11,
+			rarityColor(rarity or "Common"),
+			UDim2.fromOffset(18, 30),
+			UDim2.fromOffset(80, 14)
+		)
+		tag.Text = string.upper(rarity or "")
+		local count = Theme.Text(
+			button,
+			"Count",
+			Theme.UI,
+			12,
+			C.Muted,
+			UDim2.fromOffset(100, 29),
+			UDim2.new(1, -250, 0, 16)
+		)
+		local action = Theme.Text(
+			button,
+			"Action",
+			Theme.UIBold,
+			13,
+			C.Snow,
+			UDim2.new(1, -124, 0, 16),
+			UDim2.fromOffset(110, 20),
+			Enum.TextXAlignment.Right
+		)
+		button.Parent = list
+		button.Activated:Connect(function()
+			if snapshot.active or (snapshot.stash[key] or 0) < 1 then
+				return
+			end
+			local picks = table.clone(snapshot.loadout)
+			local at = table.find(picks, key)
+			if at then
+				table.remove(picks, at)
+			else
+				-- Swap out another rarity of the same blaster, else make room in the slots.
+				for index = #picks, 1, -1 do
+					if ItemCatalog.Parse(Combat.Weapons, Combat.RarityOrder, picks[index]) == weaponKey then
+						table.remove(picks, index)
+					end
+				end
+				if #picks >= Expedition.LOADOUT_SLOTS then
+					table.remove(picks, #picks)
+				end
+				table.insert(picks, key)
+			end
+			setLoadout:FireServer(picks)
+		end)
+		return { button = button, stroke = stroke, count = count, action = action }
 	end
 
 	local function refresh()
 		local active = snapshot.active == true
 		status.Text = if active then "DEPLOYED · GEAR AT RISK" else "AT HOME · SAFE"
 		status.TextColor3 = if active then C.Cranberry else C.Evergreen
+		-- Rows for every stack the player has anywhere (stash, deployed, found, loadout).
+		local keys: { [string]: boolean } = {}
+		for _, bucket in { snapshot.stash, snapshot.deployed, snapshot.found } do
+			for key, amount in bucket :: { [string]: number } do
+				if amount > 0 then
+					keys[key] = true
+				end
+			end
+		end
+		for _, key in snapshot.loadout :: { string } do
+			keys[key] = true
+		end
+		for key, row in rows do
+			if not keys[key] then
+				row.button:Destroy()
+				rows[key] = nil
+			end
+		end
+		for key in keys do
+			if not rows[key] and ItemCatalog.Parse(Combat.Weapons, Combat.RarityOrder, key) then
+				rows[key] = makeRow(key)
+			end
+		end
 		for key, row in rows do
 			local owned = (snapshot.stash[key] or 0) :: number
 			local deployed = ((snapshot.deployed[key] or 0) + (snapshot.found[key] or 0)) :: number
@@ -144,69 +286,6 @@ function Loadout.Create(
 			row.stroke.Color = if isSelected then C.Gold else C.Stroke
 			row.button.AutoButtonColor = not active and owned > 0
 		end
-	end
-
-	for index, key in Combat.Loadout do
-		local weapon = (Combat.Weapons :: any)[key]
-		local button = Instance.new("TextButton")
-		button.Name = key
-		button.Text = ""
-		button.Size = UDim2.new(1, -36, 0, 52)
-		button.Position = UDim2.fromOffset(18, 68 + (index - 1) * 60)
-		button.BackgroundColor3 = C.Panel
-		button.BorderSizePixel = 0
-		corner(button, 10)
-		local stroke = Instance.new("UIStroke")
-		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-		stroke.Color = C.Stroke
-		stroke.Parent = button
-		local name = Theme.Text(
-			button,
-			"Name",
-			Theme.UIBold,
-			15,
-			C.Snow,
-			UDim2.fromOffset(14, 7),
-			UDim2.new(1, -140, 0, 20)
-		)
-		name.Text = if weapon then weapon.label else key
-		local count = Theme.Text(
-			button,
-			"Count",
-			Theme.UI,
-			12,
-			C.Muted,
-			UDim2.fromOffset(14, 28),
-			UDim2.new(1, -140, 0, 16)
-		)
-		local action = Theme.Text(
-			button,
-			"Action",
-			Theme.UIBold,
-			13,
-			C.Snow,
-			UDim2.new(1, -124, 0, 16),
-			UDim2.fromOffset(110, 20),
-			Enum.TextXAlignment.Right
-		)
-		button.Parent = panel
-		rows[key] = { button = button, stroke = stroke, count = count, action = action }
-		button.Activated:Connect(function()
-			if snapshot.active or (snapshot.stash[key] or 0) < 1 then
-				return
-			end
-			local list = table.clone(snapshot.loadout)
-			local at = table.find(list, key)
-			if at then
-				table.remove(list, at)
-			else
-				if #list >= Expedition.LOADOUT_SLOTS then
-					table.remove(list, #list)
-				end
-				table.insert(list, key)
-			end
-			setLoadout:FireServer(list)
-		end)
 	end
 
 	inventoryChanged.OnClientEvent:Connect(function(value: unknown)
