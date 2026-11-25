@@ -81,10 +81,13 @@ jobs:
         run: luau tests/aim-mode.luau
 
       - name: Combat camera policy tests
-        run: luau tests/camera-policy.luau tests/stance-policy.luau
+        run: luau tests/camera-policy.luau tests/stance-policy.luau tests/damage-model.luau
 
       - name: Stance policy tests
         run: luau tests/stance-policy.luau
+
+      - name: Damage model tests
+        run: luau tests/damage-model.luau
 
       - name: Weapon pose timeline tests
         run: luau tests/weapon-pose.luau

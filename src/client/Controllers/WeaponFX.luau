@@ -317,16 +317,20 @@ local function healthBar(model: Model, head: BasePart)
 	current.entry.born = os.clock()
 end
 
-local function damageNumber(head: BasePart, amount: number, kind: string)
+local HEADSHOT_COLOR = Color3.fromRGB(255, 128, 64)
+local function damageNumber(head: BasePart, amount: number, kind: string, headshot: boolean)
 	local label = Instance.new("TextLabel")
 	label.Name = "GGEDamageNumber"
 	label.AnchorPoint = Vector2.new(0.5, 0.5)
 	label.BackgroundTransparency = 1
-	label.Size = UDim2.fromOffset(90, 40)
+	label.Size = if headshot then UDim2.fromOffset(120, 52) else UDim2.fromOffset(90, 40)
 	label.Font = Enum.Font.FredokaOne
 	label.TextScaled = true
 	label.Text = tostring(amount)
-	label.TextColor3 = if kind == "health" then Color3.fromRGB(255, 226, 92) else SHIELD_COLOR
+	label.TextColor3 = if headshot
+		then HEADSHOT_COLOR
+		elseif kind == "health" then Color3.fromRGB(255, 226, 92)
+		else SHIELD_COLOR
 	label.TextStrokeColor3 = Color3.fromRGB(17, 28, 43)
 	label.TextStrokeTransparency = 0
 	local scale = Instance.new("UIScale")
@@ -395,7 +399,7 @@ local function confirmedHits(hits: unknown, mine: boolean, near: boolean)
 					shatter(head.Position)
 				end
 				if mine then
-					damageNumber(head, amount, kind)
+					damageNumber(head, amount, kind, entry.headshot == true)
 					healthBar(model, head)
 					if kind == "break" then
 						breakPop()

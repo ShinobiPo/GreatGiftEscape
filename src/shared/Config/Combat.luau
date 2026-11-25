@@ -6,6 +6,8 @@ local Combat = {
 			label = "Jingle Blitz",
 			visualId = "jingle_blitz",
 			damage = 20,
+			rarity = "Common", -- default rarity until world pickups carry their own (E3)
+			headshotMultiplier = 1.5,
 			range = 105,
 			interval = 0.18,
 			magazine = 12,
@@ -17,7 +19,9 @@ local Combat = {
 		NorthStar = {
 			label = "North Star",
 			visualId = "north_star",
-			damage = 55,
+			damage = 90, -- the heavy hitter: two body hits eliminate an unshielded player
+			rarity = "Rare",
+			headshotLethal = true, -- a North Star headshot is an instant elimination, shields included
 			range = 190,
 			interval = 0.95,
 			magazine = 4,
@@ -30,7 +34,9 @@ local Combat = {
 		GingerbreadBreaker = {
 			label = "Gingerbread Breaker",
 			visualId = "gingerbread_breaker",
-			damage = 15,
+			damage = 15, -- per pellet (5 pellets)
+			rarity = "Uncommon",
+			headshotMultiplier = 1.25,
 			range = 42,
 			interval = 0.72,
 			magazine = 5,
@@ -40,6 +46,16 @@ local Combat = {
 			fireMode = "semi",
 		},
 	},
+	-- Blaster rarity tiers: damage multiplier per tier (Shared/Combat/DamageModel).
+	Rarity = {
+		Common = { damage = 1 },
+		Uncommon = { damage = 1.1 },
+		Rare = { damage = 1.2 },
+		Epic = { damage = 1.3 },
+		Legendary = { damage = 1.45 },
+	},
+	-- Instant-elimination amount: above the Heavy Shield (150) plus full health (100).
+	LethalHeadshotDamage = 1000,
 	Visuals = {
 		-- Presentation only (client effects); damage, range, cadence and ammo stay in Weapons above.
 		-- Sounds are Roblox built-in engine sounds (rbxasset://sounds), pitched per weapon.

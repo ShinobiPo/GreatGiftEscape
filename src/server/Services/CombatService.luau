@@ -10,6 +10,7 @@ local Village = require(Shared.Config.Village)
 local Zones = require(Shared.World.Zones)
 local Remotes = require(Shared.Remotes)
 local StancePolicy = require(Shared.Combat.StancePolicy)
+local DamageModel = require(Shared.Combat.DamageModel)
 local Noise = require(script.Parent.Parent.Villain.Noise)
 local WeaponModels = require(script.Parent.WeaponModels)
 
@@ -22,6 +23,7 @@ type WeaponState = {
 	weapon: Weapon,
 	ammo: number,
 	reloadsAt: number,
+	rarity: string,
 }
 type Loadout = {
 	character: Model,
@@ -83,6 +85,19 @@ local function inArena(position: Vector3): boolean
 		and position.X <= bounds.maxX
 		and position.Z >= bounds.minZ
 		and position.Z <= bounds.maxZ
+end
+
+-- A head hit: the Head part itself, or a hat/hair accessory welded to it.
+local function isHead(part: BasePart): boolean
+	if part.Name == "Head" then
+		return true
+	end
+	local accessory = part.Parent
+	if accessory and accessory:IsA("Accessory") then
+		local weld = part:FindFirstChildWhichIsA("Weld")
+		return weld ~= nil and weld.Part1 ~= nil and weld.Part1.Name == "Head"
+	end
+	return false
 end
 
 local function rayExcept(excluded: { Instance }): RaycastParams
@@ -252,8 +267,11 @@ function CombatService.Start()
 					part.Massless = true
 				end
 			end
+			-- Rarity is server-owned; world pickups will pass their own tier (E3), until then the type default.
+			local rarity = (weapon :: any).rarity or "Common"
+			tool:SetAttribute("Rarity", rarity)
 			local weaponState: WeaponState =
-				{ tool = tool, weapon = weapon, ammo = weapon.magazine, reloadsAt = 0 }
+				{ tool = tool, weapon = weapon, ammo = weapon.magazine, reloadsAt = 0, rarity = rarity }
 			state.weapons[tool] = weaponState
 			updateAmmo(weaponState)
 			tool.Parent = backpack
@@ -532,7 +550,7 @@ function CombatService.Start()
 		-- Presentation only: "break" > "shield" > "health", so clients can show shield hits distinctly.
 		local hitKind: string? = nil
 		-- Server-confirmed damage per target (shield absorbed + health lost), for damage numbers.
-		local dealt: { [Model]: { damage: number, kind: string } } = {}
+		local dealt: { [Model]: { damage: number, kind: string, headshot: boolean } } = {}
 		for index = 1, weapon.projectiles do
 			local heading = aim.LookVector
 			if index > 1 then
@@ -562,7 +580,15 @@ function CombatService.Start()
 					else model.Parent == Workspace and model:GetAttribute("GGE_Villain") == true
 				if eligible then
 					-- Player shields absorb damage before health.
-					local amount, absorbed, broken = weapon.damage, 0, false
+					local headshot = isHead(hit.Instance :: BasePart)
+					local amount = DamageModel.Hit(
+						weapon :: any,
+						config.Rarity,
+						selected.rarity,
+						headshot,
+						config.LethalHeadshotDamage
+					)
+					local absorbed, broken = 0, false
 					if targetPlayer and shields then
 						amount, absorbed, broken = shields.Absorb(targetPlayer, amount)
 					end
@@ -578,8 +604,9 @@ function CombatService.Start()
 					damaged = absorbed > 0 or target.Health < before or damaged
 					local lost = absorbed + math.max(0, before - target.Health)
 					if lost > 0 then
-						local entry = dealt[model] or { damage = 0, kind = "health" }
+						local entry = dealt[model] or { damage = 0, kind = "health", headshot = false }
 						entry.damage += lost
+						entry.headshot = entry.headshot or headshot
 						if broken then
 							entry.kind = "break"
 						elseif absorbed > 0 and entry.kind ~= "break" then
@@ -600,7 +627,12 @@ function CombatService.Start()
 		Noise.Emit(origin, nil, 1)
 		local hits = {}
 		for model, entry in dealt do
-			table.insert(hits, { target = model, damage = math.floor(entry.damage + 0.5), kind = entry.kind })
+			table.insert(hits, {
+				target = model,
+				damage = math.floor(entry.damage + 0.5),
+				kind = entry.kind,
+				headshot = entry.headshot,
+			})
 		end
 		shot:FireAllClients(player.UserId, weapon.visualId, origin, endpoints, damaged, hitKind, hits)
 	end)
