@@ -552,7 +552,10 @@ function ExpeditionService.Start()
 							end
 							push(player)
 							-- Tools only change when a recovery kit was issued.
-							if combat and table.concat(Inventory.Equipment(record, S, items), ",") ~= before then
+							if
+								combat
+								and table.concat(Inventory.Equipment(record, S, items), ",") ~= before
+							then
 								combat.Reissue(player)
 							end
 						end)
