@@ -20,6 +20,7 @@ local ItemCatalog = require(Shared.Expedition.ItemCatalog)
 local Expedition = require(Shared.Config.Expedition)
 local config = require(Shared.Config.Persistence)
 local Profile = require(Shared.Persistence.Profile)
+local SaveQueue = require(Shared.Persistence.SaveQueue)
 local Remotes = require(Shared.Remotes)
 local Log = require(Shared.Util.Log)
 
@@ -30,7 +31,14 @@ type Backend = {
 	name: string,
 	update: (key: string, transform: (unknown) -> unknown?) -> (boolean, string?),
 }
-type Session = { profile: Profile, saveable: boolean, loaded: boolean, saving: boolean, coins: boolean }
+type Session = {
+	profile: Profile,
+	saveable: boolean,
+	loaded: boolean,
+	queue: SaveQueue.State,
+	coins: boolean,
+	owner: string,
+}
 
 local S = Expedition :: any
 -- Valid inventory keys: every blaster at every rarity (per-item rarity, inventory v2).
@@ -39,7 +47,10 @@ local job = if game.JobId ~= "" then game.JobId else "studio-" .. HttpService:Ge
 local sessions: { [Player]: Session } = {}
 local waiters: { [Player]: { thread } } = {}
 local backend: Backend
+local shuttingDown = false
+local loading: { [Player]: boolean } = {}
 local data: any = nil
+local expedition: any = nil
 local coinsChanged: RemoteEvent? = nil
 
 local function copy<T>(value: T): T
@@ -102,8 +113,16 @@ local function chooseBackend(): Backend
 			return dataStoreBackend(store)
 		end
 	end
-	Log.info("ProfileService", "DataStore unavailable; using the in-memory store (nothing persists)")
-	return memoryBackend()
+	if game.PlaceId == 0 then
+		Log.info("ProfileService", "Using the in-memory store for an unpublished Studio place")
+		return memoryBackend()
+	end
+	return {
+		name = "unavailable",
+		update = function()
+			return false, "DataStore unavailable"
+		end,
+	}
 end
 
 local function keyOf(player: Player): string
@@ -158,40 +177,74 @@ function ProfileService.Capture(player: Player)
 	end
 end
 
--- Writes the profile now (yields). `release` unlocks it for other servers.
-function ProfileService.Save(player: Player, reason: string, release: boolean?): boolean
+-- One drain owner per loaded session. A save requested during a write queues a fresh snapshot;
+-- release waits for the drain and is the final write. Never overlap same-session UpdateAsync calls.
+function ProfileService.Save(player: Player, reason: string, release: boolean?, awaitWrite: boolean?): boolean
 	local session = sessions[player]
-	if not session or not session.loaded or not session.saveable then
+	if not session or not session.saveable or (not release and (not session.loaded or shuttingDown)) then
 		return false
 	end
-	if session.saving and not release then
-		return false
-	end
-	session.saving = true
-	capture(player, session)
-	local snapshot = copy(session.profile)
-	local status = "?"
-	local ok, err = backend.update(keyOf(player), function(stored: unknown)
-		local value, result = Profile.Commit(stored, snapshot, job, os.time(), release == true, S, items)
-		status = result
-		return value
-	end)
-	session.saving = false
-	if not ok or status ~= "ok" then
-		Log.info(
-			"ProfileService",
-			string.format("save %s for %d failed: %s", reason, player.UserId, err or status)
-		)
-		if status == "lost lock" then
-			session.saveable = false -- another server owns this profile now; stop writing
+	local queue = session.queue
+	if not SaveQueue.Request(queue, release == true) then
+		if release or awaitWrite then
+			while queue.running do
+				task.wait()
+			end
+			return queue.result and (if release then queue.closed else not queue.closing)
 		end
-		return false
+		return false -- queued, not yet persisted
 	end
-	Log.info(
-		"ProfileService",
-		string.format("saved %d (%s)%s", player.UserId, reason, if release then ", released" else "")
-	)
-	return true
+
+	local nextRelease = SaveQueue.Take(queue)
+	while nextRelease ~= nil do
+		local final = nextRelease
+		capture(player, session)
+		local snapshot = copy(session.profile)
+		local status = "?"
+		local err: string? = nil
+		local success, terminal = false, false
+		for attempt = 1, config.SAVE_ATTEMPTS do
+			status = "?"
+			local ok, failure = backend.update(keyOf(player), function(stored: unknown)
+				local value, result =
+					Profile.Commit(stored, snapshot, session.owner, os.time(), final, S, items)
+				status = result
+				return value
+			end)
+			err = failure
+			success = ok and status == "ok"
+			terminal = ok and (status == "lost lock" or status == "unreadable")
+			if success or terminal then
+				break
+			end
+			if attempt < config.SAVE_ATTEMPTS then
+				task.wait(config.SAVE_RETRY_SECONDS * 2 ^ (attempt - 1))
+			end
+		end
+		if not success then
+			Log.info(
+				"ProfileService",
+				string.format("save %s for %d failed: %s", reason, player.UserId, err or status)
+			)
+		else
+			Log.info(
+				"ProfileService",
+				string.format("saved %d (%s)%s", player.UserId, reason, if final then ", released" else "")
+			)
+		end
+		if final or terminal then
+			session.saveable = false
+		end
+		if not final and player.Parent == Players then
+			player:SetAttribute(
+				"GGEProfileStatus",
+				if terminal then "temporary" elseif success then backend.name else "retrying"
+			)
+		end
+		SaveQueue.Finish(queue, final, success, terminal)
+		nextRelease = SaveQueue.Take(queue)
+	end
+	return queue.result and (release == true or not queue.closing)
 end
 
 -- Fire-and-forget save for gameplay events (extraction, deploy, elimination, loadout).
@@ -200,13 +253,21 @@ function ProfileService.SaveSoon(player: Player, reason: string)
 end
 
 local function load(player: Player)
+	if loading[player] or sessions[player] or shuttingDown then
+		return
+	end
+	loading[player] = true
+	player:SetAttribute("GGEProfileStatus", "loading")
 	local key = keyOf(player)
+	-- A rejoin on the same server is a different lock owner; stale callbacks cannot write for it.
+	local owner = job .. ":" .. HttpService:GenerateGUID(false)
 	local profile: Profile? = nil
 	local status = "?"
 	for attempt = 1, config.LOAD_ATTEMPTS do
+		status = "?"
 		local ok, err = backend.update(key, function(stored: unknown)
 			local value, result, owned =
-				Profile.Acquire(stored, job, os.time(), config.LOCK_TTL_SECONDS, S, items)
+				Profile.Acquire(stored, owner, os.time(), config.LOCK_TTL_SECONDS, S, items)
 			status, profile = result, owned
 			return value
 		end)
@@ -223,21 +284,59 @@ local function load(player: Player)
 			)
 		)
 		profile = nil
-		if status == "unreadable" or player.Parent ~= Players then
+		if status == "unreadable" or player.Parent ~= Players or shuttingDown then
 			break
 		end
-		task.wait(config.LOAD_RETRY_SECONDS)
+		if attempt < config.LOAD_ATTEMPTS then
+			task.wait(config.LOAD_RETRY_SECONDS)
+		end
 	end
-	if player.Parent ~= Players then
+	if player.Parent ~= Players or shuttingDown then
+		-- A player can leave while UpdateAsync yields. Release only this load's acquired lock.
+		for attempt = 1, config.SAVE_ATTEMPTS do
+			local ok = backend.update(key, function(stored: unknown)
+				if not Profile.Validate(stored, S, items) then
+					return nil
+				end
+				local current = stored :: Profile
+				if current.lock.job ~= owner then
+					return nil
+				end
+				local value = Profile.Commit(current, current, owner, os.time(), true, S, items)
+				return value
+			end)
+			if ok then
+				break
+			end
+			if attempt < config.SAVE_ATTEMPTS then
+				task.wait(config.SAVE_RETRY_SECONDS * 2 ^ (attempt - 1))
+			end
+		end
+		loading[player] = nil
+		wake(player)
 		return
 	end
 	local session: Session
 	if profile then
-		session = { profile = copy(profile), saveable = true, loaded = true, saving = false, coins = false }
+		session = {
+			profile = copy(profile),
+			saveable = true,
+			loaded = false,
+			queue = SaveQueue.New(),
+			coins = false,
+			owner = owner,
+		}
 		Log.info("ProfileService", string.format("loaded %d from %s", player.UserId, backend.name))
 	else
 		-- Locked elsewhere, unreadable or unavailable: play on a temporary profile that is never saved.
-		session = { profile = Profile.New(S), saveable = false, loaded = true, saving = false, coins = false }
+		session = {
+			profile = Profile.New(S),
+			saveable = false,
+			loaded = false,
+			queue = SaveQueue.New(),
+			coins = false,
+			owner = owner,
+		}
 		Log.info(
 			"ProfileService",
 			string.format("temporary profile for %d (%s); not saved", player.UserId, status)
@@ -251,14 +350,30 @@ local function load(player: Player)
 			task.wait(0.1)
 		end
 		local balance = if session.saveable
+				and player.Parent == Players
+				and not shuttingDown
 			then data.AddCoins(player, session.profile.progression.coins)
 			else nil
 		session.coins = balance ~= nil
-		if balance and coinsChanged then
+		if balance and coinsChanged and player.Parent == Players then
 			coinsChanged:FireClient(player, balance)
 		end
 	end
+	if sessions[player] == session and player.Parent == Players and not shuttingDown then
+		session.loaded = true
+		player:SetAttribute("GGEProfileStatus", if session.saveable then backend.name else "temporary")
+	end
+	loading[player] = nil
 	wake(player)
+end
+
+function ProfileService.CanSave(player: Player): boolean
+	local session = sessions[player]
+	return not shuttingDown
+		and session ~= nil
+		and session.loaded
+		and session.saveable
+		and not session.queue.closing
 end
 
 -- Final save with lock release; the caller (ExpeditionService) resolves the expedition first.
@@ -270,6 +385,7 @@ end
 
 function ProfileService.Init(services: { [string]: any })
 	data = services.DataService
+	expedition = services.ExpeditionService
 	backend = chooseBackend()
 end
 
@@ -289,6 +405,10 @@ function ProfileService.Start()
 		end
 	end)
 	game:BindToClose(function()
+		shuttingDown = true
+		if expedition then
+			expedition.CancelPendingDeployments()
+		end
 		local pending = 0
 		for player in sessions do
 			pending += 1
@@ -297,8 +417,8 @@ function ProfileService.Start()
 				pending -= 1
 			end)
 		end
-		local deadline = os.clock() + 20
-		while pending > 0 and os.clock() < deadline do
+		local deadline = os.clock() + config.SHUTDOWN_SECONDS
+		while (pending > 0 or next(loading) ~= nil) and os.clock() < deadline do
 			task.wait(0.1)
 		end
 	end)

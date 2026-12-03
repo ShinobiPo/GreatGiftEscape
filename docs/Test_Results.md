@@ -1288,3 +1288,11 @@ NOT VERIFIED:
 - The North Star uses a provisional base headshot value of 130. Common through Legendary produce 130, 143, 156, 169 and 189 incoming damage. Automated tests use the production shield-state model and verify one hit at 100 health without shields, survival after one hit with 150 shields, and elimination on the second hit at each rarity.
 - Inventory tests cover canonical rarity keys and weighted roll boundaries. Profile tests cover v2 migration with a fresh lock, a subsequent lock takeover, and preservation of coins, stash and deployed escrow.
 - The local sync payload maps 81 scripts across three roots. The isolated RBXL is still the copied baseline. Studio failed to open the isolated file from the shell, so source synchronization in Studio and live multiplayer results are pending. The existing combat preview session was preserved.
+
+## CC02 combined gameplay regression (2026-12-03)
+
+- Combat source checkpoint `69b4f0a` is on [PR #72](https://github.com/ShinobiPo/GreatGiftEscape/pull/72) at `f34060553f94077e2bf4d753d787d379af46a31b`. All 20 repository suites passed in Studio's Luau engine.
+- Persistence checkpoint `db66063` is on [PR #74](https://github.com/ShinobiPo/GreatGiftEscape/pull/74) at `68824ab3daf199b1d2c81a926399980af61b9f4c`. The isolated rarity integration checkpoint `93211b4` passed all 21 suites, including the mock delayed-save, final-release, reconnect and duplicate-extraction scenario.
+- The disposable combined worktree applied combat `69b4f0a` over integration `93211b4`. All 21 suites passed together. Sync generated 82 scripts, documentation checks passed, and Depot geometry reported 21 approaches, 25 stair runs and 53 markers with zero failures.
+- The unpublished `GGE_CC02_Combined_MemoryPreview.rbxl` was assembled from the verified stabilization baseline. SHA-256 `0985b02994a53b6bf3415cb420806ab9e2a1f0ad52ef558db00808063fe4d2ff`. Offline extraction verified all 82 managed sources, including the preview-only in-memory persistence override. Tests used mock data and made no DataStore calls.
+- Still open: loading the new preview in Studio, actual two-client hip-fire/ADS/scope, shield feedback, villain shot awareness and retaliation, and contested extraction followed by a successful retry. Real UpdateAsync timing and server shutdown are unverified. Do not use real player data for validation.

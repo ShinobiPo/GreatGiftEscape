@@ -60,6 +60,7 @@ local function label(counts: { [string]: number }): string
 	return if #names > 0 then table.concat(names, ", ") else "nothing"
 end
 
+local deploying: { [Player]: number } = {}
 local pending: { [Player]: Record } = {} -- starter kit shown until the saved profile loads
 
 -- The player's inventory: the loaded profile's, or a starter record while it loads.
@@ -80,8 +81,12 @@ local function recordOf(player: Player): Record?
 	return record
 end
 
+function ExpeditionService.IsDeploying(player: Player): boolean
+	return deploying[player] ~= nil
+end
+
 local function loaded(player: Player): boolean
-	return profiles ~= nil and profiles.Get(player) ~= nil
+	return profiles ~= nil and profiles.CanSave(player)
 end
 
 local function save(player: Player, reason: string)
@@ -119,6 +124,11 @@ local function lose(player: Player, reason: string)
 	if not record or not record.expedition.active then
 		return
 	end
+	if deploying[player] == record.expedition.id then
+		Inventory.Recall(record, record.expedition.id, S)
+		save(player, "cancel deploy")
+		return
+	end
 	local lost = Inventory.Lose(record, record.expedition.id)
 	if lost then
 		Log.info("ExpeditionService", string.format("%s %d lost %s", reason, player.UserId, label(lost)))
@@ -132,7 +142,10 @@ end
 function ExpeditionService.OnPresentCollected(player: Player, typeId: string)
 	local record = recordOf(player)
 	local find = (settings.PRESENT_FINDS :: any)[typeId]
-	if not record or not find or not record.expedition.active or random:NextNumber() >= find.chance then
+	if not record or not find or not record.expedition.active or deploying[player] then
+		return
+	end
+	if random:NextNumber() >= find.chance then
 		return
 	end
 	-- The found blaster's rarity is rolled on the server from the present type's weights.
@@ -320,6 +333,16 @@ function ExpeditionService.RecallAll()
 	end
 end
 
+function ExpeditionService.CancelPendingDeployments()
+	for player, id in deploying do
+		local record = recordOf(player)
+		if record then
+			Inventory.Recall(record, id, S)
+		end
+	end
+	table.clear(deploying)
+end
+
 function ExpeditionService.Init(services: { [string]: any })
 	combat = services.CombatService
 	profiles = services.ProfileService
@@ -334,6 +357,7 @@ function ExpeditionService.Start()
 	local getInventory = folder:WaitForChild(Remotes.GET_INVENTORY) :: RemoteFunction
 	local setLoadout = folder:WaitForChild(Remotes.SET_LOADOUT) :: RemoteEvent
 	local lastRequest: { [Player]: number } = {}
+	local lastSnapshot: { [Player]: number } = {}
 
 	local function watch(player: Player, character: Model)
 		local humanoid = character:WaitForChild("Humanoid", 10)
@@ -382,22 +406,52 @@ function ExpeditionService.Start()
 			lose(player, "left while deployed:")
 		end
 		lastRequest[player] = nil
+		lastSnapshot[player] = nil
 		pending[player] = nil
+		deploying[player] = nil
 		if profiles then
 			profiles.Release(player)
 		end
 	end)
 
-	getInventory.OnServerInvoke = function(player: Player)
+	getInventory.OnServerInvoke = function(player: Player, ...: unknown)
+		local now = os.clock()
+		if now - (lastSnapshot[player] or -math.huge) < 1 / settings.GET_INVENTORY_PER_SECOND then
+			return nil
+		end
+		lastSnapshot[player] = now
+		if select("#", ...) ~= 0 then
+			return nil
+		end
 		return ExpeditionService.Snapshot(player)
 	end
 
-	setLoadout.OnServerEvent:Connect(function(player: Player, keys: unknown)
+	setLoadout.OnServerEvent:Connect(function(player: Player, keys: unknown, ...: unknown)
 		local now = os.clock()
 		if now - (lastRequest[player] or -math.huge) < 1 / settings.SET_LOADOUT_PER_SECOND then
 			return
 		end
 		lastRequest[player] = now
+		if select("#", ...) ~= 0 then
+			return
+		end
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if
+			not root
+			or not root:IsA("BasePart")
+			or not humanoid
+			or humanoid.Health <= 0
+			or not loaded(player)
+			or deploying[player] ~= nil
+		then
+			return
+		end
+		local p = root.Position
+		if not Zones.IsInSafeZone({ x = p.X, y = p.Y, z = p.Z }) then
+			return
+		end
 		local record = recordOf(player)
 		if not record then
 			return
@@ -438,6 +492,7 @@ function ExpeditionService.Start()
 			if
 				record
 				and loaded(player)
+				and deploying[player] == nil
 				and not record.expedition.active
 				and root
 				and root:IsA("BasePart")
@@ -449,29 +504,61 @@ function ExpeditionService.Start()
 					local before = table.concat(Inventory.Equipment(record, S, items), ",")
 					local id, deployed = Inventory.Deploy(record, S, items)
 					if id and deployed then
-						Log.info(
-							"ExpeditionService",
-							string.format("deploy %d expedition %d: %s", player.UserId, id, label(deployed))
-						)
-						local dropped = deployTo(player)
-						say(
-							player,
-							(if dropped then "Deployed to the Northpole Depot: " else "Deployed: ")
-								.. label(deployed)
-								.. ". Extract to keep your gear."
-						)
-						if dropped then
+						deploying[player] = id
+						sendHome(player)
+						say(player, "Saving your deployment gear.")
+						task.spawn(function()
+							local persisted = profiles.Save(player, "deploy", false, true)
+							if deploying[player] ~= id then
+								return
+							end
+							deploying[player] = nil
+							if not record.expedition.active or record.expedition.id ~= id then
+								return
+							end
+							if
+								not persisted
+								or not round.IsRoundActive()
+								or player.Character ~= character
+								or humanoid.Health <= 0
+							then
+								Inventory.Recall(record, id, S)
+								save(player, "cancel deploy")
+								push(player)
+								say(player, "Deployment cancelled. Check your stash before trying again.")
+								return
+							end
 							Log.info(
 								"ExpeditionService",
-								string.format("deploy %d at %s", player.UserId, dropped)
+								string.format(
+									"deploy %d expedition %d: %s",
+									player.UserId,
+									id,
+									label(deployed)
+								)
 							)
-						end
-						push(player)
-						save(player, "deploy")
-						-- Tools only change when a recovery kit was issued.
-						if combat and table.concat(Inventory.Equipment(record, S, items), ",") ~= before then
-							combat.Reissue(player)
-						end
+							local dropped = deployTo(player)
+							say(
+								player,
+								(if dropped then "Deployed to the Northpole Depot: " else "Deployed: ")
+									.. label(deployed)
+									.. ". Extract to keep your gear."
+							)
+							if dropped then
+								Log.info(
+									"ExpeditionService",
+									string.format("deploy %d at %s", player.UserId, dropped)
+								)
+							end
+							push(player)
+							-- Tools only change when a recovery kit was issued.
+							if
+								combat
+								and table.concat(Inventory.Equipment(record, S, items), ",") ~= before
+							then
+								combat.Reissue(player)
+							end
+						end)
 					end
 				end
 			end

@@ -7,6 +7,7 @@ local GameConfig = require("../src/shared/Config/GameConfig")
 local Inventory = require("../src/shared/Expedition/Inventory")
 local ItemCatalog = require("../src/shared/Expedition/ItemCatalog")
 local Profile = require("../src/shared/Persistence/Profile")
+local SaveQueue = require("../src/shared/Persistence/SaveQueue")
 local items = ItemCatalog.Build(Combat.Weapons, Combat.RarityOrder)
 local S = Settings :: any
 local TTL = Persistence.LOCK_TTL_SECONDS
@@ -138,5 +139,72 @@ local broken = copy(assert(d))
 broken.inventory.stash.Fake = 1
 assert(commit("Player_4", broken, "A", 4001, false) == "unreadable")
 assert(store.Player_4.inventory.stash.Fake == nil)
+
+-- Distinct owners on a same-server reconnect: an old callback cannot save or release the new lock.
+local _, first = acquire("Player_5", "server:session1", 5000)
+assert(first)
+assert(acquire("Player_5", "server:session2", 5001) == "locked")
+assert(commit("Player_5", first, "server:session1", 5002, true) == "ok")
+local _, second = acquire("Player_5", "server:session2", 5003)
+assert(second)
+second.progression.coins = 17
+assert(commit("Player_5", second, "server:session2", 5004, false) == "ok")
+assert(commit("Player_5", first, "server:session1", 5005, true) == "lost lock")
+assert(store.Player_5.progression.coins == 17 and store.Player_5.lock.job == "server:session2")
+
+-- A malformed v2 record must remain byte-for-byte equivalent after a refused load.
+local malformed = copy(legacy)
+malformed.inventory.stash.Fake = 1
+store.Player_bad_legacy = malformed
+assert(acquire("Player_bad_legacy", "upgrade", 6000) == "unreadable")
+assert(store.Player_bad_legacy == malformed, "refused migration never commits a replacement")
+
+-- Non-default keys survive a release and a same-server reconnect in both stash and escrow.
+local _, rarityProfile = acquire("Player_rarity", "server:before", 7000)
+local rarity = assert(rarityProfile)
+rarity.inventory.stash["NorthStar@Epic"] = 1
+rarity.inventory.stash["NorthStar@Legendary"] = 1
+assert(Inventory.SetLoadout(rarity.inventory, { "NorthStar@Epic" }, S, items))
+local rarityId = assert(Inventory.Deploy(rarity.inventory, S, items))
+assert(commit("Player_rarity", rarity, "server:before", 7001, true) == "ok")
+local _, rarityReload = acquire("Player_rarity", "server:after", 7002)
+local reloaded = assert(rarityReload)
+assert(reloaded.inventory.stash["NorthStar@Legendary"] == 1)
+assert(reloaded.inventory.expedition.deployed["NorthStar@Epic"] == 1)
+assert(Inventory.Equipment(reloaded.inventory, S, items)[1] == "NorthStar@Epic")
+assert(commit("Player_rarity", rarity, "server:before", 7003, true) == "lost lock")
+assert(Inventory.Recall(reloaded.inventory, rarityId, S))
+assert(commit("Player_rarity", reloaded, "server:after", 7004, true) == "ok")
+assert(store.Player_rarity.inventory.stash["NorthStar@Epic"] == 1)
+assert(store.Player_rarity.inventory.stash["NorthStar@Legendary"] == 1)
+
+-- A slow deploy save must finish before the final release writes extracted loot.
+local key = "Player_delayed_save"
+local owner = "server:old-session"
+local successor = "server:new-session"
+local _, loaded = acquire(key, owner, 8000)
+local active = assert(loaded)
+local expeditionId = assert(Inventory.Deploy(active.inventory, S, items))
+local staged = copy(active)
+local queue = SaveQueue.New()
+assert(SaveQueue.Request(queue, false) and SaveQueue.Take(queue) == false)
+assert(Inventory.Find(active.inventory, expeditionId, "NorthStar@Legendary", items))
+assert(Inventory.Extract(active.inventory, expeditionId, S))
+assert(not Inventory.Extract(active.inventory, expeditionId, S), "duplicate extraction is rejected")
+assert(not SaveQueue.Request(queue, false), "extraction queues behind the deployment write")
+assert(not SaveQueue.Request(queue, true), "disconnect queues a final release")
+assert(acquire(key, successor, 8001) == "locked")
+assert(commit(key, staged, owner, 8002, false) == "ok")
+SaveQueue.Finish(queue, false, true, false)
+assert(store[key].inventory.expedition.active and store[key].inventory.stash["NorthStar@Legendary"] == nil)
+assert(SaveQueue.Take(queue) == true, "final release supersedes the queued extraction save")
+assert(commit(key, active, owner, 8003, true) == "ok")
+SaveQueue.Finish(queue, true, true, false)
+assert(SaveQueue.Take(queue) == nil and queue.closed and queue.result)
+local rejoined, after = acquire(key, successor, 8004)
+assert(rejoined == "ok" and after and not after.inventory.expedition.active)
+assert(after.inventory.stash["NorthStar@Legendary"] == 1)
+assert(commit(key, staged, owner, 8005, true) == "lost lock")
+assert(store[key].inventory.stash["NorthStar@Legendary"] == 1 and store[key].lock.job == successor)
 
 print("profile tests passed")

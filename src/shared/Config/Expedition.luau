@@ -22,6 +22,7 @@ local Expedition = {
 		Golden = { item = "NorthStar", chance = 0.25, rarity = { Rare = 5, Epic = 4, Legendary = 1 } },
 	},
 	SET_LOADOUT_PER_SECOND = 2,
+	GET_INVENTORY_PER_SECOND = 2,
 }
 
 return Expedition
