@@ -204,7 +204,8 @@ function ProfileService.Save(player: Player, reason: string, release: boolean?, 
 		for attempt = 1, config.SAVE_ATTEMPTS do
 			status = "?"
 			local ok, failure = backend.update(keyOf(player), function(stored: unknown)
-				local value, result = Profile.Commit(stored, snapshot, session.owner, os.time(), final, S, items)
+				local value, result =
+					Profile.Commit(stored, snapshot, session.owner, os.time(), final, S, items)
 				status = result
 				return value
 			end)
@@ -346,7 +347,9 @@ local function load(player: Player)
 		while not data.Get(player) and player.Parent == Players and os.clock() < deadline do
 			task.wait(0.1)
 		end
-		local balance = if session.saveable and player.Parent == Players and not shuttingDown
+		local balance = if session.saveable
+				and player.Parent == Players
+				and not shuttingDown
 			then data.AddCoins(player, session.profile.progression.coins)
 			else nil
 		session.coins = balance ~= nil
