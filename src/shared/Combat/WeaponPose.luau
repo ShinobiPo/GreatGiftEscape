@@ -57,6 +57,14 @@ function WeaponPose.Reload(t: number): ReloadFrame
 	}
 end
 
+-- Lift, draw, close and lower the bolt over a short cycle after the recoil settles.
+function WeaponPose.Bolt(elapsed: number): (number, number, number)
+	local reach = window(elapsed, 0.09, 0.22) - window(elapsed, 0.50, 0.65)
+	local lift = window(elapsed, 0.19, 0.27) - window(elapsed, 0.43, 0.53)
+	local draw = window(elapsed, 0.26, 0.36) - window(elapsed, 0.37, 0.46)
+	return reach, lift, draw
+end
+
 -- Idle relax toward a low ready after a while without firing (0 = aim hold, 1 = low ready).
 function WeaponPose.Ready(sinceFire: number): number
 	return window(sinceFire, WeaponPose.READY_AFTER, WeaponPose.READY_AFTER + 0.6)

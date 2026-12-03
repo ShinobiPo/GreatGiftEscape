@@ -206,18 +206,21 @@ local numbers = config.DamageNumbers
 local BREAK_COLOR = Color3.fromRGB(96, 214, 255)
 local HEALTH_RED = Color3.fromRGB(232, 58, 70)
 local function flashTarget(model: Model, kind: string)
+	local villain = model:GetAttribute("GGE_Villain") == true
+	local duration = if villain then 0.28 else 0.2
 	local highlight = Instance.new("Highlight")
 	highlight.Name = "GGEHitFlash"
 	highlight.DepthMode = Enum.HighlightDepthMode.Occluded
-	highlight.FillColor = if kind == "health" then HEALTH_RED else SHIELD_COLOR
+	local healthColor = if villain then Color3.fromRGB(255, 157, 83) else HEALTH_RED
+	highlight.FillColor = if kind == "health" then healthColor else SHIELD_COLOR
 	highlight.OutlineColor = highlight.FillColor
 	highlight.FillTransparency = 0.35
 	highlight.OutlineTransparency = 0.2
 	highlight.Adornee = model
 	highlight.Parent = folder()
-	TweenService:Create(highlight, TweenInfo.new(0.2), { FillTransparency = 1, OutlineTransparency = 1 })
+	TweenService:Create(highlight, TweenInfo.new(duration), { FillTransparency = 1, OutlineTransparency = 1 })
 		:Play()
-	Debris:AddItem(highlight, 0.22)
+	Debris:AddItem(highlight, duration + 0.02)
 end
 
 -- Cracked-glass shards flying outward from a broken shield.
@@ -476,7 +479,8 @@ function WeaponFX.Shot(
 	endpoints: { Vector3 },
 	hit: boolean,
 	hitKind: string?,
-	hits: unknown?
+	hits: unknown?,
+	impacts: { { normal: Vector3, kind: string } }?
 )
 	local visual = (config.Visuals :: any)[visualId]
 	if not visual then
@@ -510,6 +514,16 @@ function WeaponFX.Shot(
 		WeaponAnimator.Fire(character, visual.recoil)
 	end
 	local near = camera and (camera.CFrame.Position - origin).Magnitude < feedback.effectRange
+	if visual.cycleSound and character and tool and tool:GetAttribute("GGEWeapon") == "NorthStar" then
+		WeaponAnimator.Cycle(tool, character)
+		if near then
+			task.delay(0.25, function()
+				if tool.Parent == character and not tool:GetAttribute("Reloading") then
+					playSound(visual.cycleSound, emitter)
+				end
+			end)
+		end
+	end
 	if near then
 		-- Muzzle flash (one per emitter for the four-port Gingerbread Breaker) and a brief light.
 		if not predicted then
@@ -517,25 +531,26 @@ function WeaponFX.Shot(
 		end
 
 		-- Coal tracers travelling to each server endpoint, plus North Star's lingering bolt line.
-		for _, finish in endpoints do
+		for index, finish in endpoints do
 			local distance = (finish - emitter).Magnitude
 			if distance > 0.1 then
+				local length = math.min(distance, visual.tracerLength)
 				local flight = CFrame.lookAt(emitter, finish)
 				local coal = fxPart(
 					Enum.PartType.Block,
 					Vector3.new(
 						visual.tracerWidth,
 						visual.tracerWidth,
-						math.min(distance, visual.tracerLength)
+						length
 					),
-					if hit then Color3.fromRGB(255, 212, 112) else rgb(visual.coal),
-					flight
+					rgb(visual.coal),
+					flight * CFrame.new(0, 0, length / 2)
 				)
 				local duration = math.clamp(distance / 850, 0.035, 0.11)
 				TweenService:Create(
 					coal,
 					TweenInfo.new(duration, Enum.EasingStyle.Linear),
-					{ CFrame = flight + (finish - emitter) }
+					{ CFrame = (flight + (finish - emitter)) * CFrame.new(0, 0, length / 2) }
 				):Play()
 				Debris:AddItem(coal, duration + 0.04)
 				if visual.trail then
@@ -553,13 +568,19 @@ function WeaponFX.Shot(
 					):Play()
 					Debris:AddItem(bolt, 0.18)
 				end
-				local normal = (emitter - finish).Unit
+				local contact = impacts and impacts[index]
+				if not contact or contact.normal == Vector3.zero then
+					continue
+				end
+				local normal = contact.normal
 				task.delay(duration, function()
-					if hitKind == "break" then
+					if contact.kind == "break" then
 						ring(finish, normal, SHIELD_COLOR, 2, 0.3)
 						burst(finish, normal, { SHIELD_COLOR, Color3.new(1, 1, 1) }, 8, 0.2, 16)
-					elseif hitKind == "shield" and hit then
+					elseif contact.kind == "shield" then
 						ring(finish, normal, SHIELD_COLOR, 1.1, 0.18)
+					elseif contact.kind == "health" then
+						burst(finish, normal, { rgb(visual.coal), Color3.new(1, 1, 1) }, 4, 0.14, 12)
 					else
 						impact(visual.impact, finish, normal, visual)
 					end

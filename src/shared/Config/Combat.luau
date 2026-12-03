@@ -78,6 +78,7 @@ local Combat = {
 			tracerWidth = 0.3,
 			tracerLength = 7,
 			trail = true, -- lingering cyan bolt line from muzzle to impact
+			cycleSound = { id = "rbxasset://sounds/volume_slider.ogg", volume = 0.28, pitch = 0.85 },
 			flashSize = 1.1,
 			light = 9,
 			kick = 1.4,
@@ -87,9 +88,9 @@ local Combat = {
 			sound = {
 				id = "rbxasset://sounds/impact_explosion_03.mp3",
 				volume = 0.32,
-				pitch = 1.65,
-				jitter = 0.04,
-				length = 0.45,
+				pitch = 1.85,
+				jitter = 0.025,
+				length = 0.28,
 			},
 		},
 		gingerbread_breaker = {
@@ -107,7 +108,7 @@ local Combat = {
 			sound = {
 				id = "rbxasset://sounds/impact_explosion_03.mp3",
 				volume = 0.42,
-				pitch = 1.05,
+				pitch = 0.9,
 				jitter = 0.06,
 				length = 0.5,
 			},

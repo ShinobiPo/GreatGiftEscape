@@ -59,4 +59,13 @@ end
 assert(hold.grip[3] < 0, "blaster held in front of the torso")
 assert(hold.animateRange > 50 and hold.supportReach > 0.3, "animator ranges")
 
+for _, time in { 0, Combat.Weapons.NorthStar.interval } do
+	local reach, lift, draw = Pose.Bolt(time)
+	assert(near(reach, 0) and near(lift, 0) and near(draw, 0), "bolt returns to aim hold")
+end
+local _, lifted, opening = Pose.Bolt(0.28)
+local reach, _, open = Pose.Bolt(0.36)
+assert(near(lifted, 1) and opening < open, "lift before drawing the bolt")
+assert(near(reach, 1) and near(open, 1), "bolt reaches full travel")
+
 print("weapon pose tests passed")
