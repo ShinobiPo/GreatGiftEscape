@@ -813,7 +813,11 @@ local function runGuard(
 		end
 		local observation = findTarget(observations, tracked, nil, false)
 		for _, attacker in observations do
-			if attacker.retaliating and attacker.noise and (not observation or not observation.retaliating) then
+			if
+				attacker.retaliating
+				and attacker.noise
+				and (not observation or not observation.retaliating)
+			then
 				observation = attacker
 				break
 			end

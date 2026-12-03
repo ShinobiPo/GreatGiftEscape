@@ -656,7 +656,16 @@ function CombatService.Start()
 				headshot = entry.headshot,
 			})
 		end
-		shot:FireAllClients(player.UserId, weapon.visualId, origin, endpoints, damaged, hitKind, hits, impacts)
+		shot:FireAllClients(
+			player.UserId,
+			weapon.visualId,
+			origin,
+			endpoints,
+			damaged,
+			hitKind,
+			hits,
+			impacts
+		)
 	end)
 end
 

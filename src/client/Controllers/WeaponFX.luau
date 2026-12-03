@@ -538,11 +538,7 @@ function WeaponFX.Shot(
 				local flight = CFrame.lookAt(emitter, finish)
 				local coal = fxPart(
 					Enum.PartType.Block,
-					Vector3.new(
-						visual.tracerWidth,
-						visual.tracerWidth,
-						length
-					),
+					Vector3.new(visual.tracerWidth, visual.tracerWidth, length),
 					rgb(visual.coal),
 					flight * CFrame.new(0, 0, length / 2)
 				)
