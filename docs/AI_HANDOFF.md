@@ -98,3 +98,16 @@ source: active Git checkpoint (PR 66), Figma handoff from PR 62
 - The isolated local copy and generated sync payload are in `ASCENSION_LABS_Checkpoints/CC02_Combat_Recovery`. The copy retains baseline SHA-256 `F9CB4B1CECC370FE32F9DD9D0B9B0EB24AFC2F7A93E45117B8E18EF39BF04AE9`. The copied place failed to open as a new Studio session.
 - Phase C source audit found that accepted blaster fire uses `Noise.Emit(origin, nil, 1)`. Guards can investigate that anonymous position when no higher-priority pursuit branch takes over. The event supplies no shooter to track, and player observations filter out empty-handed players outside close hostile range. Direct hit damage currently supplies no separate attacker signal to the struck guard. Intermittent hit registration still needs reproduction.
 - Open the isolated copy in Edit mode, apply the generated payload, and verify it in Server + 2 Clients. Check both North Star shield cases, equipment and extraction regressions, then reproduce intermittent hit registration and implement the villain changes against the existing pursuit policy.
+
+## CC02 persistence reliability candidate (2026-11-24)
+
+- Owner: ChatGPT Command Center. Isolated branch `cc02/profile-write-ordering` from PR #71 at `271337ef414fdae542d89699491d8cbd80993297`; independent of combat PR #72. Issue #73 tracks the broader E2 release gate.
+- Code checkpoint `5632e3343d0dfd79edb192e5886576fd93759768`: pure SaveQueue and a single drain owner per profile, coalesced follow-up writes, serialized final release, unique per-load lock owner, cleanup when a player leaves during a successful load, caller-only inventory snapshot rate/argument guard and living loaded hub-only loadout edits.
+- Tests: save queue state-machine and mock-store reconnect ownership assertions, wired into CI. Studio, actual UpdateAsync scheduling, reconnect and live DEV persistence NOT VERIFIED. No schema, store name or game balance changes.
+- Remaining: durable deploy acknowledgement/crash windows, retry/backoff policy and player-visible temporary profile state; no production monetization until resolved. Failed release may leave the lock to expire. Queue coalesces but does not promise every intermediate state is durable.
+- Next: inspect CI, validate the candidate in a fresh isolated Depot preview using delayed/failing mock store scenarios and normal loadout/expedition flow; test final release and shutdown; real DEV store only with separately authorized isolated universe. Do not combine parallel writer branches until the Command Center assigns integration. Use security-engineer + qa-engineer. Local Obsidian synchronization remains pending.
+
+## CC02 rarity and persistence integration (2026-12-03)
+
+- The isolated integration branch starts from PR #72 at 5403914 and incorporates the PR #74 persistence lane through db66063. Profile v3, inventory v2, the rarity catalog, and the existing DEV store name are retained.
+- Use an isolated DEV environment for UpdateAsync and reconnect validation. A v2-only server cannot read a profile once migrated to v3. Rollback must use a v3-capable build or an isolated pre-migration store snapshot.
