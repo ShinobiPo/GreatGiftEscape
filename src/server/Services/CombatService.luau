@@ -101,6 +101,17 @@ local function isHead(part: BasePart): boolean
 	return false
 end
 
+local function hitCharacter(instance: Instance): Model?
+	local ancestor = instance.Parent
+	while ancestor and ancestor ~= Workspace do
+		if ancestor:IsA("Model") and ancestor:FindFirstChildOfClass("Humanoid") then
+			return ancestor
+		end
+		ancestor = ancestor.Parent
+	end
+	return nil
+end
+
 local function rayExcept(excluded: { Instance }): RaycastParams
 	local ray = RaycastParams.new()
 	ray.FilterType = Enum.RaycastFilterType.Exclude
@@ -552,6 +563,7 @@ function CombatService.Start()
 		local spread = math.tan(math.rad(StancePolicy.Spread(weapon.spreadDegrees, stance, config.Stance)))
 		local ray = rayExcept({ character, drops, presentFolder })
 		local endpoints: { Vector3 } = {}
+		local impacts: { { normal: Vector3, kind: string } } = {}
 		local damaged = false
 		-- Presentation only: "break" > "shield" > "health", so clients can show shield hits distinctly.
 		local hitKind: string? = nil
@@ -568,7 +580,9 @@ function CombatService.Start()
 			local cast = heading * weapon.range
 			local hit = Workspace:Raycast(origin, cast, ray)
 			endpoints[index] = if hit then hit.Position else origin + cast
-			local model = hit and hit.Instance:FindFirstAncestorOfClass("Model")
+			local impact = { normal = if hit then hit.Normal else Vector3.zero, kind = "surface" }
+			impacts[index] = impact
+			local model = hit and hitCharacter(hit.Instance)
 			local target = model and model:FindFirstChildOfClass("Humanoid")
 			local targetRoot = model and model:FindFirstChild("HumanoidRootPart")
 			if
@@ -582,7 +596,10 @@ function CombatService.Start()
 				local targetPlayer = Players:GetPlayerFromCharacter(model)
 				local targetState = targetPlayer and loadouts[targetPlayer]
 				local eligible = if targetPlayer
-					then targetPlayer ~= player and targetState ~= nil and now >= targetState.protectedUntil
+					then targetPlayer ~= player
+						and targetState ~= nil
+						and targetState.character == model
+						and now >= targetState.protectedUntil
 					else model.Parent == Workspace and model:GetAttribute("GGE_Villain") == true
 				if eligible then
 					-- Player shields absorb damage before health.
@@ -614,6 +631,9 @@ function CombatService.Start()
 						end
 						dealt[model] = entry
 					end
+					if lost > 0 then
+						impact.kind = if broken then "break" elseif absorbed > 0 then "shield" else "health"
+					end
 					if broken then
 						hitKind = "break"
 					elseif absorbed > 0 and hitKind ~= "break" then
@@ -624,9 +644,12 @@ function CombatService.Start()
 				end
 			end
 		end
-		Noise.Emit(origin, nil, 1)
+		Noise.Emit(origin, player, 1)
 		local hits = {}
 		for model, entry in dealt do
+			if model:GetAttribute("GGE_Villain") == true then
+				Noise.Emit(origin, player, nil, model)
+			end
 			table.insert(hits, {
 				target = model,
 				damage = math.floor(entry.damage + 0.5),
@@ -634,7 +657,16 @@ function CombatService.Start()
 				headshot = entry.headshot,
 			})
 		end
-		shot:FireAllClients(player.UserId, weapon.visualId, origin, endpoints, damaged, hitKind, hits)
+		shot:FireAllClients(
+			player.UserId,
+			weapon.visualId,
+			origin,
+			endpoints,
+			damaged,
+			hitKind,
+			hits,
+			impacts
+		)
 	end)
 end
 

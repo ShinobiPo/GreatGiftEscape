@@ -100,13 +100,16 @@ local function runGuard(
 		config.TELEGRAPH_SECONDS
 	)
 	local heard: { [Player]: { root: BasePart, position: Vector3 } } = {}
+	local provoked: { [Player]: { root: BasePart, untilTime: number } } = {}
 	local distraction: Vector3? = nil
 	local distractionUntil = 0
-	Noise.Heard:Connect(function(position: Vector3, player: Player?, duration: number?)
+	Noise.Heard:Connect(function(position: Vector3, player: Player?, duration: number?, struckGuard: Model?)
 		if
 			not round.IsRoundActive()
 			or not inBounds(position)
-			or (position - root.Position).Magnitude > config.NOISE_RADIUS
+			or humanoid.Health <= 0
+			or (struckGuard ~= nil and struckGuard ~= model)
+			or (struckGuard == nil and (position - root.Position).Magnitude > config.NOISE_RADIUS)
 		then
 			return
 		end
@@ -114,7 +117,11 @@ local function runGuard(
 		local carrier = character and character:FindFirstChild("HumanoidRootPart")
 		if player and carrier and carrier:IsA("BasePart") then
 			heard[player] = { root = carrier, position = position }
-		elseif duration then
+			if struckGuard then
+				provoked[player] = { root = carrier, untilTime = os.clock() + config.MAX_CHASE_SECONDS }
+			end
+		end
+		if duration then
 			distraction = position
 			distractionUntil = os.clock() + duration
 		end
@@ -123,6 +130,7 @@ local function runGuard(
 		cooldowns[player] = nil
 		groundedPositions[player] = nil
 		heard[player] = nil
+		provoked[player] = nil
 		pursuit.Forget(player.UserId)
 	end)
 
@@ -227,6 +235,7 @@ local function runGuard(
 		sight: boolean,
 		noise: Vector3?,
 		obstruction: RaycastResult?,
+		retaliating: boolean,
 	}
 
 	local function observePlayers(players: { Player }, now: number): ({ Observation }, { [number]: boolean })
@@ -252,8 +261,13 @@ local function runGuard(
 				continue
 			end
 			-- Carriers draw the full chase radius; empty-handed players are attacked only up close.
+			local grudge = provoked[player]
+			local retaliating = grudge ~= nil and grudge.root == targetRoot and now < grudge.untilTime
+			if not retaliating then
+				provoked[player] = nil
+			end
 			local hostile = carried <= 0
-				and (targetRoot.Position - root.Position).Magnitude <= config.HOSTILE_RADIUS
+				and (retaliating or (targetRoot.Position - root.Position).Magnitude <= config.HOSTILE_RADIUS)
 			if carried <= 0 and not hostile then
 				groundedPositions[player] = nil
 				continue
@@ -284,6 +298,7 @@ local function runGuard(
 				sight = sight,
 				noise = sound,
 				obstruction = obstruction,
+				retaliating = retaliating,
 			})
 		end
 		return observations, eligible
@@ -759,6 +774,7 @@ local function runGuard(
 			model:SetAttribute("PathComputes", pathComputes)
 			model:SetAttribute("SearchPhase", "")
 			table.clear(heard)
+			table.clear(provoked)
 			pursuit.Reset()
 			setState("Idle", 0, now)
 			returnHome()
@@ -766,6 +782,7 @@ local function runGuard(
 		if not round.IsRoundActive() then
 			table.clear(groundedPositions)
 			table.clear(heard)
+			table.clear(provoked)
 			pursuit.Reset()
 			if state ~= "Idle" then
 				setState("Idle", 0, now)
@@ -795,6 +812,16 @@ local function runGuard(
 			tracked = nil
 		end
 		local observation = findTarget(observations, tracked, nil, false)
+		for _, attacker in observations do
+			if
+				attacker.retaliating
+				and attacker.noise
+				and (not observation or not observation.retaliating)
+			then
+				observation = attacker
+				break
+			end
+		end
 		local visible = observation and observation.sight
 		if observation then
 			local projected, center, grounded, support

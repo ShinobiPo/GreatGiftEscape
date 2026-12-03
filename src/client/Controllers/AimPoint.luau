@@ -33,11 +33,15 @@ function AimPoint.Direction(camera: Camera, character: Model, origin: Vector3, r
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = excluded
 	local distance = range + (ray.Origin - origin).Magnitude
-	local hit = Workspace:Raycast(ray.Origin, ray.Direction * distance, params)
+	-- Cover between the camera and the shooter can cross the reticle during a shoulder transition.
+	-- Start the convergence ray at the shooter plane; the server still tests cover from the body.
+	local start = math.max(0, (origin - ray.Origin):Dot(ray.Direction))
+	local castOrigin = ray.Origin + ray.Direction * start
+	local hit = Workspace:Raycast(castOrigin, ray.Direction * (distance - start), params)
 	local target = if hit then hit.Position else ray.Origin + ray.Direction * distance
 	local direction = target - origin
 	if direction.Magnitude <= 0.01 or direction:Dot(ray.Direction) <= 0 then
-		return nil
+		return ray.Direction.Unit
 	end
 	return direction.Unit
 end

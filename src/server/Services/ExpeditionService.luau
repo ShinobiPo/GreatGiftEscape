@@ -530,7 +530,12 @@ function ExpeditionService.Start()
 							end
 							Log.info(
 								"ExpeditionService",
-								string.format("deploy %d expedition %d: %s", player.UserId, id, label(deployed))
+								string.format(
+									"deploy %d expedition %d: %s",
+									player.UserId,
+									id,
+									label(deployed)
+								)
 							)
 							local dropped = deployTo(player)
 							say(

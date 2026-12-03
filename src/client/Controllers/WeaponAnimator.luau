@@ -105,7 +105,8 @@ export type Motion = {
 	equip: number, -- seconds since equip
 	sinceFire: number,
 	recoil: number,
-	reload: number?, -- 0..1 while reloading
+	reload: number?,
+	bolt: number?, -- 0..1 while reloading
 	bob: number, -- walk phase, nil-safe 0 when idle
 	moving: boolean,
 	now: number,
@@ -136,6 +137,12 @@ function WeaponAnimator.Compose(m: Motion): (CFrame, CFrame, CFrame)
 		weapon *= CFrame.new(0, m.recoil * 0.15, m.recoil) * CFrame.Angles(rad(m.recoil * 28), 0, 0)
 	end
 	local left = CFrame.new(m.support)
+	if m.bolt then
+		local reach, lift, draw = Pose.Bolt(m.bolt)
+		local lever = Vector3.new(-0.24, 0.22 + 0.14 * lift, 0.28 + 0.34 * draw)
+		left = CFrame.new(m.support:Lerp(lever, reach))
+		weapon *= CFrame.Angles(rad(4 * lift), 0, rad(8 * reach))
+	end
 	if m.reload then
 		local r = Pose.Reload(m.reload)
 		weapon = CFrame.new(-r.inward, 0, 0.1 * r.inward) * weapon
@@ -161,7 +168,15 @@ type Rig = {
 	rightChain: Chain,
 	leftChain: Chain,
 }
-type State = { tool: Tool?, equipAt: number, firedAt: number, recoil: number, reloadAt: number, bob: number }
+type State = {
+	tool: Tool?,
+	equipAt: number,
+	firedAt: number,
+	recoil: number,
+	reloadAt: number,
+	boltAt: number?,
+	bob: number,
+}
 
 local rigs: { [Model]: Rig | false } = setmetatable({}, { __mode = "k" }) :: any
 local states: { [Model]: State } = setmetatable({}, { __mode = "k" }) :: any
@@ -238,6 +253,13 @@ function WeaponAnimator.Fire(character: Model?, recoil: number)
 	end
 end
 
+function WeaponAnimator.Cycle(tool: Tool, character: Model)
+	local state = stateOf(character)
+	if state.tool == tool then
+		state.boltAt = os.clock()
+	end
+end
+
 local function attachment(handle: Instance, name: string): Vector3?
 	local found = handle:FindFirstChild(name)
 	return if found and found:IsA("Attachment") then found.Position else nil
@@ -262,11 +284,13 @@ local function animate(character: Model, dt: number, now: number)
 	if state.tool ~= tool then
 		state.tool, state.equipAt = tool, now
 		state.firedAt = now
+		state.boltAt = nil
 	end
 	local weapon = (config.Weapons :: any)[key]
 	local reloading = tool:GetAttribute("Reloading") == true
 	if reloading and state.reloadAt == 0 then
 		state.reloadAt = now
+		state.boltAt = nil
 	elseif not reloading then
 		state.reloadAt = 0
 	end
@@ -282,6 +306,7 @@ local function animate(character: Model, dt: number, now: number)
 		equip = now - state.equipAt,
 		sinceFire = now - state.firedAt,
 		recoil = state.recoil,
+		bolt = if not reloading and state.boltAt then now - state.boltAt else nil,
 		reload = if reloading then math.clamp((now - state.reloadAt) / duration, 0, 1) else nil,
 		bob = state.bob,
 		moving = moving,
