@@ -222,6 +222,32 @@ function HudController.Start()
 	)
 	toastText.TextWrapped = true
 
+	local profilePanel = Theme.Panel(topCenter, "ProfileStatus", Vector2.new(300, 34))
+	profilePanel.LayoutOrder = 3
+	local profileText = Theme.Text(
+		profilePanel,
+		"Text",
+		Theme.UIBold,
+		13,
+		C.Snow,
+		UDim2.fromOffset(12, 0),
+		UDim2.new(1, -24, 1, 0),
+		Enum.TextXAlignment.Center
+	)
+	profileText.TextWrapped = true
+	local function renderProfileStatus()
+		local status = player:GetAttribute("GGEProfileStatus")
+		profileText.Text = if status == "temporary"
+			then "Saved profile unavailable. Progress cannot be saved."
+			elseif status == "retrying" then "Progress save delayed. Retrying."
+			elseif status == "memory" then "Studio test profile. Progress is temporary."
+			elseif status == "loading" then "Loading saved profile."
+			else ""
+		profilePanel.Visible = profileText.Text ~= ""
+	end
+	player:GetAttributeChangedSignal("GGEProfileStatus"):Connect(renderProfileStatus)
+	renderProfileStatus()
+
 	-- HUD/Loot Counter: carried gifts and secured (extracted) coins.
 	local loot = Theme.Panel(topRight, "Loot", Vector2.new(172, 48))
 	loot.LayoutOrder = 1

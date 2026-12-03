@@ -9,6 +9,9 @@ local Persistence = {
 	LOCK_TTL_SECONDS = 180,
 	LOAD_ATTEMPTS = 3,
 	LOAD_RETRY_SECONDS = 2,
+	SAVE_ATTEMPTS = 3,
+	SAVE_RETRY_SECONDS = 1,
+	SHUTDOWN_SECONDS = 20,
 	-- Places that must never touch this store (ASCENSION).
 	FORBIDDEN_PLACE_IDS = { 70715757226964 },
 }

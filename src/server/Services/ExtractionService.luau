@@ -284,7 +284,7 @@ function ExtractionService.Start()
 			reject(player, "round", now)
 			return
 		end
-		if state.Get(player) then
+		if state.Get(player) or (expedition and expedition.IsDeploying(player)) then
 			return
 		end
 		local character = player.Character
