@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
@@ -320,7 +321,7 @@ function HudController.Start()
 		UDim2.fromOffset(80, 14),
 		Enum.TextXAlignment.Right
 	)
-	local _, healthFill =
+	local healthTrack, healthFill =
 		Theme.Bar(vitals, "HealthBar", C.Cranberry, UDim2.fromOffset(12, 27), UDim2.new(1, -24, 0, 8))
 	local protected = Theme.Text(
 		vitals,
@@ -358,11 +359,44 @@ function HudController.Start()
 	for _, tier in Shields.TIERS do
 		labels[tier.id] = tier.label
 	end
+	-- Screen-edge flash for the local player's own shield hits and breaks.
+	local edgeGui = Instance.new("ScreenGui")
+	edgeGui.Name = "GGEShieldEdge"
+	edgeGui.IgnoreGuiInset = true
+	edgeGui.ResetOnSpawn = false
+	edgeGui.DisplayOrder = 3
+	local edge = Instance.new("Frame")
+	edge.Size = UDim2.fromScale(1, 1)
+	edge.BackgroundTransparency = 1
+	local edgeStroke = Instance.new("UIStroke")
+	edgeStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	edgeStroke.Thickness = 0
+	edgeStroke.Color = C.Cyan
+	edgeStroke.Parent = edge
+	edge.Parent = edgeGui
+	edgeGui.Parent = player:WaitForChild("PlayerGui")
+	local function edgeFlash(broken: boolean)
+		edgeStroke.Thickness = if broken then 34 else 18
+		edgeStroke.Transparency = if broken then 0.15 else 0.45
+		TweenService:Create(edgeStroke, TweenInfo.new(if broken then 0.6 else 0.3), { Transparency = 1 })
+			:Play()
+	end
+
 	local shieldVersion = 0
+	local vitalsHome: UDim2? = nil
 	local function showShield(tierId: string?, capacity: number, maximum: number, event: string)
 		local equipped = tierId ~= nil and capacity > 0
 		shieldLabel.Visible, shieldValue.Visible, shieldTrack.Visible = equipped, equipped, equipped
 		vitals.Size = UDim2.fromOffset(176, if equipped then 82 else 48)
+		-- Shield sits above health while equipped (the order players read first).
+		local healthY = if equipped then 44 else 7
+		shieldLabel.Position = UDim2.fromOffset(12, 7)
+		shieldValue.Position = UDim2.new(1, -92, 0, 7)
+		shieldTrack.Position = UDim2.fromOffset(12, 27)
+		healthLabel.Position = UDim2.fromOffset(12, healthY)
+		healthValue.Position = UDim2.new(1, -92, 0, healthY)
+		protected.Position = UDim2.fromOffset(70, healthY)
+		healthTrack.Position = UDim2.fromOffset(12, healthY + 20)
 		if equipped and tierId then
 			shieldLabel.Text = string.upper(labels[tierId] or tierId)
 			shieldValue.Text = string.format("%d / %d", math.ceil(capacity), maximum)
@@ -373,6 +407,19 @@ function HudController.Start()
 		end
 		-- Hit and break feedback: a short border flash (cyan on hit, cranberry on break).
 		if event == "hit" or event == "broken" then
+			edgeFlash(event == "broken")
+			if event == "broken" then
+				-- A short shake of the vitals panel.
+				local home = vitalsHome or vitals.Position
+				vitalsHome = home
+				for step = 1, 6 do
+					task.delay(step * 0.035, function()
+						vitals.Position = if step == 6
+							then home
+							else home + UDim2.fromOffset(if step % 2 == 0 then 4 else -4, 0)
+					end)
+				end
+			end
 			shieldVersion += 1
 			local version = shieldVersion
 			vitalsStroke.Color = if event == "broken" then C.Cranberry else C.Cyan
@@ -495,8 +542,56 @@ function HudController.Start()
 		return if character then character:FindFirstChildOfClass("Tool") else nil
 	end
 
+	-- HUD/Ammo readout (reference sheet 2): the equipped blaster's magazine in large type with its name
+	-- underneath, left of the hotbar. Reserve ammo is deferred, so it shows the magazine only.
+	local readout = Theme.Panel(bottomCenter, "AmmoReadout", Vector2.new(124, 72))
+	readout.LayoutOrder = 0
+	readout.Visible = false
+	local readoutAmmo = Theme.Text(
+		readout,
+		"Ammo",
+		Theme.UIBold,
+		26,
+		C.Snow,
+		UDim2.fromOffset(10, 8),
+		UDim2.new(1, -20, 0, 32),
+		Enum.TextXAlignment.Right
+	)
+	local readoutName = Theme.Text(
+		readout,
+		"WeaponName",
+		Theme.UIBold,
+		11,
+		C.Muted,
+		UDim2.fromOffset(10, 44),
+		UDim2.new(1, -20, 0, 16),
+		Enum.TextXAlignment.Right
+	)
+
 	local function refreshSlots()
 		local current = equippedTool()
+		readout.Visible = current ~= nil
+		if current then
+			local ammo, magazine = current:GetAttribute("Ammo"), current:GetAttribute("Magazine")
+			local reloading = current:GetAttribute("Reloading") == true
+			readoutAmmo.Text = if reloading
+				then "RELOAD"
+				else string.format(
+					"%d / %d",
+					if type(ammo) == "number" then ammo else 0,
+					if type(magazine) == "number" then magazine else 0
+				)
+			readoutAmmo.TextColor3 = if reloading then C.Cyan elseif ammo == 0 then C.Cranberry else C.Snow
+			-- Per-item rarity: "EPIC · NORTH STAR" in the rarity colour.
+			local rarity = current:GetAttribute("Rarity")
+			local tier = if type(rarity) == "string" then (Combat.Rarity :: any)[rarity] else nil
+			readoutName.Text = if tier
+				then string.format("%s · %s", string.upper(rarity :: string), string.upper(current.Name))
+				else string.upper(current.Name)
+			readoutName.TextColor3 = if tier
+				then Color3.fromRGB(tier.color[1], tier.color[2], tier.color[3])
+				else C.Muted
+		end
 		for _, slot in slots do
 			local tool = slot.tool
 			slot.button.Visible = tool ~= nil and tool.Parent ~= nil

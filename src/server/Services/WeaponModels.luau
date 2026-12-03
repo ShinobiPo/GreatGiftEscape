@@ -121,6 +121,11 @@ function WeaponModels.Create(visualId: string): Tool
 	if WeaponModels.IsUsableTemplate(template) then
 		local clone = (template :: Tool):Clone()
 		clone.Grip = WeaponModels.GRIP
+		for _, item in clone:GetDescendants() do
+			if item:IsA("BasePart") then
+				quiet(item)
+			end
+		end
 		return clone
 	end
 	local proxy = WeaponModels.BuildProxy(visualId)

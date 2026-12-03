@@ -6,36 +6,55 @@ local Combat = {
 			label = "Jingle Blitz",
 			visualId = "jingle_blitz",
 			damage = 20,
+			rarity = "Common", -- default rarity until world pickups carry their own (E3)
+			headshotMultiplier = 1.5,
 			range = 105,
 			interval = 0.18,
 			magazine = 12,
 			reload = 1.6,
 			projectiles = 1,
 			spreadDegrees = 0,
+			fireMode = "auto", -- hold to fire (client input only; the server enforces interval)
 		},
 		NorthStar = {
 			label = "North Star",
 			visualId = "north_star",
-			damage = 55,
+			damage = 90,
+			rarity = "Rare",
+			headshotDamage = 130, -- provisional damage before rarity and shield absorption
 			range = 190,
 			interval = 0.95,
 			magazine = 4,
 			reload = 2.3,
 			projectiles = 1,
 			spreadDegrees = 0,
+			fireMode = "semi", -- one shot per press
+			scope = true, -- ADS opens the North Star scope
 		},
 		GingerbreadBreaker = {
 			label = "Gingerbread Breaker",
 			visualId = "gingerbread_breaker",
-			damage = 15,
+			damage = 15, -- per pellet (5 pellets)
+			rarity = "Uncommon",
+			headshotMultiplier = 1.25,
 			range = 42,
 			interval = 0.72,
 			magazine = 5,
 			reload = 2,
 			projectiles = 5,
 			spreadDegrees = 4,
+			fireMode = "semi",
 		},
 	},
+	-- Provisional blaster rarity tiers: damage multiplier per tier (Shared/Combat/DamageModel).
+	Rarity = {
+		Common = { damage = 1, color = { 190, 198, 208 } },
+		Uncommon = { damage = 1.1, color = { 94, 201, 104 } },
+		Rare = { damage = 1.2, color = { 76, 151, 255 } },
+		Epic = { damage = 1.3, color = { 176, 98, 240 } },
+		Legendary = { damage = 1.45, color = { 255, 176, 46 } },
+	},
+	RarityOrder = { "Common", "Uncommon", "Rare", "Epic", "Legendary" }, -- lowest to highest
 	Visuals = {
 		-- Presentation only (client effects); damage, range, cadence and ammo stay in Weapons above.
 		-- Sounds are Roblox built-in engine sounds (rbxasset://sounds), pitched per weapon.
@@ -59,6 +78,7 @@ local Combat = {
 			tracerWidth = 0.3,
 			tracerLength = 7,
 			trail = true, -- lingering cyan bolt line from muzzle to impact
+			cycleSound = { id = "rbxasset://sounds/volume_slider.ogg", volume = 0.28, pitch = 0.85 },
 			flashSize = 1.1,
 			light = 9,
 			kick = 1.4,
@@ -68,9 +88,9 @@ local Combat = {
 			sound = {
 				id = "rbxasset://sounds/impact_explosion_03.mp3",
 				volume = 0.32,
-				pitch = 1.65,
-				jitter = 0.04,
-				length = 0.45,
+				pitch = 1.85,
+				jitter = 0.025,
+				length = 0.28,
 			},
 		},
 		gingerbread_breaker = {
@@ -88,7 +108,7 @@ local Combat = {
 			sound = {
 				id = "rbxasset://sounds/impact_explosion_03.mp3",
 				volume = 0.42,
-				pitch = 1.05,
+				pitch = 0.9,
 				jitter = 0.06,
 				length = 0.5,
 			},
@@ -112,6 +132,35 @@ local Combat = {
 		maxKick = 2,
 	},
 	IntentInterval = 0.07,
+	ReloadIntentInterval = 0.25,
+	-- Over-the-shoulder combat camera and ADS (client presentation; Client/Controllers/CombatCamera).
+	Camera = {
+		SHOULDER_OFFSET = { 2.5, 1.1, 0 },
+		ADS_OFFSET = { 2.3, 0.9, 0 },
+		-- Fixed combat framing (camera distance, studs); the player's own zoom returns outside combat.
+		HIP_ZOOM = 8.5,
+		ADS_ZOOM = 5,
+		BLEND_SPEED = 12, -- offset smoothing per second
+		ADS_FOV = 60, -- moderate zoom: keeps peripheral vision
+		SPRINT_FOV_BONUS = 6,
+		CROUCH_DROP = 1.1, -- studs the shoulder view lowers while crouched
+		SCOPE_FOV = 22,
+		FOV_SPEED = 14,
+		ADS_RETICLE_SCALE = 0.55, -- crosshair gap while aiming
+	},
+	-- Sprint and crouch (server-owned stance; Shared/Combat/StancePolicy).
+	Stance = {
+		SPRINT_MULTIPLIER = 1.2, -- capped below Movement.MAX_HORIZONTAL_SPEED by StancePolicy
+		CROUCH_MULTIPLIER = 0.55,
+		CROUCH_SPREAD = 0.6, -- pellet spread multiplier while crouched
+		INTENT_INTERVAL = 0.1,
+	},
+	-- Server-confirmed damage numbers and target flashes (client presentation).
+	DamageNumbers = {
+		LIFETIME = 0.75,
+		RISE = 2.5, -- studs
+		BAR_SECONDS = 1.6, -- target health bar after a hit
+	},
 	SpawnProtection = 5,
 	-- Two-handed blaster hold (Client/Controllers/WeaponAnimator), all in UpperTorso space, studs/degrees.
 	-- grip: the blaster Handle at the aim hold, right of the torso so the kit's long stocks tuck under the

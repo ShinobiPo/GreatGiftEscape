@@ -9,6 +9,9 @@ local Depot = require(Shared.Config.Depot)
 local Village = require(Shared.Config.Village)
 local Zones = require(Shared.World.Zones)
 local Remotes = require(Shared.Remotes)
+local StancePolicy = require(Shared.Combat.StancePolicy)
+local DamageModel = require(Shared.Combat.DamageModel)
+local ItemCatalog = require(Shared.Expedition.ItemCatalog)
 local Noise = require(script.Parent.Parent.Villain.Noise)
 local WeaponModels = require(script.Parent.WeaponModels)
 
@@ -21,12 +24,15 @@ type WeaponState = {
 	weapon: Weapon,
 	ammo: number,
 	reloadsAt: number,
+	rarity: string,
 }
 type Loadout = {
 	character: Model,
 	weapons: { [Tool]: WeaponState },
 	nextShot: number,
 	nextIntent: number,
+	nextReloadIntent: number,
+	nextStanceIntent: number,
 	protectedUntil: number,
 }
 
@@ -82,6 +88,30 @@ local function inArena(position: Vector3): boolean
 		and position.Z <= bounds.maxZ
 end
 
+-- A head hit: the Head part itself, or a hat/hair accessory welded to it.
+local function isHead(part: BasePart): boolean
+	if part.Name == "Head" then
+		return true
+	end
+	local accessory = part.Parent
+	if accessory and accessory:IsA("Accessory") then
+		local weld = part:FindFirstChildWhichIsA("Weld")
+		return weld ~= nil and weld.Part1 ~= nil and weld.Part1.Name == "Head"
+	end
+	return false
+end
+
+local function hitCharacter(instance: Instance): Model?
+	local ancestor = instance.Parent
+	while ancestor and ancestor ~= Workspace do
+		if ancestor:IsA("Model") and ancestor:FindFirstChildOfClass("Humanoid") then
+			return ancestor
+		end
+		ancestor = ancestor.Parent
+	end
+	return nil
+end
+
 local function rayExcept(excluded: { Instance }): RaycastParams
 	local ray = RaycastParams.new()
 	ray.FilterType = Enum.RaycastFilterType.Exclude
@@ -92,6 +122,8 @@ end
 function CombatService.Start()
 	local folder = ReplicatedStorage:WaitForChild(Remotes.FOLDER_NAME)
 	local shoot = folder:WaitForChild(Remotes.COMBAT_FIRE) :: RemoteEvent
+	local reloadIntent = folder:WaitForChild(Remotes.REQUEST_RELOAD) :: RemoteEvent
+	local stanceIntent = folder:WaitForChild(Remotes.REQUEST_STANCE) :: RemoteEvent
 	local shot = folder:WaitForChild(Remotes.COMBAT_SHOT) :: RemoteEvent
 	local carryChanged = folder:WaitForChild(Remotes.CARRY_CHANGED) :: RemoteEvent
 	local drops = Instance.new("Folder")
@@ -114,6 +146,17 @@ function CombatService.Start()
 		state.ammo = state.weapon.magazine
 		state.reloadsAt = 0
 		updateAmmo(state)
+	end
+
+	-- Starts the server reload timer; a later reload or respawn invalidates this callback via the deadline.
+	local function startReload(player: Player, state: Loadout, selected: WeaponState, now: number)
+		local deadline = now + selected.weapon.reload
+		selected.reloadsAt = deadline
+		task.delay(selected.weapon.reload, function()
+			if loadouts[player] == state and selected.reloadsAt == deadline then
+				reset(selected)
+			end
+		end)
 	end
 
 	local function dropGifts(player: Player, position: Vector3)
@@ -207,12 +250,16 @@ function CombatService.Start()
 	end
 
 	-- Builds the blaster tools for the given keys into the backpack (server-owned tools; clients send intents).
+	-- keys are inventory stack keys (weapon at a rarity); one tool per blaster type.
 	local function issue(state: Loadout, backpack: Instance, keys: { string })
-		for _, weaponKey in keys do
-			local weapon = config.Weapons[weaponKey]
-			if not weapon then
+		local issued = {}
+		for _, stackKey in keys do
+			local weaponKey, stackRarity = ItemCatalog.Parse(config.Weapons, config.RarityOrder, stackKey)
+			local weapon = weaponKey and (config.Weapons :: any)[weaponKey]
+			if not weaponKey or not weapon or issued[weaponKey] then
 				continue
 			end
+			issued[weaponKey] = true
 			-- Uploaded mesh template if present, else the Christmas blaster proxy (WeaponModels).
 			local tool = WeaponModels.Create(weapon.visualId)
 			tool.Name = weapon.label
@@ -236,8 +283,11 @@ function CombatService.Start()
 					part.Massless = true
 				end
 			end
+			-- Rarity is server-owned and comes from the inventory stack (per-item rarity).
+			local rarity = stackRarity or "Common"
+			tool:SetAttribute("Rarity", rarity)
 			local weaponState: WeaponState =
-				{ tool = tool, weapon = weapon, ammo = weapon.magazine, reloadsAt = 0 }
+				{ tool = tool, weapon = weapon, ammo = weapon.magazine, reloadsAt = 0, rarity = rarity }
 			state.weapons[tool] = weaponState
 			updateAmmo(weaponState)
 			tool.Parent = backpack
@@ -327,10 +377,29 @@ function CombatService.Start()
 			weapons = {},
 			nextShot = 0,
 			nextIntent = 0,
+			nextReloadIntent = 0,
+			nextStanceIntent = 0,
 			protectedUntil = os.clock() + config.SpawnProtection,
 		}
 		loadouts[player] = state
 		issue(state, backpack, equipmentFor(player))
+
+		-- Switching away cancels a reload in progress (the deadline guard drops its timer); drawing an
+		-- empty blaster starts its reload, so a cancelled reload never leaves a blaster stuck empty.
+		character.ChildRemoved:Connect(function(child)
+			local selected = loadouts[player] == state and child:IsA("Tool") and state.weapons[child]
+			if selected and selected.reloadsAt > 0 then
+				selected.reloadsAt = 0
+				updateAmmo(selected)
+			end
+		end)
+		character.ChildAdded:Connect(function(child)
+			local selected = loadouts[player] == state and child:IsA("Tool") and state.weapons[child]
+			if selected and selected.reloadsAt == 0 and selected.ammo <= 0 then
+				startReload(player, state, selected, os.clock())
+				updateAmmo(selected)
+			end
+		end)
 
 		local shield = Instance.new("ForceField")
 		shield.Name = "GGESpawnProtection"
@@ -379,6 +448,53 @@ function CombatService.Start()
 		end
 	end)
 
+	-- Manual reload intent (R / ButtonX / touch): zero arguments, rate-limited, only for the equipped,
+	-- owned blaster of a living current character that is not already full or reloading. It reuses the
+	-- same server timer as the empty-magazine reload, so stale callbacks stay guarded by the deadline.
+	reloadIntent.OnServerEvent:Connect(function(player: Player, ...: unknown)
+		local state = loadouts[player]
+		local now = os.clock()
+		if not state or select("#", ...) ~= 0 or now < state.nextReloadIntent then
+			return
+		end
+		state.nextReloadIntent = now + config.ReloadIntentInterval
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if not character or state.character ~= character or not humanoid or humanoid.Health <= 0 then
+			return
+		end
+		local equipped = character:FindFirstChildOfClass("Tool")
+		local selected = equipped and state.weapons[equipped]
+		if not selected or selected.reloadsAt > 0 or selected.ammo >= selected.weapon.magazine then
+			return
+		end
+		startReload(player, state, selected, now)
+		updateAmmo(selected)
+	end)
+
+	-- Stance intent (sprint / crouch / none): one validated string, rate-limited, for the living current
+	-- character. The server stores it on the character; ExtractionService applies the speed and this
+	-- service the crouch spread, so the client never sets its own speed.
+	stanceIntent.OnServerEvent:Connect(function(player: Player, stance: unknown, ...: unknown)
+		local state = loadouts[player]
+		local now = os.clock()
+		if
+			not state
+			or select("#", ...) ~= 0
+			or not StancePolicy.Valid(stance)
+			or now < state.nextStanceIntent
+		then
+			return
+		end
+		state.nextStanceIntent = now + config.Stance.INTENT_INTERVAL
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if not character or state.character ~= character or not humanoid or humanoid.Health <= 0 then
+			return
+		end
+		character:SetAttribute("GGEStance", if stance == "none" then nil else stance)
+	end)
+
 	shoot.OnServerEvent:Connect(function(player: Player, direction: unknown, ...: unknown)
 		local state = loadouts[player]
 		local now = os.clock()
@@ -418,20 +534,24 @@ function CombatService.Start()
 
 		local equipped = character:FindFirstChildOfClass("Tool")
 		local selected = equipped and state.weapons[equipped]
+		if selected and selected.reloadsAt == 0 and selected.ammo <= 0 then
+			startReload(player, state, selected, now)
+			updateAmmo(selected)
+			return
+		end
 		if not selected or selected.reloadsAt > 0 or selected.ammo <= 0 then
 			return
 		end
 		local weapon = selected.weapon
+		-- Firing ends a sprint; crouching tightens pellet spread.
+		local stance = StancePolicy.Read(character:GetAttribute("GGEStance"))
+		if stance == "sprint" then
+			character:SetAttribute("GGEStance", nil)
+		end
 		state.nextShot = now + weapon.interval
 		selected.ammo -= 1
 		if selected.ammo == 0 then
-			local deadline = now + weapon.reload
-			selected.reloadsAt = deadline
-			task.delay(weapon.reload, function()
-				if loadouts[player] == state and selected.reloadsAt == deadline then
-					reset(selected)
-				end
-			end)
+			startReload(player, state, selected, now)
 		end
 		updateAmmo(selected)
 
@@ -439,12 +559,15 @@ function CombatService.Start()
 		local up = if math.abs(direction.Y) > 0.99 then Vector3.zAxis else Vector3.yAxis
 		local aim = CFrame.lookAt(Vector3.zero, direction.Unit, up)
 		local rotation = random:NextNumber(0, 2 * math.pi)
-		local spread = math.tan(math.rad(weapon.spreadDegrees))
+		local spread = math.tan(math.rad(StancePolicy.Spread(weapon.spreadDegrees, stance, config.Stance)))
 		local ray = rayExcept({ character, drops, presentFolder })
 		local endpoints: { Vector3 } = {}
+		local impacts: { { normal: Vector3, kind: string } } = {}
 		local damaged = false
 		-- Presentation only: "break" > "shield" > "health", so clients can show shield hits distinctly.
 		local hitKind: string? = nil
+		-- Server-confirmed damage per target (shield absorbed + health lost), for damage numbers.
+		local dealt: { [Model]: { damage: number, kind: string, headshot: boolean } } = {}
 		for index = 1, weapon.projectiles do
 			local heading = aim.LookVector
 			if index > 1 then
@@ -456,7 +579,9 @@ function CombatService.Start()
 			local cast = heading * weapon.range
 			local hit = Workspace:Raycast(origin, cast, ray)
 			endpoints[index] = if hit then hit.Position else origin + cast
-			local model = hit and hit.Instance:FindFirstAncestorOfClass("Model")
+			local impact = { normal = if hit then hit.Normal else Vector3.zero, kind = "surface" }
+			impacts[index] = impact
+			local model = hit and hitCharacter(hit.Instance)
 			local target = model and model:FindFirstChildOfClass("Humanoid")
 			local targetRoot = model and model:FindFirstChild("HumanoidRootPart")
 			if
@@ -470,11 +595,16 @@ function CombatService.Start()
 				local targetPlayer = Players:GetPlayerFromCharacter(model)
 				local targetState = targetPlayer and loadouts[targetPlayer]
 				local eligible = if targetPlayer
-					then targetPlayer ~= player and targetState ~= nil and now >= targetState.protectedUntil
+					then targetPlayer ~= player
+						and targetState ~= nil
+						and targetState.character == model
+						and now >= targetState.protectedUntil
 					else model.Parent == Workspace and model:GetAttribute("GGE_Villain") == true
 				if eligible then
 					-- Player shields absorb damage before health.
-					local amount, absorbed, broken = weapon.damage, 0, false
+					local headshot = isHead(hit.Instance :: BasePart)
+					local amount = DamageModel.Hit(weapon :: any, config.Rarity, selected.rarity, headshot)
+					local absorbed, broken = 0, false
 					if targetPlayer and shields then
 						amount, absorbed, broken = shields.Absorb(targetPlayer, amount)
 					end
@@ -488,6 +618,21 @@ function CombatService.Start()
 						end
 					end
 					damaged = absorbed > 0 or target.Health < before or damaged
+					local lost = absorbed + math.max(0, before - target.Health)
+					if lost > 0 then
+						local entry = dealt[model] or { damage = 0, kind = "health", headshot = false }
+						entry.damage += lost
+						entry.headshot = entry.headshot or headshot
+						if broken then
+							entry.kind = "break"
+						elseif absorbed > 0 and entry.kind ~= "break" then
+							entry.kind = "shield"
+						end
+						dealt[model] = entry
+					end
+					if lost > 0 then
+						impact.kind = if broken then "break" elseif absorbed > 0 then "shield" else "health"
+					end
 					if broken then
 						hitKind = "break"
 					elseif absorbed > 0 and hitKind ~= "break" then
@@ -498,8 +643,29 @@ function CombatService.Start()
 				end
 			end
 		end
-		Noise.Emit(origin, nil, 1)
-		shot:FireAllClients(player.UserId, weapon.visualId, origin, endpoints, damaged, hitKind)
+		Noise.Emit(origin, player, 1)
+		local hits = {}
+		for model, entry in dealt do
+			if model:GetAttribute("GGE_Villain") == true then
+				Noise.Emit(origin, player, nil, model)
+			end
+			table.insert(hits, {
+				target = model,
+				damage = math.floor(entry.damage + 0.5),
+				kind = entry.kind,
+				headshot = entry.headshot,
+			})
+		end
+		shot:FireAllClients(
+			player.UserId,
+			weapon.visualId,
+			origin,
+			endpoints,
+			damaged,
+			hitKind,
+			hits,
+			impacts
+		)
 	end)
 end
 

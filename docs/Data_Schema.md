@@ -59,3 +59,11 @@ Pure transactions live in `src/shared/Expedition/Inventory.luau`; tunables are i
 - **Fallbacks:** a profile that is locked elsewhere, unreadable or unavailable gives a temporary profile that is never saved.
 - **Store guard:** the store name is asserted to be `GGE_Profiles_DEV_v1`, and the ASCENSION place id is refused.
 - **Unpublished Studio files** have no DataStore access, so the same transforms run against an in-memory store and the log says so.
+
+## Profile v3 and inventory v2 (CC02)
+
+- The profile v2 migration upgrades the embedded inventory version and preserves progression, stash, loadout, expedition escrow and the session lock.
+- A plain weapon key keeps its configured default rarity. Other rarities use the canonical `<weapon>@<Rarity>` stack key. Existing keys keep their meaning.
+- The server rolls provisional world-drop odds and rarity weights. Finds remain unsecured until extraction.
+- The profile store name stays `GGE_Profiles_DEV_v1`.
+- Loadouts and automatic deployment select one stack per blaster type. A find matching a deployed blaster stays unsecured until extraction, when its exact rarity can be selected from the stash.

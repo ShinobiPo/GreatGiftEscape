@@ -16,6 +16,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared.Config.GameConfig)
 local Combat = require(Shared.Config.Combat)
+local ItemCatalog = require(Shared.Expedition.ItemCatalog)
 local Expedition = require(Shared.Config.Expedition)
 local config = require(Shared.Config.Persistence)
 local Profile = require(Shared.Persistence.Profile)
@@ -32,7 +33,8 @@ type Backend = {
 type Session = { profile: Profile, saveable: boolean, loaded: boolean, saving: boolean, coins: boolean }
 
 local S = Expedition :: any
-local items = Combat.Weapons
+-- Valid inventory keys: every blaster at every rarity (per-item rarity, inventory v2).
+local items = ItemCatalog.Build(Combat.Weapons, Combat.RarityOrder)
 local job = if game.JobId ~= "" then game.JobId else "studio-" .. HttpService:GenerateGUID(false)
 local sessions: { [Player]: Session } = {}
 local waiters: { [Player]: { thread } } = {}

@@ -99,7 +99,9 @@ function Inventory.Validate(record: unknown, settings: Settings, items: { [strin
 end
 
 -- Load path: a valid record is kept; a missing record (new player, or data version 1 which had no
--- inventory) becomes the starter record. Anything else is rejected so callers never overwrite data.
+-- inventory) becomes the starter record. Inventory v1 → v2 (per-item rarity): v1 keys are plain weapon
+-- keys, which v2 reads as each blaster's default rarity, so only the version changes; the result must
+-- still validate. Anything else is rejected so callers never overwrite data.
 function Inventory.Migrate(record: unknown, settings: Settings, items: { [string]: any }): Record?
 	if record == nil then
 		return Inventory.New(settings)
@@ -107,10 +109,17 @@ function Inventory.Migrate(record: unknown, settings: Settings, items: { [string
 	if Inventory.Validate(record, settings, items) then
 		return record :: Record
 	end
+	if type(record) == "table" and (record :: any).version == 1 and settings.INVENTORY_VERSION == 2 then
+		local upgraded = table.clone(record :: any)
+		upgraded.version = 2
+		if Inventory.Validate(upgraded, settings, items) then
+			return upgraded :: Record
+		end
+	end
 	return nil
 end
 
--- Loadout keys: unique, known, at most LOADOUT_SLOTS, owned in the stash. Only while home.
+-- Loadout keys: one rarity per weapon, known, at most LOADOUT_SLOTS, owned in the stash. Only while home.
 function Inventory.SetLoadout(
 	record: Record,
 	keys: unknown,
@@ -138,67 +147,74 @@ function Inventory.SetLoadout(
 		if type(key) ~= "string" or items[key] == nil then
 			return false, "item"
 		end
-		if seen[key] then
+		local weapon = items[key].weapon
+		if seen[weapon] then
 			return false, "duplicate"
 		end
 		if (record.stash[key] or 0) < 1 then
 			return false, "not owned"
 		end
-		seen[key] = true
+		seen[weapon] = true
 		loadout[index] = key
 	end
 	record.loadout = loadout
 	return true, nil
 end
 
--- Loadout items the player still owns; if none, owned stash items fill the slots (sorted, so it is
--- deterministic) before a recovery kit is needed.
-local function usable(record: Record, settings: Settings): { string }
-	local out = {}
+-- Add one carried or owned stack per hotbar weapon. Honor existing picks first, then
+-- use stable stack order for fallback items and finds.
+local function appendEquipment(
+	out: { string },
+	seen: { [string]: boolean },
+	counts: Counts,
+	preferred: { string },
+	items: { [string]: any }
+)
+	local remaining = {}
+	for key, count in counts do
+		if count > 0 then
+			table.insert(remaining, key)
+		end
+	end
+	table.sort(remaining)
+	for _, keys in { preferred, remaining } do
+		for _, key in keys do
+			local entry = items[key]
+			if entry and (counts[key] or 0) > 0 and not seen[entry.weapon] then
+				seen[entry.weapon] = true
+				table.insert(out, key)
+			end
+		end
+	end
+end
+
+local function usable(record: Record, settings: Settings, items: { [string]: any }): { string }
+	local out, seen = {}, {}
 	for _, key in record.loadout do
-		if (record.stash[key] or 0) > 0 and not table.find(out, key) then
+		local entry = items[key]
+		if entry and (record.stash[key] or 0) > 0 and not seen[entry.weapon] then
+			seen[entry.weapon] = true
 			table.insert(out, key)
 		end
 	end
 	if #out == 0 then
-		local owned = {}
-		for key, count in record.stash do
-			if count > 0 then
-				table.insert(owned, key)
-			end
-		end
-		table.sort(owned)
-		for index = 1, math.min(#owned, settings.LOADOUT_SLOTS) do
-			table.insert(out, owned[index])
-		end
+		appendEquipment(out, seen, record.stash, {}, items)
+	end
+	while #out > settings.LOADOUT_SLOTS do
+		table.remove(out)
 	end
 	return out
 end
 
--- What the player should hold right now (in loadout order while home).
-function Inventory.Equipment(record: Record, settings: Settings): { string }
-	local out = {}
+-- A field find of a type already in hand stays in escrow and can be equipped after extraction.
+function Inventory.Equipment(record: Record, settings: Settings, items: { [string]: any }): { string }
 	if record.expedition.active then
-		local seen = {}
-		for _, bucket in { record.expedition.deployed, record.expedition.found } do
-			for _, key in record.loadout do
-				if (bucket[key] or 0) > 0 and not seen[key] then
-					seen[key] = true
-					table.insert(out, key)
-				end
-			end
-			for key, count in bucket do
-				if count > 0 and not seen[key] then
-					seen[key] = true
-					table.insert(out, key)
-				end
-			end
-		end
+		local out, seen = {}, {}
+		appendEquipment(out, seen, record.expedition.deployed, record.loadout, items)
+		appendEquipment(out, seen, record.expedition.found, {}, items)
 		return out
 	end
-	for _, key in usable(record, settings) do
-		table.insert(out, key)
-	end
+	local out = usable(record, settings, items)
 	if #out == 0 then
 		table.insert(out, settings.RECOVERY_ITEM) -- issued by Deploy as a recovery kit if still empty
 	end
@@ -207,12 +223,12 @@ end
 
 -- Starts an expedition: escrows one of each usable loadout item. A player who owns no blaster at all
 -- receives a recovery kit first. Returns the expedition id, or nil if already deployed.
-function Inventory.Deploy(record: Record, settings: Settings): (number?, Counts?)
+function Inventory.Deploy(record: Record, settings: Settings, items: { [string]: any }): (number?, Counts?)
 	if record.expedition.active then
 		return nil, nil
 	end
 	local deployed: Counts = {}
-	for _, key in usable(record, settings) do
+	for _, key in usable(record, settings, items) do
 		record.stash[key] -= 1
 		deployed[key] = 1
 	end

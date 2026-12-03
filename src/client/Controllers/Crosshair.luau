@@ -1,8 +1,9 @@
 --!strict
 -- Weapon-specific dynamic crosshair (client presentation only). North Star: dot inside a settling ring;
 -- Gingerbread Breaker: wide scatter ring with four pellet ticks; Jingle Blitz: tight four-line cross.
--- The gap blooms on each shot and while moving, then settles. Follows the mouse on desktop and sits at
--- the screen centre on touch, where shots aim along the camera.
+-- The gap blooms on each shot and while moving (four diagonal ticks join the cross), then settles;
+-- ADS tightens it with shorter arms. A thin bar under the reticle shows reload progress.
+-- Sizes scale with the viewport height (1080p reference). AimPoint owns viewport coordinates.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -11,6 +12,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local config = require(Shared.Config.Combat)
+local AimPoint = require(script.Parent.AimPoint)
 
 local Crosshair = {}
 
@@ -64,6 +66,20 @@ function Crosshair.Start()
 		bar(root, UDim2.fromOffset(8, 2)),
 		bar(root, UDim2.fromOffset(8, 2)),
 	}
+	local ticks = {}
+	for index = 1, 4 do
+		local tick = bar(root, UDim2.fromOffset(2, 5))
+		tick.Rotation = 45 + 90 * index
+		ticks[index] = tick
+	end
+	local progressTrack = bar(root, UDim2.fromOffset(36, 3))
+	progressTrack.BackgroundColor3 = Color3.fromHex("111C2B")
+	progressTrack.BackgroundTransparency = 0.4
+	local progressFill = Instance.new("Frame")
+	progressFill.BorderSizePixel = 0
+	progressFill.BackgroundColor3 = Color3.fromHex("FFD27A")
+	progressFill.Parent = progressTrack
+	local reloadStarted = 0
 	local dot = bar(root, UDim2.fromOffset(3, 3))
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(1, 0)
@@ -91,7 +107,9 @@ function Crosshair.Start()
 		local visual = weapon and (config.Visuals :: any)[weapon.visualId]
 		local spec = visual and visual.crosshair
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-		local visible = spec ~= nil and humanoid ~= nil and humanoid.Health > 0
+		-- CombatCamera publishes the aim mode: the scope has its own reticle; ADS tightens the gap.
+		local aim = player:GetAttribute("GGEAim")
+		local visible = spec ~= nil and humanoid ~= nil and humanoid.Health > 0 and aim ~= "scope"
 		if visible ~= shown then
 			shown = visible
 			root.Visible = visible
@@ -103,28 +121,63 @@ function Crosshair.Start()
 			return
 		end
 		local camera = Workspace.CurrentCamera
-		local where = if UserInputService.MouseEnabled and not UserInputService.TouchEnabled
-			then UserInputService:GetMouseLocation()
-			elseif camera then camera.ViewportSize / 2
-			else Vector2.zero
+		if not camera then
+			return
+		end
+		local where = AimPoint.ScreenPoint(camera)
 		root.Position = UDim2.fromOffset(where.X, where.Y)
+		local style = spec.style
+		local scale = math.clamp(camera.ViewportSize.Y / 1080, 0.8, 1.4)
 		local moving = humanoid and humanoid.MoveDirection.Magnitude > 0.1
-		local gap = spec.gap + bloom + (if moving then spec.gap * 0.35 else 0)
+		local gap = math.min(spec.maxGap, spec.gap + bloom + (if moving then spec.gap * 0.35 else 0))
+		local ads = aim == "ads"
+		if ads then
+			gap *= config.Camera.ADS_RETICLE_SCALE
+		end
+		gap *= scale
 		local reloading = tool and tool:GetAttribute("Reloading")
 		local alpha = if reloading then 0.65 else 0
-		local style = spec.style
+		-- Reload progress (presentation only, timed from the server's Reloading flag).
+		if reloading and reloadStarted == 0 then
+			reloadStarted = os.clock()
+		elseif not reloading then
+			reloadStarted = 0
+		end
+		progressTrack.Visible = reloading == true
+		if reloading then
+			local fraction = math.clamp((os.clock() - reloadStarted) / weapon.reload, 0, 1)
+			progressFill.Size = UDim2.fromScale(fraction, 1)
+			progressTrack.Position = UDim2.fromOffset(0, gap + 16 * scale)
+		end
+		-- Movement / bloom: diagonal ticks just outside the gap. ADS keeps them as small chevrons hugging
+		-- the tightened gap around the centre dot (reference sheet 2).
+		local expanded = style ~= "ring" and (ads or moving or bloom > 1)
+		local long = math.floor((if style == "ring" then 5 elseif ads then 8 else 12) * scale + 0.5)
+		-- Cross arms start at the gap (a clear space around the dot); ring ticks sit on the ring.
+		local armCentre = if style == "ring" then gap else gap + long / 2
+		for index, tick in ticks do
+			local angle = math.rad(45 + 90 * index)
+			local reach = if ads then gap + long * 0.8 else gap * 0.9 + 4 * scale
+			tick.Visible = expanded == true
+			tick.Position = UDim2.fromOffset(math.cos(angle) * reach, math.sin(angle) * reach)
+			tick.Size = UDim2.fromOffset(2, math.floor(5 * scale + 0.5))
+			tick.BackgroundTransparency = alpha
+		end
 		-- Arms: up, down, left, right.
-		local offsets =
-			{ Vector2.new(0, -gap), Vector2.new(0, gap), Vector2.new(-gap, 0), Vector2.new(gap, 0) }
+		local offsets = {
+			Vector2.new(0, -armCentre),
+			Vector2.new(0, armCentre),
+			Vector2.new(-armCentre, 0),
+			Vector2.new(armCentre, 0),
+		}
 		for index, arm in arms do
 			local offset = offsets[index]
 			arm.Position = UDim2.fromOffset(offset.X, offset.Y)
 			arm.Visible = style ~= "dot"
 			arm.BackgroundTransparency = alpha
-			local long = if style == "ring" then 5 else 9
 			arm.Size = if index <= 2 then UDim2.fromOffset(2, long) else UDim2.fromOffset(long, 2)
 		end
-		dot.Visible = style ~= "cross"
+		dot.Visible = true -- every reticle keeps a centre dot
 		dot.BackgroundTransparency = alpha
 		ring.Visible = style ~= "cross"
 		local diameter = gap * 2 + (if style == "ring" then 0 else 6)

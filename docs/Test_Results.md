@@ -1152,3 +1152,139 @@ Studio Server + 2 Clients ran the unpublished Depot preview with in-memory profi
 | Cross-client sleigh and elf | Both clients sampled the local animation driven by the replicated beacon. Sleigh descended from Y 36.6 / 40.7 to about 13, the elf cycled down to Y 1.7 / 1.2, and both clients observed ascent and cleanup after payout. |
 
 Hosted CI required a whitespace-only StyLua adjustment after the live run. The formatted CombatService matched Studio Edit byte-for-byte (16,447 bytes, SHA-256 `E35B634B44E112891D235D97D11AA0CABDBBD46EFDDB25EF0A14A4963F84A69E`). The temporary fixture was removed before the final preview save. The previous preview and evidence remain in the CC02 recovery directory. Outpost wall traversal and matched client/server performance sampling remain open from the earlier recovery.
+
+## CC02 combat experience C1–C3, PR #72 @ 736cbe9 (CLAUDE-RUN, 2026-11-24)
+
+Isolated preview `GreatGiftEscape/places/GGE_CombatPreview_736cbe9.rbxl` (SHA-256 `EDB065252FDE7EE2E0EFDBE5B8ADAE826AA5FDC33272C20D7D88A18903904B47`), copied from the validated Depot preview (`B5240D56…3CEB`, hash re-checked before copy). All changed scripts were synced and matched the branch by length + rolling hash. The CombatCamera StyLua re-wrap was re-synced (10,788 bytes, hash 1650472325) before save. Solo Play, one client, desktop mouse/keyboard.
+
+| Check | Method | Result |
+|---|---|---|
+| Outpost, armed | UI | Mode `off`, cursor Default: no combat camera in the safe zone |
+| Deployed hip | UI | Mode `hip`, shoulder offset applied, LockCenter, CameraRelative, camera distance 10.4 studs (fixed framing) |
+| ADS | UI (right-mouse hold) | FOV 55, reticle gap scaled by 0.55; release returns to hip |
+| North Star scope | UI | FOV 22, festive scope overlay on, crosshair hidden, local character hidden; exit restores FOV 70 and removes overlay |
+| Semi-auto | UI | North Star 2.2 s hold fired 1 shot (4 → 3) |
+| Auto | UI | Jingle Blitz (StockingSMG) 1.0 s hold fired 7 shots (12 → 5) |
+| Manual reload | UI (R) | Reloading set, finished after 1.72 s, magazine full |
+| Reload at full | UI (R) | Rejected (no reload) |
+| Reload with arguments | Remote | `RequestReload("hack")` rejected |
+| Reload burst | Remote | 5 valid intents: one reload started, no error |
+| Death/respawn | Server kill + Client read | After respawn in the Outpost: mode off, MouseBehavior Default, RotationType MovementRelative, FOV 70, zoom range 0.5–128, CameraOffset 0 |
+
+Pure tests: `tests/camera-policy.luau` (modes, Blend bounds, config sanity) runs in CI alongside `tests/aim-mode.luau`.
+
+NOT VERIFIED: weapon switch while scoped or reloading; touch AIM/R buttons and gamepad L2/X on real devices; multiplayer combat regression (hit, safe zone, extraction interrupt) with the new camera; HUD panels showing through the scope lens; performance; founder feel approval. The interrupted 3-client session confirmed spaced deploy spawns and cross-client extraction notices but not the damage interrupt (P1 shots did not register; cause not investigated).
+
+## CC02 combat reference pass, PR #72 @ 27181bc (CLAUDE-RUN, 2026-11-24)
+
+Scope: founder reference sheet ([[Combat_Experience]]). Isolated preview `GreatGiftEscape/places/GGE_CombatPreview_27181bc.rbxl`, SHA-256 `72D85639857FE11E08D92DB9E04E8E2742AC9805256F3CAEB06B65FD834DD88F`. It was saved from the same isolated copy, with the test dummy removed before save. All 14 changed scripts matched the branch by length and rolling hash. CI green at `27181bc`, including the new `tests/stance-policy.luau` and the updated `tests/weapon-pose.luau`. The test used solo Play with one client on desktop. The R15 dummy was server-spawned and marked as a villain.
+
+| Check | Method | Result |
+|---|---|---|
+| Hip framing | UI + screenshot | Camera 8.5 studs with offset (2.5, 1.1, 0). Character on the left and larger, comparable to the reference. Founder feel NOT VERIFIED |
+| Scope | UI (RMB, North Star) + screenshot | Clean hairline reticle, dark edge and surround, HUD screens hidden, `4 / 4` ammo readout |
+| Switch while scoped | UI (key 1 with RMB held) | Mode ADS, scope off, HUD restored, character visible |
+| Reload cancel on swap | UI (R then key 2) | Reloading false, ammo kept at 8; no refill 2 s later (stale timer guarded) |
+| Empty blaster on draw | Remote + UI | Empty → stow cancels reload → redraw starts reload → full after 1.8 s |
+| Reload progress | Screenshot | Gold bar under the reticle, dimmed reticle, reload tilt pose |
+| Damage numbers | UI + client read | Dummy 1000 → 920 for 4 hits. Four `GGEDamageNumber` billboards created, text `20`, plus `GGETargetBar`. Visual NOT VERIFIED: the Studio capture tool rendered no BillboardGui, including a plain red probe |
+| Sprint | UI (Shift+W) | Server stance `sprint`, WalkSpeed 19.0 (cap 20 − 1), FOV 76 |
+| Fire cancels sprint | UI (hold LMB with Shift held) | Stance cleared, WalkSpeed 16 |
+| Crouch | UI (C) + screenshot | Stance `crouch`, WalkSpeed 8.8, bent-knee pose on the AnimationConstraint rig after fix `27181bc`, lowered view |
+| Stance exploits | Remote | `"fly"`, extra argument and number rejected; a client-set attribute leaves the server at WalkSpeed 16 |
+| Touch layout | UI (forced flag) + screenshot | FIRE (104 px), AIM, RELOAD, SPRINT and CROUCH arc on the right; active stance outlined gold. Real touch input NOT VERIFIED |
+
+Fixed during the run: billboards are now parented to PlayerGui, and the crouch pose accepts AnimationConstraint joints.
+
+NOT VERIFIED:
+- Multiplayer: shield break, PvP damage numbers, target flash seen by observers, safe zone, extraction interrupt and the PR #71 Depot boundary fix under the new code.
+- Real mobile and gamepad devices.
+- Damage-number visuals.
+- Performance.
+- Founder feel approval.
+
+### Multiplayer regression, Server + 2 Clients @ 27181bc (CLAUDE-RUN, 2026-11-24)
+
+The founder started the session from the combat preview. The server ran on the in-memory profile store: "DataStore unavailable … nothing persists", so no live data was used. Players were moved by client-side steps under the movement cap; server-side teleports were reverted by MovementGuard.
+
+| Check | Method | Result |
+|---|---|---|
+| Outpost blocks fire | Remote (P1 → P2, both inside the Outpost) | Ammo stayed 12/12; P2 at 100 HP; P1 camera mode `off` |
+| Deploy | Server | P1 at D13, P2 at D08 (`deploy … at` log lines) |
+| PvP hit inside the Depot | Remote, 33 studs apart in the South Courtyard | 2 accepted shots (rate limit applied to the third): P2 100 → 61 (2 × 20, then regen) |
+| Shooter damage numbers | Client read (P1) | Two `GGEDamageNumber` labels `20` and a `GGETargetBar` were created |
+| Observer feedback | Client read (P2) | 2 CombatShot v2 events with a 1-entry `hits` list, 2 target flashes, 0 damage numbers (shooter only) |
+| Crouch replication | UI (P2 presses C) + client read (P1) | P1 sees P2 stance `crouch`; P2's knee transform −31° → −125° on P1's screen |
+| Elimination | Remote | P2 reached 0 HP; log "eliminated -2 lost Jingle Blitz, North Star" |
+| Respawn cleanup | Client read (P2) | Outpost spawn (0, 4, 108); aim off, stance cleared, MouseBehavior Default, FOV 70, offset 0, scope off |
+| Server output | Console | No errors |
+
+The PR #71 Depot boundary fix (`inArena` in CombatService) is unchanged in the diff. Fire from the Outpost stayed blocked, and shots inside the Depot still registered.
+
+The shield break and extraction interrupt were not covered in this session; the follow-up run below covers them. Visual capture of observer effects remains NOT VERIFIED.
+
+### Shield break and contested extraction, Server + 2 Clients @ 75ea7a2 (CLAUDE-RUN, 2026-11-24)
+
+New: `Server/Services/DevHooks`, a ServerStorage BindableFunction. It is created only when `RunService:IsStudio()`, the place is marked `GGE_DevPlace` and the place is not ASCENSION. There is no remote. It grants coins (max 1000) or Standard gifts (max 5) for QA. A bad player argument returned `bad player`.
+
+The founder restarted the session. In-memory store; preview `GreatGiftEscape/places/GGE_CombatPreview_75ea7a2.rbxl`, SHA-256 `F1C95E73A20552B0D8C9AEB89348619B8030468D347470EFE35E0580E947192C`, Studio sources byte-matched to the branch. CI green at `75ea7a2`.
+
+| Check | Result |
+|---|---|
+| Shield purchase | Hook +100 coins; P2 bought a Light Shield through the shop remote (equipped 50/50; 60 coins left) |
+| Shield absorb | A villain catch absorbed 25 into the shield (log "damage 0, health 100"); P1 shot 1 took the shield 25 → 5 (`hit`) |
+| Shield break | P1 shot 2: `broken` event, P2 HUD shield row hidden, "Your shield broke!" notice, P2 edge flash at break thickness 34 |
+| Shooter feedback | Kinds shield → break → health; numbers 20 (cyan), 20 (cyan), 20 (yellow); `ShieldBroken` pop created |
+| Contested extraction | P2 carried 1 gift at the South Courtyard pad, channeling; a P1 hit at ~24% → `cancelled` and "Extraction interrupted: you took damage!" Gift kept (1/5), coins unchanged (60) |
+| Uncontested retry | Completed after 47 s; "Extracted 1 gifts. +5 coins." (60 → 65); flown home to (0, 4, 108); gear secured |
+
+NOT VERIFIED: visual capture of observer effects, real devices, founder feel.
+
+## CC02 reference sheet 2 gaps, PR #72 @ ebbb526 (CLAUDE-RUN, 2026-11-24)
+
+Preview `GreatGiftEscape/places/GGE_CombatPreview_ebbb526.rbxl`, SHA-256 `456C4657F6EA306A147921B5C8BE6B3F88379C344A9BE03ACD39910909A796EB`. The test dummy was removed before save. HudController, Crosshair, WeaponFX and CombatCamera byte-matched to the branch. CI green at `ebbb526`. Solo Play on desktop.
+
+| Gap | Change | Evidence |
+|---|---|---|
+| ADS crosshair chevrons | Diagonal ticks stay in ADS around the centre dot. Cross arms now start at the gap, so there is clear space around the dot in hip and ADS | Element read in hip: 11 px arms centred at ±11, 3 px dot. In ADS: 7 px arms at ±7, four diagonal ticks at ±6, dot. Screenshots of both |
+| Weapon name under ammo | `AmmoReadout` panel left of the hotbar: magazine in large type with the weapon name underneath (reserve ammo deferred) | Screenshot shows "12 / 12" / "JINGLE BLITZ", then "9 / 12" after firing |
+| Target bar inside the scope | Damage numbers and the target bar moved from BillboardGuis to a screen-space overlay (`GGEDamage`, DisplayOrder 7, above the scope), projected each frame | Hip screenshot: yellow "20" and red bar above the dummy. Scope screenshot: "55" and red bar above the head inside the lens. This replaces the earlier billboard NOT VERIFIED |
+
+NOT VERIFIED: real devices and founder feel.
+
+## CC02 blaster damage, headshots and rarity, PR #72 @ 8c3c451 (CLAUDE-RUN, 2026-11-24)
+
+Founder direction:
+- North Star deals far more damage than the other blasters.
+- A North Star headshot is an instant elimination.
+- Other blasters' damage depends on blaster type and rarity.
+
+Implementation:
+- `Shared/Combat/DamageModel` (pure): damage = base × rarity multiplier, then a headshot multiplier, or the lethal amount for headshot-lethal blasters.
+- Head hits are the Head part or a hat/hair accessory welded to it.
+- Rarity tiers: Common ×1, Uncommon ×1.1, Rare ×1.2, Epic ×1.3, Legendary ×1.45.
+- Blasters carry a server-set `Rarity` tool attribute. Defaults: Jingle Blitz Common, Gingerbread Breaker Uncommon, North Star Rare.
+- Per-item rarity from world pickups is E3: it needs an inventory schema change, which was not made.
+- North Star base damage 55 → 90. `LethalHeadshotDamage` 1000 exceeds Heavy Shield 150 plus 100 health.
+- CombatShot `hits` entries add `headshot`; headshot numbers are larger and orange.
+
+Preview `GreatGiftEscape/places/GGE_CombatPreview_8c3c451.rbxl`, SHA-256 `F9CB4B1CECC370FE32F9DD9D0B9B0EB24AFC2F7A93E45117B8E18EF39BF04AE9`. The four changed scripts byte-matched the branch. CI green at `8c3c451` with `tests/damage-model.luau`, which checks the tier order, North Star ≥ 3× any other projectile, a Common North Star above a Legendary of any other type, a lethal headshot through the Heavy Shield, and a non-lethal SMG headshot.
+
+| Shot (solo Play, villain dummies at 1000 HP) | Server result |
+|---|---|
+| Jingle Blitz (Common) body | 1000 → 980 (20) |
+| Jingle Blitz head | 980 → 950 (30, headshot) |
+| North Star (Rare) body | 1000 → 892 (108) |
+| North Star head | 1000 → 0 (instant elimination, headshot); orange "1000" in the scope screenshot |
+
+NOT VERIFIED:
+- A North Star headshot against a shielded player in live multiplayer; the unit test covers the arithmetic.
+- Gingerbread Breaker pellets in Studio: it is not in the default deploy loadout.
+- Balance feel.
+
+## CC02 recovery and North Star balance (2026-11-24)
+
+- Code checkpoint `211cfb9142d65dbccfa271ed97575016098e7dd3`. [CI #191 passed](https://github.com/ShinobiPo/GreatGiftEscape/actions/runs/45537844455), including all Luau tests, StyLua, Selene, Rojo, the sync payload build, Northpole geometry and docs checks.
+- The North Star uses a provisional base headshot value of 130. Common through Legendary produce 130, 143, 156, 169 and 189 incoming damage. Automated tests use the production shield-state model and verify one hit at 100 health without shields, survival after one hit with 150 shields, and elimination on the second hit at each rarity.
+- Inventory tests cover canonical rarity keys and weighted roll boundaries. Profile tests cover v2 migration with a fresh lock, a subsequent lock takeover, and preservation of coins, stash and deployed escrow.
+- The local sync payload maps 81 scripts across three roots. The isolated RBXL is still the copied baseline. Studio failed to open the isolated file from the shell, so source synchronization in Studio and live multiplayer results are pending. The existing combat preview session was preserved.

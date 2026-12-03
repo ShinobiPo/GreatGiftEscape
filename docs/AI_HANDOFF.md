@@ -63,3 +63,38 @@ source: active Git checkpoint (PR 66), Figma handoff from PR 62
 - The arena patch passed a live Studio Server + 2 Clients session. Depot shots registered, the Outpost blocked firing, a hit cancelled extraction without consuming the one gift or paying coins, and an uncontested retry paid +8 coins and sent the extractor home. Both clients observed sleigh and elf movement. See [[Test_Results]].
 - Updated unpublished founder preview: `GreatGiftEscape/places/GGE_NorthpoleDepot_ClaudePreview.rbxl`, SHA-256 `B5240D561EA1F594BE97D8C283CEF900423FBC0220F5214616E7C497F47C3CEB`. CombatService source was verified in Edit and on the live server. The temporary fixture was removed before save.
 - Outpost traversal and representative performance measurements remain open. The founder-approved map size and next dedicated combat-polish priorities are recorded in [[Current_Sprint]].
+
+## CC02 combat experience foundation (2026-11-24)
+
+- Owner: ChatGPT Command Center, isolated branch `cc02/combat-experience-foundation` based on PR #71 at `271337ef414fdae542d89699491d8cbd80993297`. No changes to existing agent branches. See [[Combat_Experience]] for source audit, implementation scope, next slices and acceptance matrix.
+- Candidate code checkpoint: `292b994e25f8f7ee8f85a96cfd90a935f5499dd5`. Unified aim coordinate policy and camera target helper, reticle and confirmed hit feedback, capped reticle gap, eight pure input assertions wired to CI. No server damage/ammo or persistence changes.
+- Evidence: source inspection and committed candidate; CI pending at note creation, Roblox runtime NOT VERIFIED. Existing validated Depot preview unchanged. Read draft PR check results before claiming CI success.
+- Next: verify exact branch head and CI, take released writer slot, sync into a new copy of the validated Depot preview, test pointer/center projection and run the C1 regression gate. Continue camera/ADS only after baseline candidate passes. Skills: combat-engineer and qa-engineer. No local vault write by CC02; reconcile through existing knowledge workflow.
+- Claude Main 1 update (2026-11-24, head `736cbe9`): C1–C3 implemented on PR #72 — `Shared/Combat/CameraPolicy`, `Client/Controllers/CombatCamera` (shoulder camera, fixed hip/ADS zoom, hold-to-aim, North Star scope, R/ButtonX/touch reload), server `RequestReload` intent in CombatService (zero args, rate-limited, equipped owned weapon, alive, not full/reloading; shared deadline-guarded timer), semi/auto fire modes. Solo Studio evidence in [[Test_Results]]; preview `GGE_CombatPreview_736cbe9.rbxl`. Open: weapon switch during scope/reload, devices, multiplayer regression, HUD-under-scope, founder feel (C4).
+- Claude Main 1 reference pass (2026-11-24, code `27181bc`, CI green): founder reference sheet applied. Changes:
+  - closer hip/ADS framing;
+  - crosshair with centre dot, movement ticks and reload bar;
+  - clean scope that hides the HUD;
+  - CombatShot v2 with server-confirmed per-target damage (numbers, target flash, health bar, shield-break shards and pop);
+  - shield row above health with an edge flash;
+  - four-step reload;
+  - reload cancel on swap, with an empty blaster reloading on draw or fire;
+  - server-validated sprint/crouch (`RequestStance`, `StancePolicy`);
+  - landscape touch controls.
+
+  Preview `GGE_CombatPreview_27181bc.rbxl`. Open: multiplayer regression (needs a Server + 2 Clients session), damage-number visuals, devices, founder feel, and the second reference image. The reference is registered in the vault as `Games/GGE_Combat_Feel_Reference.md`.
+- Multiplayer follow-up (`75ea7a2`): the Studio-only `DevHooks` (ServerStorage.GGEDevHook) grants QA coins and gifts. Shield break, shooter and victim feedback, contested extraction interrupt and the paid retry all passed in Server + 2 Clients; see [[Test_Results]]. Remaining: damage-number visuals, real devices, founder feel, and the second reference image.
+- Damage pass (`8c3c451`, founder direction): `DamageModel` adds rarity tiers and headshots.
+  - North Star: 90 base (Rare default), headshot is an instant elimination.
+  - Jingle Blitz: Common, headshot ×1.5.
+  - Gingerbread Breaker: Uncommon, headshot ×1.25 per pellet.
+  - Per-item rarity waits for E3 world pickups, because the inventory schema would need a version bump.
+  - Evidence in [[Test_Results]].
+
+## CC02 Codex PowerShell recovery (2026-11-24)
+
+- Codex PowerShell took the writer slot for [PR #72](https://github.com/ShinobiPo/GreatGiftEscape/pull/72) after the matching Claude session reported idle, no other Codex task was active on this lane, and the clean local worktree and GitHub matched `c2c4abaae21e43edc8ba2747ca0da812bb6e703f`.
+- Code checkpoint `211cfb9142d65dbccfa271ed97575016098e7dd3` on `cc02/combat-experience-foundation`. [CI #191 passed](https://github.com/ShinobiPo/GreatGiftEscape/actions/runs/45537844455). See [[Test_Results]] for the North Star and migration regressions and [[Data_Schema]] for the recovered schema.
+- The isolated local copy and generated sync payload are in `ASCENSION_LABS_Checkpoints/CC02_Combat_Recovery`. The copy retains baseline SHA-256 `F9CB4B1CECC370FE32F9DD9D0B9B0EB24AFC2F7A93E45117B8E18EF39BF04AE9`. The copied place failed to open as a new Studio session.
+- Phase C source audit found that accepted blaster fire uses `Noise.Emit(origin, nil, 1)`. Guards can investigate that anonymous position when no higher-priority pursuit branch takes over. The event supplies no shooter to track, and player observations filter out empty-handed players outside close hostile range. Direct hit damage currently supplies no separate attacker signal to the struck guard. Intermittent hit registration still needs reproduction.
+- Open the isolated copy in Edit mode, apply the generated payload, and verify it in Server + 2 Clients. Check both North Star shield cases, equipment and extraction regressions, then reproduce intermittent hit registration and implement the villain changes against the existing pursuit policy.
