@@ -398,6 +398,7 @@ function CombatService.Start()
 			not character
 			or state.character ~= character
 			or not round.IsRoundActive()
+			or (expedition and expedition.IsDeploying(player))
 			or now < state.protectedUntil
 			or now < state.nextShot
 		then
